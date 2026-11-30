@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/io_client.dart';
 import 'roommate.dart';
-import 'config.dart';
+import '../config.dart';
 import 'user_storage_service.dart';
 
 class AiRecommendation {

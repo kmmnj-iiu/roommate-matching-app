@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'ai_matching_service.dart';
-import 'clean_ui.dart';
-import '../config/firebase_config.dart';
-import 'match_list_screen.dart';
-import 'user_storage_service.dart';
+import 'student/ai_matching_service.dart';
+import 'student/clean_ui.dart';
+import 'config/firebase_config.dart';
+import 'student/match_list_screen.dart';
+import 'student/user_storage_service.dart';
+import 'teacher/teacher_login_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,128 +63,15 @@ class RoommateApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const EntryGate(),
+      // 앱 시작 시 학생/선생님 선택 화면으로 진입
+      home: const RoleSelectionScreen(),
     );
   }
 }
 
-/// 앱 시작 시 내 정보 등록 여부를 판별하여 화면을 분기하는 게이트
-class EntryGate extends StatefulWidget {
-  const EntryGate({super.key});
-
-  @override
-  State<EntryGate> createState() => _EntryGateState();
-}
-
-class _EntryGateState extends State<EntryGate> {
-  RegisteredUserProfile? _savedUser;
-  bool _checking = true;
-  String? _initError;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkRegistration();
-  }
-
-  Future<void> _checkRegistration() async {
-    setState(() {
-      _checking = true;
-      _initError = null;
-    });
-
-    try {
-      final user = await UserStorageService.getMyProfile()
-          .timeout(const Duration(seconds: 20));
-      if (!mounted) return;
-      setState(() {
-        _savedUser = user;
-        _checking = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _initError = e.toString();
-        _checking = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_checking) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.blue),
-        ),
-      );
-    }
-
-    if (_initError != null) {
-      return Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.cloud_off_rounded,
-                  size: 48,
-                  color: Color(0xFFE53935),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Firebase 연결에 실패했습니다',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _initError!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.blue,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: _checkRegistration,
-                  child: const Text('다시 시도'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (_savedUser == null) {
-      return WelcomeScreen(
-        onRegistered: (profile) {
-          setState(() => _savedUser = profile);
-        },
-      );
-    }
-
-    return RecommendationDashboardScreen(
-      user: _savedUser!,
-      onProfileUpdated: (updated) {
-        setState(() => _savedUser = updated);
-      },
-      onLoggedOut: () {
-        setState(() => _savedUser = null);
-      },
-    );
-  }
-}
-
-/// 1. 미등록 사용자를 위한 첫 화면
-class WelcomeScreen extends StatelessWidget {
-  final ValueChanged<RegisteredUserProfile> onRegistered;
-
-  const WelcomeScreen({super.key, required this.onRegistered});
+/// 0. 앱 최초 진입 시 학생 / 선생님 역할을 선택하는 화면
+class RoleSelectionScreen extends StatelessWidget {
+  const RoleSelectionScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -244,6 +132,268 @@ class WelcomeScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text,
+                  height: 1.35,
+                  letterSpacing: -0.6,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                '이용하실 사용자 유형을 선택해 주세요',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  color: AppColors.muted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const Spacer(flex: 4),
+              // 학생 시작 버튼
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.blue,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(56),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const EntryGate(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.person_rounded),
+                label: const Text('학생으로 시작하기'),
+              ),
+              const SizedBox(height: 12),
+              // 선생님(관리자) 시작 버튼
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.text,
+                  side: const BorderSide(color: AppColors.border, width: 1.3),
+                  minimumSize: const Size.fromHeight(56),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const TeacherLoginPage(),
+                    ),
+                  );
+                },
+                icon: const Icon(
+                  Icons.admin_panel_settings_rounded,
+                  color: AppColors.blue,
+                ),
+                label: const Text('선생님(생활관 관리자)으로 시작하기'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 학생 선택 시 내 정보 등록 여부를 판별하여 화면을 분기하는 게이트
+class EntryGate extends StatefulWidget {
+  const EntryGate({super.key});
+
+  @override
+  State<EntryGate> createState() => _EntryGateState();
+}
+
+class _EntryGateState extends State<EntryGate> {
+  RegisteredUserProfile? _savedUser;
+  bool _checking = true;
+  String? _initError;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkRegistration();
+  }
+
+  Future<void> _checkRegistration() async {
+    setState(() {
+      _checking = true;
+      _initError = null;
+    });
+
+    try {
+      final user = await UserStorageService.getMyProfile()
+          .timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+      setState(() {
+        _savedUser = user;
+        _checking = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _initError = e.toString();
+        _checking = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_checking) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.blue),
+        ),
+      );
+    }
+
+    if (_initError != null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.cloud_off_rounded,
+                  size: 48,
+                  color: Color(0xFFE53935),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Firebase 연결에 실패했습니다',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _initError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.blue,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _checkRegistration,
+                  child: const Text('다시 시도'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_savedUser == null) {
+      return WelcomeScreen(
+        onRegistered: (profile) {
+          setState(() => _savedUser = profile);
+        },
+      );
+    }
+
+    return RecommendationDashboardScreen(
+      user: _savedUser!,
+      onProfileUpdated: (updated) {
+        setState(() => _savedUser = updated);
+      },
+      onLoggedOut: () {
+        setState(() => _savedUser = null);
+      },
+    );
+  }
+}
+
+/// 1. 미등록 학생 사용자를 위한 첫 화면
+class WelcomeScreen extends StatelessWidget {
+  final ValueChanged<RegisteredUserProfile> onRegistered;
+
+  const WelcomeScreen({super.key, required this.onRegistered});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          '학생 모드',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(flex: 3),
+              Center(
+                child: Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: AppColors.border),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.blue.withValues(alpha: 0.08),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.meeting_room_rounded,
+                    color: AppColors.blue,
+                    size: 46,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+              Center(
+                child: Container(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.lightBlue,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: const Text(
+                    'STUDENT MODE',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.blue,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                '생활 패턴을 등록하고\n나와 맞는 룸메이트를 찾아보세요',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 25,
                   fontWeight: FontWeight.w800,
                   color: AppColors.text,
                   height: 1.35,
@@ -1203,7 +1353,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
   }
 }
 
-/// 3. 등록 완료 사용자가 바로 만나는 AI 룸메이트 추천 홈 화면
+/// 3. 등록 완료 학생 사용자가 바로 만나는 AI 룸메이트 추천 홈 화면
 class RecommendationDashboardScreen extends StatefulWidget {
   final RegisteredUserProfile user;
   final ValueChanged<RegisteredUserProfile> onProfileUpdated;
@@ -1358,7 +1508,7 @@ class _RecommendationDashboardScreenState
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 20,
+        titleSpacing: 8,
         title: const Row(
           children: [
             Icon(Icons.meeting_room_outlined, color: AppColors.blue),

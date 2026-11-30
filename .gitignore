@@ -47,5 +47,5 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-lib/student/config.dart
+lib/config.dart
 lib/config/firebase_config.dart
