@@ -1,0 +1,44 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+룸핏 (dorm_mate): a Flutter app for dormitory roommate matching. UI strings, comments and the AI prompt are in Korean — keep new user-facing text in Korean. There are two roles, chosen on `RoleSelectionScreen` in `lib/main.dart`: **student** (register a lifestyle profile, get AI-ranked roommate recommendations, send roommate requests) and **teacher** (an auto-pairing dashboard for students who have not applied).
+
+## Commands
+
+```bash
+flutter pub get          # install dependencies
+flutter run              # run (pick a device with -d <id>)
+flutter analyze          # lint (flutter_lints; platform folders and build/ are excluded)
+flutter test             # run tests (no test/ directory exists yet)
+flutter test test/foo_test.dart --plain-name "name"   # run a single test
+```
+
+## Required local config (not in git)
+
+- `lib/student/config.dart` (gitignored) must define a top-level `apiKey` (Google Generative Language / Gemini API key). `ai_matching_service.dart` imports it.
+- `lib/config/firebase_config.dart` exports `firebaseOptions` (a `FirebaseOptions`), which `main()` uses. It is listed in `.gitignore`, but it is already tracked.
+
+## Architecture
+
+**Data backend: Firebase (anonymous auth + Firestore).** `UserStorageService` (`lib/student/user_storage_service.dart`) is the only data-access layer. Every call first runs `_ensureSignedInUid()`, which signs in anonymously if needed. Firestore persistence is turned off in `main()`.
+- `users/{uid}`: the student's `RegisteredUserProfile` (snake_case JSON keys, plus `uid` and `updatedAt`).
+- `likes/{fromUid}_{toName}`: roommate requests, toggled by `toggleLikedRoommate`. Requests are keyed by the target's **name**, not a uid.
+
+**Candidate pool** = `assets/roommates.json` (75 seed profiles) merged with every Firestore `users` doc, deduplicated by `name` (`loadAllCandidates`). Names act as identifiers throughout the app.
+
+**Matching pipeline** (`AiMatchingService.findTop5Matches`):
+1. Hard filter (priority 1): the candidate must have the same `dorm` and `smoking` as the user, and the user is excluded by name.
+2. All remaining candidates go into one Korean prompt to the Gemini REST API (`generativelanguage.googleapis.com/v1beta`), using raw `http`/`IOClient` rather than an SDK. The model returns `pattern_score` (sleep/wake/first class/stay in dorm), `habit_score` (six habits weighted by the user's `rank3Priorities` order), `total_score` = 70% pattern + 30% habit, `reason` and `warnings`.
+3. Models are discovered from the `/models` endpoint, filtered (gemini/gemma, text-only), sorted flash > pro > other, and cached in a static field. Each model is tried in turn until one succeeds; if all fail, the last error is thrown.
+4. Scores are clamped to 40–100, mutated onto the `Roommate` objects (`score` and `aiReason`), sorted, and the top 5 are returned.
+
+`Roommate` (`lib/student/roommate.dart`) holds the matching fields, grouped into priority tiers 1/2/3. `RegisteredUserProfile` is a superset of it (it adds `dailyFirstClasses` and `rank3Priorities`) and converts via `toRoommate()`. If you add a profile field, update `Roommate.fromJson`, `RegisteredUserProfile` (`toJson`/`fromJson`, which has defaults), the seed JSON and the AI prompt together.
+
+**Student UI flow** (`lib/main.dart`, a large single file): `EntryGate` loads the profile → `WelcomeScreen`/`ProfileRegisterScreen` → `RecommendationDashboardScreen` → `ResultScreen` (`lib/student/match_list_screen.dart`). Shared styling (`AppColors`, `WhitePanel`, `ChoiceTiles`, `InfoPill`) lives in `lib/student/clean_ui.dart`.
+
+**Teacher side** (`lib/teacher/`) is self-contained and not yet connected to Firestore. It uses hardcoded `StudentProfile` data and its own greedy pairing algorithm (`TeacherMatchingLogic`, scored on smoking and sleep-time difference), separate from the student AI matching. The login page has no real authentication.
+
+State management is plain `StatefulWidget` + `Navigator`. No state-management package is used.
