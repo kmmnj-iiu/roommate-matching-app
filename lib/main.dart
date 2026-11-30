@@ -245,6 +245,7 @@ class EntryGate extends StatefulWidget {
 
 class _EntryGateState extends State<EntryGate> {
   RegisteredUserProfile? _savedUser;
+  String? _confirmedPartner; // 최종 확정된 룸메이트 (있으면 추천 기능 차단)
   bool _checking = true;
   String? _initError;
 
@@ -263,9 +264,14 @@ class _EntryGateState extends State<EntryGate> {
     try {
       final user = await UserStorageService.getMyProfile()
           .timeout(const Duration(seconds: 20));
+      final partner = user == null
+          ? null
+          : await UserStorageService.getConfirmedPartner()
+              .timeout(const Duration(seconds: 20));
       if (!mounted) return;
       setState(() {
         _savedUser = user;
+        _confirmedPartner = partner;
         _checking = false;
       });
     } catch (e) {
@@ -336,6 +342,15 @@ class _EntryGateState extends State<EntryGate> {
       );
     }
 
+    // 최종 룸메이트가 확정된 학생은 추천·신청 기능 대신 매칭 완료 화면을 본다
+    if (_confirmedPartner != null) {
+      return MatchedHomeScreen(
+        myName: _savedUser!.name,
+        partnerName: _confirmedPartner!,
+        onReturnFromStatus: _checkRegistration,
+      );
+    }
+
     return RecommendationDashboardScreen(
       user: _savedUser!,
       onProfileUpdated: (updated) {
@@ -344,6 +359,100 @@ class _EntryGateState extends State<EntryGate> {
       onLoggedOut: () {
         setState(() => _savedUser = null);
       },
+    );
+  }
+}
+
+/// 최종 룸메이트가 확정된 학생의 홈 화면 (룸메 추천받기·신청 기능 사용 불가)
+class MatchedHomeScreen extends StatelessWidget {
+  final String myName;
+  final String partnerName;
+  final Future<void> Function() onReturnFromStatus;
+
+  const MatchedHomeScreen({
+    super.key,
+    required this.myName,
+    required this.partnerName,
+    required this.onReturnFromStatus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              const Icon(
+                Icons.verified_rounded,
+                size: 64,
+                color: AppColors.blue,
+              ),
+              const SizedBox(height: 18),
+              Text(
+                '$myName님은 $partnerName님과\n최종 룸메이트로 확정되었습니다',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                '매칭이 끝나서 룸메이트 추천과 새로운 신청은 더 이상 이용할 수 없습니다.\n'
+                '확정된 룸메이트와의 쪽지는 계속 주고받을 수 있어요.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.muted,
+                  height: 1.5,
+                ),
+              ),
+              const Spacer(),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.blue,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(54),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RoommateChatScreen(
+                        myName: myName,
+                        partnerName: partnerName,
+                      ),
+                    ),
+                  );
+                  await onReturnFromStatus();
+                },
+                icon: const Icon(Icons.chat_bubble_outline_rounded),
+                label: Text('$partnerName님과 쪽지하기'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('첫 화면으로 돌아가기'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

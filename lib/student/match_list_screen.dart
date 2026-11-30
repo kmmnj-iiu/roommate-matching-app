@@ -49,7 +49,18 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Future<void> _toggleLike(String candidateName) async {
     final wasLiked = _likedNames.contains(candidateName);
-    final updated = await UserStorageService.toggleLikedRoommate(candidateName);
+    final Set<String> updated;
+    try {
+      updated = await UserStorageService.toggleLikedRoommate(candidateName);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      return;
+    }
     if (!mounted) return;
     setState(() => _likedNames = updated);
 

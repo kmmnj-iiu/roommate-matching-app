@@ -31,7 +31,7 @@ flutter test test/foo_test.dart --plain-name "name"   # run a single test
 
 **Candidate pool** = `assets/roommates.json` (75 seed profiles) merged with every Firestore `users` doc, deduplicated by `name` (`loadAllCandidates`). Names act as identifiers throughout the app.
 
-**Request flow** (`lib/student/roommate_status_screen.dart`): you can send a note to anyone you sent a request to. A received request must be accepted before notes and confirmation become available. The screen shows a "register your profile first" view if there is no profile.
+**Request flow** (`lib/student/roommate_status_screen.dart`): you can send a note to anyone you sent a request to. A received request must be accepted before notes and confirmation become available. The screen shows a "register your profile first" view if there is no profile. Once a student is matched, `EntryGate` routes them to `MatchedHomeScreen` (notes with the partner only) instead of the recommendation dashboard, and `UserStorageService.ensureNotMatched()` blocks `findTop5Matches` and `toggleLikedRoommate` on the service side.
 
 **Matching pipeline** (`AiMatchingService.findTop5Matches`):
 1. Hard filter (priority 1): the candidate must have the same `dorm` and `smoking` as the user, and the user is excluded by name.

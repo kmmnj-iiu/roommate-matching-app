@@ -270,6 +270,7 @@ class UserStorageService {
 
   // 룸메이트 신청 보내기 또는 취소 (토글)
   static Future<Set<String>> toggleLikedRoommate(String targetName) async {
+    await ensureNotMatched();
     final uid = await _ensureSignedInUid();
     final myProfile = await getMyProfile();
     final docRef = _likes.doc('${uid}_$targetName');
@@ -374,6 +375,16 @@ class UserStorageService {
     if (profile == null || profile.name.isEmpty) return null;
     final doc = await _matches.doc(profile.name).get();
     return doc.data()?['partnerName']?.toString();
+  }
+
+  // 이미 룸메이트가 확정된 학생이면 예외를 던진다 (추천·신청 기능 차단용)
+  static Future<void> ensureNotMatched() async {
+    final partner = await getConfirmedPartner();
+    if (partner != null) {
+      throw Exception(
+        '이미 $partner님과 최종 룸메이트로 확정되어 추천과 신청 기능을 이용할 수 없습니다.',
+      );
+    }
   }
 
   // 최종 룸메이트 확정

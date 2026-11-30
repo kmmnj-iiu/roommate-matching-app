@@ -98,6 +98,9 @@ class AiMatchingService {
     required String mySnoring,
     required List<String> rank3Priorities,
   }) async {
+    // ★ 룸메이트가 이미 확정된 학생은 추천을 받을 수 없음
+    await UserStorageService.ensureNotMatched();
+
     // ★ 기본 75명 + 로컬 등록 사용자 목록 통합 로드
     final allCandidates = await UserStorageService.loadAllCandidates();
 
