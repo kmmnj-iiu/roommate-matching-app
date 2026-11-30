@@ -3,7 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'ai_matching_service.dart';
 import 'clean_ui.dart';
-import 'config/firebase_config.dart';
+import '../config/firebase_config.dart';
 import 'match_list_screen.dart';
 import 'user_storage_service.dart';
 
