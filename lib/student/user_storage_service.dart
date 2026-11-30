@@ -60,8 +60,11 @@ class RegisteredUserProfile {
     'rank3_priorities': rank3Priorities,
   };
 
-  factory RegisteredUserProfile.fromJson(Map<String, dynamic> json) {
-    final fallbackFirst = json['first_class']?.toString() ?? '09:00';
+  factory RegisteredUserProfile.fromJson(
+      Map<String, dynamic> json,
+      ) {
+    final fallbackFirst =
+        json['first_class']?.toString() ?? '09:00';
 
     final parsedDaily = (json['daily_first_classes'] as List?)
         ?.map((e) => e.toString())
@@ -115,6 +118,7 @@ class UserStorageService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
+  // 받은 룸메이트 신청 목록
   static final List<Map<String, dynamic>> _receivedRequests = [
     {
       'name': '최유진',
@@ -123,10 +127,13 @@ class UserStorageService {
     },
   ];
 
+  // 상대방별 채팅 기록
   static final Map<String, List<Map<String, dynamic>>> _chatHistory = {};
 
+  // 최종 확정된 룸메이트
   static String? _confirmedPartner;
 
+  // Firebase 익명 로그인 및 UID 확인
   static Future<String> _ensureSignedInUid() async {
     final current = _auth.currentUser;
 
@@ -138,6 +145,7 @@ class UserStorageService {
     return cred.user!.uid;
   }
 
+  // 내 프로필 불러오기
   static Future<RegisteredUserProfile?> getMyProfile() async {
     final uid = await _ensureSignedInUid();
 
@@ -154,6 +162,7 @@ class UserStorageService {
     }
   }
 
+  // 내 프로필 저장하기
   static Future<void> saveMyProfile(
       RegisteredUserProfile profile,
       ) async {
@@ -166,6 +175,7 @@ class UserStorageService {
     await _db.collection('users').doc(uid).set(data);
   }
 
+  // 내 프로필 및 내가 보낸 좋아요 삭제
   static Future<void> clearMyProfile() async {
     final uid = await _ensureSignedInUid();
 
@@ -181,6 +191,7 @@ class UserStorageService {
     }
   }
 
+  // 내가 좋아요한 룸메이트 목록 가져오기
   static Future<Set<String>> getLikedRoommates() async {
     final uid = await _ensureSignedInUid();
 
@@ -195,6 +206,7 @@ class UserStorageService {
         .toSet();
   }
 
+  // 룸메이트 좋아요 추가 또는 취소
   static Future<Set<String>> toggleLikedRoommate(
       String targetName,
       ) async {
@@ -220,7 +232,7 @@ class UserStorageService {
     return getLikedRoommates();
   }
 
-  // 신청 알림 목록 가져오기
+  // 받은 룸메이트 신청 목록 가져오기
   static Future<List<Map<String, dynamic>>> getReceivedRequests() async {
     return _receivedRequests
         .map((request) => Map<String, dynamic>.from(request))
@@ -275,18 +287,32 @@ class UserStorageService {
     });
   }
 
-  // 현재 확정된 매칭 상대 가져오기
+  // 현재 확정된 룸메이트 가져오기
   static Future<String?> getConfirmedPartner() async {
     return _confirmedPartner;
   }
 
-  // 매칭 확정 및 내 프로필 삭제
-  static Future<void> confirmMatchAndDeleteMyProfile(
+  // 최종 매칭 확정 및 내 프로필 삭제
+  static Future<bool> confirmMatchAndDeleteMyProfile(
       String partnerName,
       ) async {
-    _confirmedPartner = partnerName;
+    // 이미 다른 사람과 매칭된 경우
+    if (_confirmedPartner != null &&
+        _confirmedPartner != partnerName) {
+      return false;
+    }
 
-    await clearMyProfile();
+    try {
+      _confirmedPartner = partnerName;
+
+      await clearMyProfile();
+
+      return true;
+    } catch (e) {
+      // 프로필 삭제에 실패한 경우
+      _confirmedPartner = null;
+      return false;
+    }
   }
 
   // JSON 파일과 Firestore에서 룸메이트 후보 불러오기
@@ -300,14 +326,17 @@ class UserStorageService {
     final decoded = jsonDecode(raw) as List<dynamic>;
 
     final List<Roommate> baseList = decoded
-        .map((e) => Roommate.fromJson(
-      Map<String, dynamic>.from(e as Map),
-    ))
+        .map(
+          (e) => Roommate.fromJson(
+        Map<String, dynamic>.from(e as Map),
+      ),
+    )
         .toList();
 
     final snap = await _db.collection('users').get();
 
     final existingNames = baseList.map((e) => e.name).toSet();
+
     final List<Roommate> merged = [...baseList];
 
     for (final doc in snap.docs) {
