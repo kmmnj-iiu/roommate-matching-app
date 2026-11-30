@@ -25,9 +25,13 @@ flutter test test/foo_test.dart --plain-name "name"   # run a single test
 
 **Data backend: Firebase (anonymous auth + Firestore).** `UserStorageService` (`lib/student/user_storage_service.dart`) is the only data-access layer. Every call first runs `_ensureSignedInUid()`, which signs in anonymously if needed. Firestore persistence is turned off in `main()`.
 - `users/{uid}`: the student's `RegisteredUserProfile` (snake_case JSON keys, plus `uid` and `updatedAt`).
-- `likes/{fromUid}_{toName}`: roommate requests, toggled by `toggleLikedRoommate`. Requests are keyed by the target's **name**, not a uid.
+- `likes/{fromUid}_{toName}`: roommate requests, toggled by `toggleLikedRoommate`, with `status` set to `pending`, `accepted` or `rejected` (a missing status counts as pending). Requests are keyed by the target's **name**, not a uid. "Received requests" are the `likes` docs where `toName` equals my profile name.
+- `chats/{pairKey}/messages`: notes between two people. `pairKey` is the two names sorted and joined with `__`. `RoommateChatScreen` subscribes with `snapshots()`. System messages use `sender: 'SYSTEM'`.
+- `matches/{name}`: final roommate confirmation. `confirmMatch` writes **both** people's docs in one transaction, which rejects a confirmation if either person is already matched with someone else. Profiles are **not** deleted when a match is confirmed; instead, matched names are excluded from `loadAllCandidates` (pass `includeMatched: true` to keep them).
 
 **Candidate pool** = `assets/roommates.json` (75 seed profiles) merged with every Firestore `users` doc, deduplicated by `name` (`loadAllCandidates`). Names act as identifiers throughout the app.
+
+**Request flow** (`lib/student/roommate_status_screen.dart`): you can send a note to anyone you sent a request to. A received request must be accepted before notes and confirmation become available. The screen shows a "register your profile first" view if there is no profile.
 
 **Matching pipeline** (`AiMatchingService.findTop5Matches`):
 1. Hard filter (priority 1): the candidate must have the same `dorm` and `smoking` as the user, and the user is excluded by name.
