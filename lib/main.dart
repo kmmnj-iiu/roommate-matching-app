@@ -7,6 +7,7 @@ import 'config/firebase_config.dart';
 import 'student/match_list_screen.dart';
 import 'student/user_storage_service.dart';
 import 'teacher/teacher_login_page.dart';
+import 'student/roommate_status_screen.dart'; // 룸메이트 신청 현황 및 쪽지함 화면 임포트
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -63,7 +64,6 @@ class RoommateApp extends StatelessWidget {
           ),
         ),
       ),
-      // 앱 시작 시 학생/선생님 선택 화면으로 진입
       home: const RoleSelectionScreen(),
     );
   }
@@ -154,12 +154,12 @@ class RoleSelectionScreen extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.blue,
                   foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(56),
+                  minimumSize: const Size.fromHeight(54),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                   textStyle: const TextStyle(
-                    fontSize: 16.5,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -173,19 +173,44 @@ class RoleSelectionScreen extends StatelessWidget {
                 icon: const Icon(Icons.person_rounded),
                 label: const Text('학생으로 시작하기'),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              // [신규 추가] 룸메이트 신청 현황 및 쪽지함 버튼
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.lightBlue,
+                  foregroundColor: AppColors.blue,
+                  minimumSize: const Size.fromHeight(54),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const RoommateStatusScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.mark_email_unread_rounded),
+                label: const Text('룸메이트 신청 현황 · 쪽지함'),
+              ),
+              const SizedBox(height: 10),
               // 선생님(관리자) 시작 버튼
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: AppColors.text,
                   side: const BorderSide(color: AppColors.border, width: 1.3),
-                  minimumSize: const Size.fromHeight(56),
+                  minimumSize: const Size.fromHeight(54),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                   textStyle: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 15.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1375,27 +1400,6 @@ class _RecommendationDashboardScreenState
     extends State<RecommendationDashboardScreen> {
   bool _loading = false;
   String? _error;
-  Set<String> _likedRoommates = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _loadLikedRoommates();
-  }
-
-  Future<void> _loadLikedRoommates() async {
-    try {
-      final liked = await UserStorageService.getLikedRoommates();
-      if (!mounted) return;
-      setState(() => _likedRoommates = liked);
-    } catch (_) {}
-  }
-
-  Future<void> _cancelLikedRoommate(String name) async {
-    final updated = await UserStorageService.toggleLikedRoommate(name);
-    if (!mounted) return;
-    setState(() => _likedRoommates = updated);
-  }
 
   int _hhmmToMinutes(String hhmm) {
     final parts = hhmm.split(':');
@@ -1492,8 +1496,6 @@ class _RecommendationDashboardScreenState
           ),
         ),
       );
-
-      await _loadLikedRoommates();
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
@@ -1571,78 +1573,6 @@ class _RecommendationDashboardScreenState
                     fontWeight: FontWeight.w600,
                     color: AppColors.text,
                   ),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (_likedRoommates.isNotEmpty) ...[
-              WhitePanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.favorite_rounded,
-                          size: 18,
-                          color: Color(0xFFE53935),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '내가 룸메이트 신청한 후보 (${_likedRoommates.length}명)',
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.text,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _likedRoommates.map((name) {
-                        return Container(
-                          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFEFEF),
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color: const Color(0xFFE53935)
-                                  .withValues(alpha: 0.35),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                name,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFFE53935),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(99),
-                                onTap: () => _cancelLikedRoommate(name),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(2),
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 16,
-                                    color: Color(0xFFE53935),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
                 ),
               ),
               const SizedBox(height: 14),

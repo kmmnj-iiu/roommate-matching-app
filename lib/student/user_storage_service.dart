@@ -1,7 +1,10 @@
+
 import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
+
 import 'roommate.dart';
 
 class RegisteredUserProfile {
@@ -59,6 +62,7 @@ class RegisteredUserProfile {
 
   factory RegisteredUserProfile.fromJson(Map<String, dynamic> json) {
     final fallbackFirst = json['first_class']?.toString() ?? '09:00';
+
     final parsedDaily = (json['daily_first_classes'] as List?)
         ?.map((e) => e.toString())
         .toList();
@@ -70,15 +74,20 @@ class RegisteredUserProfile {
       sleep: json['sleep']?.toString() ?? '00:30',
       wake: json['wake']?.toString() ?? '08:30',
       firstClass: fallbackFirst,
-      dailyFirstClasses: (parsedDaily != null && parsedDaily.length == 5)
+      dailyFirstClasses:
+      (parsedDaily != null && parsedDaily.length == 5)
           ? parsedDaily
           : List<String>.filled(
         5,
-        fallbackFirst == '오전수업 없음' ? '수업 없음' : fallbackFirst,
+        fallbackFirst == '오전수업 없음'
+            ? '수업 없음'
+            : fallbackFirst,
       ),
       stayInDorm: json['stay_in_dorm']?.toString() ?? '중간',
-      drinkingPerWeek: (json['drinking_per_week'] as num?)?.toInt() ?? 1,
-      cleaningPerWeek: (json['cleaning_per_week'] as num?)?.toInt() ?? 2,
+      drinkingPerWeek:
+      (json['drinking_per_week'] as num?)?.toInt() ?? 1,
+      cleaningPerWeek:
+      (json['cleaning_per_week'] as num?)?.toInt() ?? 2,
       eatInRoom: json['eat_in_room']?.toString() ?? '상관없음',
       callInRoom: json['call_in_room']?.toString() ?? '상관없음',
       lightSleeper: json['light_sleeper']?.toString() ?? 'X',
@@ -86,7 +95,14 @@ class RegisteredUserProfile {
       rank3Priorities: (json['rank3_priorities'] as List?)
           ?.map((e) => e.toString())
           .toList() ??
-          const ['잠귀 예민도', '코골이 여부', '청소 빈도', '방 안 식사', '방 안 통화', '음주 빈도'],
+          const [
+            '잠귀 예민도',
+            '코골이 여부',
+            '청소 빈도',
+            '방 안 식사',
+            '방 안 통화',
+            '음주 빈도',
+          ],
     );
   }
 
@@ -99,21 +115,38 @@ class UserStorageService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  /// 익명 로그인 보장 후 현재 사용자 UID 반환
+  static final List<Map<String, dynamic>> _receivedRequests = [
+    {
+      'name': '최유진',
+      'info': '101동 · 비흡연 · 취침 00:00 · 기상 08:00',
+      'status': 'pending',
+    },
+  ];
+
+  static final Map<String, List<Map<String, dynamic>>> _chatHistory = {};
+
+  static String? _confirmedPartner;
+
   static Future<String> _ensureSignedInUid() async {
     final current = _auth.currentUser;
+
     if (current != null) {
       return current.uid;
     }
+
     final cred = await _auth.signInAnonymously();
     return cred.user!.uid;
   }
 
-  /// Firestore `users/{uid}`에서 내 등록 프로필 조회
   static Future<RegisteredUserProfile?> getMyProfile() async {
     final uid = await _ensureSignedInUid();
+
     final doc = await _db.collection('users').doc(uid).get();
-    if (!doc.exists || doc.data() == null) return null;
+
+    if (!doc.exists || doc.data() == null) {
+      return null;
+    }
+
     try {
       return RegisteredUserProfile.fromJson(doc.data()!);
     } catch (_) {
@@ -121,9 +154,11 @@ class UserStorageService {
     }
   }
 
-  /// Firestore `users/{uid}`에 내 프로필 저장 (클라우드 공유)
-  static Future<void> saveMyProfile(RegisteredUserProfile profile) async {
+  static Future<void> saveMyProfile(
+      RegisteredUserProfile profile,
+      ) async {
     final uid = await _ensureSignedInUid();
+
     final data = profile.toJson()
       ..['uid'] = uid
       ..['updatedAt'] = FieldValue.serverTimestamp();
@@ -131,23 +166,28 @@ class UserStorageService {
     await _db.collection('users').doc(uid).set(data);
   }
 
-  /// 초기화: Firestore에서 내 프로필 및 내가 보낸 신청 내역 삭제
   static Future<void> clearMyProfile() async {
     final uid = await _ensureSignedInUid();
+
     await _db.collection('users').doc(uid).delete();
 
-    final myLikes =
-    await _db.collection('likes').where('fromUid', isEqualTo: uid).get();
+    final myLikes = await _db
+        .collection('likes')
+        .where('fromUid', isEqualTo: uid)
+        .get();
+
     for (final doc in myLikes.docs) {
       await doc.reference.delete();
     }
   }
 
-  /// 내가 룸메이트 신청(좋아요)을 보낸 상대 이름 목록 조회
   static Future<Set<String>> getLikedRoommates() async {
     final uid = await _ensureSignedInUid();
-    final snap =
-    await _db.collection('likes').where('fromUid', isEqualTo: uid).get();
+
+    final snap = await _db
+        .collection('likes')
+        .where('fromUid', isEqualTo: uid)
+        .get();
 
     return snap.docs
         .map((d) => d.data()['toName']?.toString() ?? '')
@@ -155,14 +195,17 @@ class UserStorageService {
         .toSet();
   }
 
-  /// 특정 상대에게 룸메이트 신청(좋아요) 토글 후 최신 목록 반환
-  static Future<Set<String>> toggleLikedRoommate(String targetName) async {
+  static Future<Set<String>> toggleLikedRoommate(
+      String targetName,
+      ) async {
     final uid = await _ensureSignedInUid();
     final myProfile = await getMyProfile();
+
     final docId = '${uid}_$targetName';
     final docRef = _db.collection('likes').doc(docId);
 
     final snap = await docRef.get();
+
     if (snap.exists) {
       await docRef.delete();
     } else {
@@ -177,24 +220,106 @@ class UserStorageService {
     return getLikedRoommates();
   }
 
-  /// 기본 JSON(75명) + Firestore에 등록된 실제 사용자 전체 통합 로드
+  // 신청 알림 목록 가져오기
+  static Future<List<Map<String, dynamic>>> getReceivedRequests() async {
+    return _receivedRequests
+        .map((request) => Map<String, dynamic>.from(request))
+        .toList();
+  }
+
+  // 받은 신청 수락 또는 거절
+  static Future<void> respondReceivedRequest(
+      String senderName,
+      bool accept,
+      ) async {
+    final idx = _receivedRequests.indexWhere(
+          (element) => element['name'] == senderName,
+    );
+
+    if (idx != -1) {
+      if (accept) {
+        _receivedRequests[idx]['status'] = 'accepted';
+      } else {
+        _receivedRequests.removeAt(idx);
+      }
+    }
+  }
+
+  // 특정 상대방과의 채팅 메시지 가져오기
+  static Future<List<Map<String, dynamic>>> getChatMessages(
+      String partnerName,
+      ) async {
+    return (_chatHistory[partnerName] ?? [])
+        .map((message) => Map<String, dynamic>.from(message))
+        .toList();
+  }
+
+  // 채팅 메시지 전송
+  static Future<void> sendChatMessage({
+    required String partnerName,
+    required String sender,
+    required String text,
+  }) async {
+    final now = DateTime.now();
+
+    final timeStr =
+        '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}';
+
+    _chatHistory.putIfAbsent(partnerName, () => []);
+
+    _chatHistory[partnerName]!.add({
+      'sender': sender,
+      'text': text,
+      'time': timeStr,
+    });
+  }
+
+  // 현재 확정된 매칭 상대 가져오기
+  static Future<String?> getConfirmedPartner() async {
+    return _confirmedPartner;
+  }
+
+  // 매칭 확정 및 내 프로필 삭제
+  static Future<void> confirmMatchAndDeleteMyProfile(
+      String partnerName,
+      ) async {
+    _confirmedPartner = partnerName;
+
+    await clearMyProfile();
+  }
+
+  // JSON 파일과 Firestore에서 룸메이트 후보 불러오기
   static Future<List<Roommate>> loadAllCandidates() async {
     await _ensureSignedInUid();
-    final raw = await rootBundle.loadString('assets/roommates.json');
-    final baseList =
-    (jsonDecode(raw) as List).map((e) => Roommate.fromJson(e)).toList();
+
+    final raw = await rootBundle.loadString(
+      'assets/roommates.json',
+    );
+
+    final decoded = jsonDecode(raw) as List<dynamic>;
+
+    final List<Roommate> baseList = decoded
+        .map((e) => Roommate.fromJson(
+      Map<String, dynamic>.from(e as Map),
+    ))
+        .toList();
 
     final snap = await _db.collection('users').get();
+
     final existingNames = baseList.map((e) => e.name).toSet();
-    final merged = [...baseList];
+    final List<Roommate> merged = [...baseList];
 
     for (final doc in snap.docs) {
       final candidate = Roommate.fromJson(doc.data());
-      if (candidate.name.isNotEmpty && !existingNames.contains(candidate.name)) {
+
+      if (candidate.name.isNotEmpty &&
+          !existingNames.contains(candidate.name)) {
         merged.add(candidate);
         existingNames.add(candidate.name);
       }
     }
+
     return merged;
   }
 }
