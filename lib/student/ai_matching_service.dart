@@ -36,6 +36,48 @@ class AiMatchResponse {
 class AiMatchingService {
   static List<String>? _availableModels;
 
+  /// 하루 사용량을 다 쓴 모델과 다시 쓸 수 있는 시각 (앱이 켜져 있는 동안 기억해서 다시 요청하지 않음)
+  static final Map<String, DateTime> _exhaustedUntil = {};
+
+  /// 생활습관 6항목 (AI에게 가중치를 줄 때 이 순서로 보낸다)
+  static const habitItems = [
+    '잠귀 예민도',
+    '코골이 여부',
+    '청소 빈도',
+    '방 안 식사',
+    '방 안 통화',
+    '음주 빈도',
+  ];
+
+  /// 중요도 순위별 가중치(%): 1순위 30, 2순위 25, 3순위 20, 4순위 12, 5순위 8, 6순위 5 (합 100)
+  static const rankWeights = [30, 25, 20, 12, 8, 5];
+
+  /// 한 학생의 중요도 순서 → 항목별 가중치(%). 순서에 없는 항목은 뒤 순위로 채운다
+  static Map<String, double> priorityWeights(List<String> order) {
+    final full = [
+      for (final item in order)
+        if (habitItems.contains(item)) item,
+      for (final item in habitItems)
+        if (!order.contains(item)) item,
+    ];
+    return {
+      for (var i = 0; i < full.length; i++) full[i]: rankWeights[i].toDouble(),
+    };
+  }
+
+  /// 두 학생의 가중치 평균 (habitItems 순서, 합 100)
+  static List<double> pairWeights(List<String> a, List<String> b) {
+    final wa = priorityWeights(a), wb = priorityWeights(b);
+    return [for (final item in habitItems) (wa[item]! + wb[item]!) / 2];
+  }
+
+  /// 프롬프트용 문자열: "잠귀 예민도 30%, 코골이 여부 25%, ..."
+  static String weightsText(Map<String, double> w) =>
+      habitItems.map((i) => '$i ${_fmt(w[i]!)}%').join(', ');
+
+  static String _fmt(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+
   static Future<List<String>> _fetchModels(IOClient client) async {
     if (_availableModels != null && _availableModels!.isNotEmpty) {
       return _availableModels!;
@@ -142,17 +184,13 @@ class AiMatchingService {
         )
         .toList();
 
-    final priorityOrderText = rank3Priorities
-        .asMap()
-        .entries
-        .map((e) => '${e.key + 1}위:${e.value}')
-        .join('>');
+    final weightText = weightsText(priorityWeights(rank3Priorities));
 
     final prompt =
         '''
 기숙사 룸메이트 매칭 평가관으로서 기준 사용자와 후보자들을 비교해 점수와 추천 사유를 산출하라.
 - pattern_score(40~100): 취침($mySleep), 기상($myWake), 첫수업($myFirstClass), 체류($myStayInDorm) 조화도
-- habit_score(40~100): 음주($myDrinking회), 청소($myCleaning회), 식사($myEatInRoom), 통화($myCallInRoom), 잠귀예민($myLightSleeper), 코골이($mySnoring)를 우선순위($priorityOrderText) 가중치로 평가('상관없음'은 감점 없음)
+- habit_score(40~100): 음주($myDrinking회), 청소($myCleaning회), 식사($myEatInRoom), 통화($myCallInRoom), 잠귀예민($myLightSleeper), 코골이($mySnoring)을 항목마다 40~100점으로 매긴 뒤, 기준 사용자의 중요도 순위로 정한 가중치로 가중평균한다. 가중치: $weightText (합 100%). '상관없음'은 감점 없음
 - total_score: pattern_score 70% + habit_score 30% (소수점 1자리)
 - warnings: 잠귀예민 O인데 상대 코골이 O이거나 생활 차이가 큰 경우 주의사항 1줄(없으면 [])
 
@@ -225,20 +263,35 @@ class AiMatchingService {
     T Function(dynamic json) parse, {
     Duration timeout = const Duration(seconds: 25),
     int? maxModels, // 시도할 모델 수 상한 (null이면 전부)
+    // 429(사용량 초과)일 때 Gemini가 알려준 대기 시간이 이보다 짧으면 기다렸다 같은 모델로 한 번 더 시도
+    Duration maxRateLimitWait = const Duration(seconds: 30),
   }) async {
     final httpClient = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     final client = IOClient(httpClient);
 
     String lastError = '';
+    var lastWasRateLimit = false;
+    var dailyLimitedModels = 0;
+    var overloadedModels = 0;
+    var triedModels = 0;
 
     try {
       final models = await _fetchModels(client);
 
-      final tryModels = maxModels == null
-          ? models
-          : models.take(maxModels).toList();
-      for (final model in tryModels) {
+      // maxModels는 '실제로 응답을 받아 본 모델' 수만 센다.
+      // 하루 한도를 다 쓴 모델(429)과 과부하 모델(503)은 세지 않고 다음 모델로 넘어간다.
+      var realAttempts = 0;
+      for (final model in models) {
+        if (maxModels != null && realAttempts >= maxModels) break;
+        final until = _exhaustedUntil[model];
+        if (until != null && DateTime.now().isBefore(until)) {
+          triedModels++;
+          dailyLimitedModels++;
+          continue; // 오늘 이미 한도를 다 쓴 모델은 요청하지 않음
+        }
+        triedModels++;
+        var countsAsAttempt = true;
         final url = Uri.parse(
           'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey',
         );
@@ -249,57 +302,157 @@ class AiMatchingService {
           genConfig['thinkingConfig'] = {'thinkingBudget': 0};
         }
 
-        try {
-          final res = await client
-              .post(
-                url,
-                headers: {'Content-Type': 'application/json'},
-                body: jsonEncode({
-                  'contents': [
-                    {
-                      'parts': [
-                        {'text': prompt},
-                      ],
-                    },
-                  ],
-                  'generationConfig': genConfig,
-                }),
-              )
-              .timeout(timeout);
+        for (var attempt = 0; attempt < 2; attempt++) {
+          try {
+            final res = await client
+                .post(
+                  url,
+                  headers: {'Content-Type': 'application/json'},
+                  body: jsonEncode({
+                    'contents': [
+                      {
+                        'parts': [
+                          {'text': prompt},
+                        ],
+                      },
+                    ],
+                    'generationConfig': genConfig,
+                  }),
+                )
+                .timeout(timeout);
 
-          if (res.statusCode == 200) {
-            final data = jsonDecode(res.body);
-            final parts = data['candidates'][0]['content']['parts'] as List;
-            final textPart = parts.firstWhere((p) => p['text'] != null);
-            String rawText = textPart['text'].toString().trim();
+            if (res.statusCode == 200) {
+              final data = jsonDecode(res.body);
+              final parts = data['candidates'][0]['content']['parts'] as List;
+              final textPart = parts.firstWhere((p) => p['text'] != null);
+              String rawText = textPart['text'].toString().trim();
 
-            if (rawText.startsWith('```')) {
-              rawText = rawText
-                  .replaceAll(RegExp(r'^```(json)?\s*'), '')
-                  .replaceAll(RegExp(r'\s*```$'), '');
+              if (rawText.startsWith('```')) {
+                rawText = rawText
+                    .replaceAll(RegExp(r'^```(json)?\s*'), '')
+                    .replaceAll(RegExp(r'\s*```$'), '');
+              }
+
+              return parse(jsonDecode(rawText));
             }
 
-            return parse(jsonDecode(rawText));
-          }
+            final err = _ApiError.from(res.body);
+            lastError = '[$model / ${res.statusCode}] ${err.message}';
+            lastWasRateLimit = res.statusCode == 429;
+            debugPrint('AI 호출 실패 $lastError');
 
-          try {
-            final errJson = jsonDecode(res.body);
-            lastError =
-                '[$model / ${res.statusCode}] ${errJson['error']['message']}';
-          } catch (_) {
-            lastError = '[$model / ${res.statusCode}] ${res.body}';
+            if (res.statusCode == 503) {
+              overloadedModels++;
+              countsAsAttempt = false;
+              break; // 일시적 과부하 → 다음 모델로
+            }
+            if (res.statusCode == 429) {
+              if (err.isDailyLimit) {
+                dailyLimitedModels++;
+                countsAsAttempt = false;
+                _exhaustedUntil[model] = DateTime.now().add(
+                  err.retryDelay ?? const Duration(hours: 12),
+                );
+                break; // 오늘 한도를 다 쓴 모델 → 기다려도 소용없으니 다음 모델로
+              }
+              final wait = err.retryDelay ?? const Duration(seconds: 15);
+              if (attempt == 0 && wait <= maxRateLimitWait) {
+                debugPrint('AI 사용량 초과: ${wait.inSeconds}초 기다렸다 다시 시도');
+                await Future.delayed(wait + const Duration(seconds: 1));
+                continue; // 같은 모델로 한 번 더
+              }
+            }
+            break; // 다음 모델로
+          } catch (e) {
+            lastError = '[$model] $e';
+            lastWasRateLimit = false;
+            debugPrint('AI 호출 실패 $lastError');
+            break; // 다음 모델로
           }
-        } catch (e) {
-          lastError = '[$model] $e';
-          debugPrint('AI 호출 실패 $lastError');
-          continue;
         }
-        debugPrint('AI 호출 실패 $lastError');
+        if (countsAsAttempt) realAttempts++;
       }
     } finally {
       client.close();
     }
 
+    if (lastWasRateLimit || dailyLimitedModels > 0) {
+      throw AiRateLimitException(
+        lastError,
+        // 응답을 준 모델이 모두 하루 한도/과부하였다면 오늘은 더 쓸 수 없는 상태로 본다
+        isDailyLimit:
+            dailyLimitedModels > 0 &&
+            dailyLimitedModels + overloadedModels == triedModels,
+      );
+    }
     throw Exception(lastError);
+  }
+}
+
+/// Gemini가 429(사용량 초과)로 거절했을 때 던지는 예외
+class AiRateLimitException implements Exception {
+  final String detail;
+
+  /// 시도한 모든 모델이 하루 한도를 다 썼는지 (true면 기다려도 오늘은 안 됨)
+  final bool isDailyLimit;
+
+  AiRateLimitException(this.detail, {required this.isDailyLimit});
+
+  @override
+  String toString() => isDailyLimit
+      ? '오늘 사용할 수 있는 무료 AI 사용량을 모두 썼어요. 내일 다시 시도하거나 다른 Gemini API 키를 사용해 주세요.'
+      : '무료 AI 사용량 한도(분당 요청 수)를 넘었어요. 1분 정도 기다린 뒤 다시 시도해 주세요.';
+}
+
+/// Gemini 오류 응답에서 메시지, 재시도 대기 시간, 하루 한도 여부를 읽는다
+class _ApiError {
+  final String message;
+  final Duration? retryDelay;
+  final bool isDailyLimit;
+
+  _ApiError(this.message, this.retryDelay, this.isDailyLimit);
+
+  factory _ApiError.from(String body) {
+    try {
+      final error = jsonDecode(body)['error'] as Map<String, dynamic>;
+      final message = error['message']?.toString() ?? body;
+      Duration? delay;
+      var daily = message.contains('PerDay') || message.contains('per day');
+      for (final d in (error['details'] as List?) ?? const []) {
+        final type = d['@type']?.toString() ?? '';
+        if (type.endsWith('RetryInfo')) {
+          final secs = double.tryParse(
+            d['retryDelay']?.toString().replaceAll('s', '') ?? '',
+          );
+          if (secs != null) {
+            delay = Duration(milliseconds: (secs * 1000).round());
+          }
+        }
+        if (type.endsWith('QuotaFailure')) {
+          for (final v in (d['violations'] as List?) ?? const []) {
+            if (v['quotaId']?.toString().contains('PerDay') ?? false) {
+              daily = true;
+            }
+          }
+        }
+      }
+      // details가 없으면 메시지의 "Please retry in 17.2s"에서 읽는다
+      if (delay == null) {
+        // "retry in 17.2s" 또는 "retry in 18h58m3.9s"
+        final m = RegExp(r'retry in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s')
+            .firstMatch(message);
+        if (m != null) {
+          final h = int.tryParse(m.group(1) ?? '') ?? 0;
+          final min = int.tryParse(m.group(2) ?? '') ?? 0;
+          final secs = double.tryParse(m.group(3)!) ?? 0;
+          delay = Duration(
+            milliseconds: ((h * 3600 + min * 60 + secs) * 1000).round(),
+          );
+        }
+      }
+      return _ApiError(message, delay, daily);
+    } catch (_) {
+      return _ApiError(body, null, false);
+    }
   }
 }

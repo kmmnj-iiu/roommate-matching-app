@@ -101,15 +101,42 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
       if (confirmed == true) await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '매칭에 실패했어요: ${TeacherMatchingService.friendlyError(e)}',
+      setState(() {
+        _matching = false;
+        _progress = null;
+      });
+      // 점수는 AI로만 매기므로, 실패하면 결과를 만들지 않고 다시 시도하게 한다
+      final retry = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text(
+            'AI 분석에 실패했어요',
+            style: TextStyle(fontWeight: FontWeight.w800),
           ),
+          content: Text(
+            '${TeacherMatchingService.friendlyError(e)}\n\n'
+            '매칭 점수는 AI로만 계산하기 때문에, AI 분석이 끝나야 결과를 볼 수 있어요.',
+            style: const TextStyle(height: 1.45),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('닫기'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.blue,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('다시 시도'),
+            ),
+          ],
         ),
       );
+      if (retry == true) await _runMatching();
     } finally {
-      if (mounted) {
+      if (mounted && _matching) {
         setState(() {
           _matching = false;
           _progress = null;

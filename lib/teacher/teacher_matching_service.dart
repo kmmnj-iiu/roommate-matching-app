@@ -11,13 +11,29 @@ import '../student/ai_matching_service.dart';
 import '../student/roommate.dart';
 import '../student/user_storage_service.dart';
 
-/// 선생님 화면에서 다루는 학생 한 명 (프로필 + 매칭 방식)
+/// 선생님 화면에서 다루는 학생 한 명 (프로필 + 매칭 방식 + 습관 우선순위)
 class TeacherStudent {
+  /// 우선순위를 등록하지 않은 학생(샘플 등)에게 쓰는 기본 순서
+  static const defaultPriorities = [
+    '잠귀 예민도',
+    '코골이 여부',
+    '청소 빈도',
+    '방 안 식사',
+    '방 안 통화',
+    '음주 빈도',
+  ];
+
   final Roommate profile;
   final String preference; // MatchingPreference.choose / auto
+  final List<String> priorities; // 생활습관 중요도 순서 (앞일수록 중요)
   final String? uid; // users 문서 id (샘플 학생은 null)
 
-  TeacherStudent({required this.profile, required this.preference, this.uid});
+  TeacherStudent({
+    required this.profile,
+    required this.preference,
+    this.priorities = defaultPriorities,
+    this.uid,
+  });
 
   String get id => profile.studentId;
   String get name => profile.name;
@@ -26,6 +42,22 @@ class TeacherStudent {
   /// 같은 방 배정이 가능한 그룹 (동 + 흡연 여부)
   String get groupKey =>
       '${profile.dorm} · ${profile.smoking == 'O' ? '흡연' : '비흡연'}';
+
+  /// AI 프롬프트에 넣을 학생 정보 (모든 항목)
+  Map<String, dynamic> toAiJson() => {
+    'id': id,
+    'sleep': profile.sleep,
+    'wake': profile.wake,
+    'first_class': profile.firstClass,
+    'stay': profile.stayInDorm,
+    'drink_per_week': profile.drinkingPerWeek,
+    'clean_per_week': profile.cleaningPerWeek,
+    'eat_in_room': profile.eatInRoom,
+    'call_in_room': profile.callInRoom,
+    'light_sleeper': profile.lightSleeper,
+    'snoring': profile.snoring,
+    'priorities': priorities,
+  };
 }
 
 /// 대시보드 요약 정보
@@ -60,9 +92,10 @@ class TeacherOverview {
 class TeacherPair {
   final TeacherStudent a;
   final TeacherStudent b;
-  final double score; // 40~100
+  final double score; // 40~100 (생활패턴 70% + 생활습관 30%)
+  final double patternScore; // 생활패턴 점수 (취침·기상·첫 수업·체류)
+  final double habitScore; // 생활습관 점수 (6가지 습관 + 우선순위)
   final String reason;
-  final bool byAi; // AI 점수인지 (false면 기본 점수 계산)
   final String? warning; // 흡연 여부가 다른 쌍 등 주의사항
   bool selected = true; // 확정할 쌍으로 선택됐는지 (화면에서 해제 가능)
 
@@ -70,8 +103,9 @@ class TeacherPair {
     required this.a,
     required this.b,
     required this.score,
+    required this.patternScore,
+    required this.habitScore,
     required this.reason,
-    required this.byAi,
     this.warning,
   });
 }
@@ -80,15 +114,8 @@ class TeacherPair {
 class TeacherGroupResult {
   final String groupKey;
   final List<TeacherPair> pairs;
-  final bool usedAi;
-  final String? aiError; // AI 실패로 기본 점수를 쓴 경우 그 이유
 
-  TeacherGroupResult({
-    required this.groupKey,
-    required this.pairs,
-    required this.usedAi,
-    this.aiError,
-  });
+  TeacherGroupResult({required this.groupKey, required this.pairs});
 }
 
 /// 일괄 매칭 전체 결과
@@ -126,19 +153,23 @@ class TeacherMatchingService {
   /// 데모용 관리자 코드. 실제 서비스라면 관리자 계정 인증으로 바꿔야 한다.
   static const demoAdminCode = 'roomfit-admin';
 
-  /// 이 인원 이하 그룹은 AI가 모든 쌍의 점수를 매긴다 (14명 = 91쌍)
-  static const aiMaxGroupSize = 14;
-
   /// 이 인원 이하 그룹은 전체 합이 최대인 조합을 정확히 계산한다
   static const exactMaxGroupSize = 20;
 
-  /// 그룹 하나의 AI 점수 요청에 쓸 최대 시간 (넘으면 기본 점수로 계산)
-  static const aiGroupTimeout = Duration(seconds: 45);
+  /// AI 요청 한 번에 넣을 쌍의 수. 무료 키는 분당 요청 수 제한(429)이 빡빡해서
+  /// 요청 수를 줄이려고 크게 잡는다 (샘플 75명 ≈ 270쌍 → 2번 요청)
+  static const aiPairsPerRequest = 150;
 
-  /// 동시에 보낼 AI 요청 수
-  static const aiConcurrency = 4;
+  /// AI 요청 한 번의 최대 대기 시간 (429 재시도 대기와 모델 여러 개를 시도하는 시간 포함)
+  static const aiRequestTimeout = Duration(seconds: 180);
 
-  /// 그룹 하나에서 시도할 AI 모델 수 (모델이 많아 하나씩 다 시도하면 너무 오래 걸림)
+  /// 응답이 실패하거나 일부 쌍이 빠졌을 때 다시 요청하는 횟수 (첫 요청 포함)
+  static const aiMaxAttempts = 3;
+
+  /// 동시에 보낼 AI 요청 수 (무료 키 분당 한도 때문에 하나씩 보낸다)
+  static const aiConcurrency = 1;
+
+  /// 요청 하나에서 시도할 AI 모델 수 (모델이 많아 하나씩 다 시도하면 너무 오래 걸림)
   static const aiMaxModels = 3;
 
   // ---------------------------------------------------------------------------
@@ -184,6 +215,9 @@ class TeacherMatchingService {
       }
       return '요청을 처리하지 못했어요. (${error.code})';
     }
+    if (error is TimeoutException) {
+      return 'AI 응답이 너무 오래 걸려요. 잠시 후 다시 시도해 주세요.';
+    }
     if (error is SocketException) {
       return '인터넷에 연결되어 있지 않아요. Wi‑Fi나 모바일 데이터를 확인한 뒤 다시 시도해 주세요.';
     }
@@ -214,6 +248,7 @@ class TeacherMatchingService {
           preference: data['matching_preference'] == MatchingPreference.auto
               ? MatchingPreference.auto
               : MatchingPreference.choose,
+          priorities: _readPriorities(data['rank3_priorities']),
           uid: doc.id,
         );
       } catch (_) {
@@ -250,12 +285,20 @@ class TeacherMatchingService {
     );
   }
 
+  static List<String> _readPriorities(dynamic raw) {
+    final list = (raw as List?)?.map((e) => e.toString()).toList();
+    return (list == null || list.isEmpty)
+        ? TeacherStudent.defaultPriorities
+        : list;
+  }
+
   // ---------------------------------------------------------------------------
   // 일괄 매칭
   // ---------------------------------------------------------------------------
 
-  /// 그룹(동 · 흡연)별로 점수를 매기고, 그룹마다 점수 합이 최대인 조합을 만든다.
-  /// 그룹에서 남은 학생은 같은 동의 다른 그룹에서 남은 학생과 한 번 더 짝지어 본다.
+  /// 그룹(동 · 흡연)별로 모든 쌍의 점수를 AI로 매기고, 그룹마다 점수 합이 최대인 조합을 만든다.
+  /// 그룹에서 남은 학생은 같은 동의 다른 그룹에서 남은 학생과 한 번 더 짝지어 본다(이것도 AI 점수).
+  /// 점수는 항상 AI가 매긴다. AI가 끝내 점수를 주지 못한 쌍이 있으면 예외를 던진다(앱이 임의로 계산하지 않음).
   static Future<TeacherMatchResult> generateMatches(
     List<TeacherStudent> students, {
     void Function(String message)? onProgress,
@@ -266,106 +309,49 @@ class TeacherMatchingService {
     }
     final keys = groups.keys.toList()..sort();
 
-    // 1) 쌍별 점수: 작은 그룹은 AI(여러 그룹 동시 요청, 그룹당 시간 제한),
-    //    실패·시간 초과·큰 그룹은 기본 점수
-    final aiScoresByGroup = <String, Map<String, _PairScore>>{};
-    final aiErrorByGroup = <String, String>{};
-    final aiTargets = keys.where((k) {
-      final n = groups[k]!.length;
-      if (n > aiMaxGroupSize) {
-        aiErrorByGroup[k] = '인원이 많아($aiMaxGroupSize명 초과) 기본 점수로 계산했어요.';
-      }
-      return n >= 2 && n <= aiMaxGroupSize;
-    }).toList();
-
-    var done = 0;
-    void report() => onProgress?.call(
-      'AI가 그룹별 궁합을 분석 중이에요 ($done/${aiTargets.length} 그룹 완료)',
+    // 1) 그룹 안의 모든 쌍을 AI로 채점
+    final groupPairs = <List<TeacherStudent>>[
+      for (final key in keys) ..._allPairsOf(groups[key]!),
+    ];
+    final scores = await _scorePairsWithAi(
+      groupPairs,
+      onProgress: (done, total) =>
+          onProgress?.call('AI가 모든 항목을 비교해 궁합을 분석 중이에요 ($done/$total 묶음 완료)'),
     );
-    report();
-
-    Future<void> scoreGroup(String key) async {
-      try {
-        aiScoresByGroup[key] = await _scorePairsWithAi(groups[key]!)
-            .timeout(aiGroupTimeout);
-      } on TimeoutException {
-        aiErrorByGroup[key] =
-            'AI 응답이 ${aiGroupTimeout.inSeconds}초 안에 오지 않아 기본 점수로 계산했어요.';
-      } catch (e) {
-        aiErrorByGroup[key] =
-            'AI 분석에 실패해 기본 점수로 계산했어요. (${e.toString().replaceFirst('Exception: ', '')})';
-      }
-      done++;
-      report();
-    }
-
-    // 무료 API 사용량 제한을 고려해 aiConcurrency개씩 나눠서 동시에 요청
-    for (var i = 0; i < aiTargets.length; i += aiConcurrency) {
-      await Future.wait(aiTargets.skip(i).take(aiConcurrency).map(scoreGroup));
-    }
-    onProgress?.call('최적 조합 계산 중...');
+    onProgress?.call('점수 합이 가장 큰 조합을 계산 중...');
 
     final groupResults = <TeacherGroupResult>[];
     final leftovers = <TeacherStudent>[];
 
     for (final key in keys) {
       final members = groups[key]!;
-
-      if (members.length < 2) {
-        leftovers.addAll(members);
-        groupResults.add(
-          TeacherGroupResult(groupKey: key, pairs: [], usedAi: false),
-        );
-        continue;
-      }
-
-      final aiScores = aiScoresByGroup[key] ?? const <String, _PairScore>{};
-      final aiError = aiErrorByGroup[key];
-
-      _PairScore scoreOf(int i, int j) {
-        final ai = aiScores[_pairKey(members[i].id, members[j].id)];
-        return ai ?? _localScore(members[i].profile, members[j].profile);
-      }
-
-      // 2) 점수 합이 최대인 조합
       final pairing = _bestPairing(
         members.length,
-        (i, j) => scoreOf(i, j).score,
+        (i, j) => scores[_pairKey(members[i].id, members[j].id)]!.score,
       );
-
-      final pairs = <TeacherPair>[];
-      for (final p in pairing.pairs) {
-        final s = scoreOf(p[0], p[1]);
-        pairs.add(
-          TeacherPair(
-            a: members[p[0]],
-            b: members[p[1]],
-            score: s.score,
-            reason: s.reason,
-            byAi: s.byAi,
-          ),
-        );
-      }
-      pairs.sort((x, y) => y.score.compareTo(x.score));
+      final pairs = [
+        for (final p in pairing.pairs)
+          _toPair(members[p[0]], members[p[1]], scores),
+      ]..sort((x, y) => y.score.compareTo(x.score));
       if (pairing.leftover != null) leftovers.add(members[pairing.leftover!]);
-
-      groupResults.add(
-        TeacherGroupResult(
-          groupKey: key,
-          pairs: pairs,
-          usedAi: aiScores.isNotEmpty,
-          aiError: aiScores.isEmpty ? aiError : null,
-        ),
-      );
+      groupResults.add(TeacherGroupResult(groupKey: key, pairs: pairs));
     }
 
-    // 3) 남은 학생: 같은 동끼리는 흡연 여부가 달라도 짝지어 보고 경고를 붙인다
-    final crossPairs = <TeacherPair>[];
-    final finalLeftovers = <TeacherStudent>[];
+    // 2) 남은 학생: 같은 동끼리는 흡연 여부가 달라도 짝지어 보고 경고를 붙인다
     final byDorm = <String, List<TeacherStudent>>{};
     for (final s in leftovers) {
       byDorm.putIfAbsent(s.profile.dorm, () => []).add(s);
     }
+    final leftoverPairs = <List<TeacherStudent>>[
+      for (final members in byDorm.values) ..._allPairsOf(members),
+    ];
+    if (leftoverPairs.isNotEmpty) {
+      onProgress?.call('남은 학생끼리 궁합을 분석 중이에요...');
+      scores.addAll(await _scorePairsWithAi(leftoverPairs));
+    }
+
+    final crossPairs = <TeacherPair>[];
+    final finalLeftovers = <TeacherStudent>[];
     for (final members in byDorm.values) {
       if (members.length < 2) {
         finalLeftovers.addAll(members);
@@ -373,19 +359,16 @@ class TeacherMatchingService {
       }
       final pairing = _bestPairing(
         members.length,
-        (i, j) => _localScore(members[i].profile, members[j].profile).score,
+        (i, j) => scores[_pairKey(members[i].id, members[j].id)]!.score,
       );
       for (final p in pairing.pairs) {
         final a = members[p[0]];
         final b = members[p[1]];
-        final s = _localScore(a.profile, b.profile);
         crossPairs.add(
-          TeacherPair(
-            a: a,
-            b: b,
-            score: s.score,
-            reason: s.reason,
-            byAi: false,
+          _toPair(
+            a,
+            b,
+            scores,
             warning: a.profile.smoking != b.profile.smoking
                 ? '흡연 여부가 서로 달라요. 같은 조건의 남은 학생이 없어 같은 동끼리 짝지었어요.'
                 : null,
@@ -407,135 +390,173 @@ class TeacherMatchingService {
   static String _pairKey(String a, String b) =>
       a.compareTo(b) < 0 ? '$a|$b' : '$b|$a';
 
-  /// AI에게 그룹 안의 모든 쌍의 점수를 한 번에 요청한다
-  static Future<Map<String, _PairScore>> _scorePairsWithAi(
-    List<TeacherStudent> members,
-  ) async {
-    final n = members.length;
-    final expected = n * (n - 1) ~/ 2;
-    final studentsJson = members
-        .map(
-          (s) => {
-            'id': s.id,
-            'sleep': s.profile.sleep,
-            'wake': s.profile.wake,
-            'first_class': s.profile.firstClass,
-            'stay': s.profile.stayInDorm,
-            'drink': s.profile.drinkingPerWeek,
-            'clean': s.profile.cleaningPerWeek,
-            'eat': s.profile.eatInRoom,
-            'call': s.profile.callInRoom,
-            'light_sleeper': s.profile.lightSleeper,
-            'snoring': s.profile.snoring,
-          },
-        )
-        .toList();
+  static List<List<TeacherStudent>> _allPairsOf(List<TeacherStudent> members) =>
+      [
+        for (var i = 0; i < members.length; i++)
+          for (var j = i + 1; j < members.length; j++) [members[i], members[j]],
+      ];
 
-    final prompt =
-        '''
-기숙사 룸메이트 배정 평가관으로서 아래 학생 $n명의 가능한 모든 2인 조합(쌍)에 대해 같은 방을 쓸 때의 생활 만족도 점수를 산출하라.
-- 기준: 생활패턴(취침, 기상, 첫수업, 체류) 70% + 생활습관(음주, 청소, 방 안 식사, 방 안 통화, 잠귀예민, 코골이) 30%
-- '상관없음'은 감점 없음. 한 명이 잠귀예민 O이고 상대가 코골이 O이면 크게 감점
-- score: 40~100 (소수점 1자리)
-- reason: 두 사람이 잘 맞는 점 또는 주의할 점을 담은 한국어 1문장
-- 쌍은 정확히 $expected개이며 빠짐없이 출력. a, b에는 학생 id를 그대로 사용
-
-학생: ${jsonEncode(studentsJson)}
-
-다른 설명 없이 순수 JSON 배열만 출력:
-[{"a":"id1","b":"id2","score":88.5,"reason":"한 문장"}]
-''';
-
-    final ids = members.map((s) => s.id).toSet();
-    return AiMatchingService.generateJson(
-      prompt,
-      (json) {
-        final result = <String, _PairScore>{};
-        for (final item in json as List<dynamic>) {
-          final a = item['a']?.toString();
-          final b = item['b']?.toString();
-          final score = item['score'];
-          if (a == null || b == null || a == b || score is! num) continue;
-          if (!ids.contains(a) || !ids.contains(b)) continue;
-          result[_pairKey(a, b)] = _PairScore(
-            score.toDouble().clamp(40.0, 100.0),
-            item['reason']?.toString() ?? '',
-            true,
-          );
-        }
-        // 절반도 못 받았으면 이 모델의 응답은 쓰지 않고 다음 모델로 넘어감
-        if (result.length < expected / 2) {
-          throw Exception('AI 응답에 쌍이 부족합니다 (${result.length}/$expected)');
-        }
-        return result;
-      },
-      timeout: const Duration(seconds: 20),
-      maxModels: aiMaxModels,
+  static TeacherPair _toPair(
+    TeacherStudent a,
+    TeacherStudent b,
+    Map<String, _PairScore> scores, {
+    String? warning,
+  }) {
+    final s = scores[_pairKey(a.id, b.id)]!;
+    return TeacherPair(
+      a: a,
+      b: b,
+      score: s.score,
+      patternScore: s.pattern,
+      habitScore: s.habit,
+      reason: s.reason,
+      warning: warning,
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // 기본 점수 (AI를 못 쓸 때) — AI 프롬프트와 같은 기준: 패턴 70% + 습관 30%
-  // ---------------------------------------------------------------------------
+  /// 쌍 목록을 aiPairsPerRequest개씩 묶어 AI에 채점을 요청한다.
+  /// 묶음마다 실패하거나 빠진 쌍이 있으면 빠진 쌍만 다시 요청한다(최대 aiMaxAttempts번).
+  /// 그래도 점수를 못 받은 쌍이 있으면 예외를 던진다.
+  static Future<Map<String, _PairScore>> _scorePairsWithAi(
+    List<List<TeacherStudent>> pairs, {
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final result = <String, _PairScore>{};
+    if (pairs.isEmpty) return result;
 
-  static int _minutes(String hhmm, {required bool isSleep}) {
-    try {
-      final p = hhmm.split(':');
-      var h = int.parse(p[0]);
-      // 취침은 새벽(12시 이전)을 전날 밤의 연장으로 본다 (23:30과 00:30은 1시간 차이)
-      if (isSleep && h < 12) h += 24;
-      return h * 60 + int.parse(p[1]);
-    } catch (_) {
-      return isSleep ? 24 * 60 : 8 * 60;
+    final batches = <List<List<TeacherStudent>>>[
+      for (var i = 0; i < pairs.length; i += aiPairsPerRequest)
+        pairs.sublist(i, (i + aiPairsPerRequest).clamp(0, pairs.length)),
+    ];
+    var done = 0;
+    onProgress?.call(done, batches.length);
+
+    Future<void> scoreBatch(List<List<TeacherStudent>> batch) async {
+      var missing = batch;
+      Object? lastError;
+      for (
+        var attempt = 1;
+        attempt <= aiMaxAttempts && missing.isNotEmpty;
+        attempt++
+      ) {
+        try {
+          result.addAll(
+            await _requestScores(missing).timeout(aiRequestTimeout),
+          );
+        } on AiRateLimitException {
+          // 사용량 초과는 바로 다시 요청해도 또 거절되므로 재시도하지 않고 안내한다
+          rethrow;
+        } catch (e) {
+          lastError = e;
+        }
+        missing = missing
+            .where((p) => !result.containsKey(_pairKey(p[0].id, p[1].id)))
+            .toList();
+      }
+      if (missing.isNotEmpty) {
+        final reason = lastError == null
+            ? 'AI가 ${missing.length}개 쌍의 점수를 주지 않았어요.'
+            : friendlyError(lastError);
+        throw Exception('AI 분석에 실패했어요. $reason 잠시 후 다시 시도해 주세요.');
+      }
+      done++;
+      onProgress?.call(done, batches.length);
     }
+
+    // 무료 API 사용량 제한을 고려해 aiConcurrency개씩 나눠서 동시에 요청
+    for (var i = 0; i < batches.length; i += aiConcurrency) {
+      await Future.wait(
+        batches.skip(i).take(aiConcurrency).map(scoreBatch),
+        eagerError: true,
+      );
+    }
+    return result;
   }
 
-  static _PairScore _localScore(Roommate a, Roommate b) {
-    final sleepDiff =
-        (_minutes(a.sleep, isSleep: true) - _minutes(b.sleep, isSleep: true))
-            .abs();
-    final wakeDiff =
-        (_minutes(a.wake, isSleep: false) - _minutes(b.wake, isSleep: false))
-            .abs();
-    double timeScore(int diff) => (100 - diff / 3).clamp(40, 100).toDouble();
+  /// AI 요청 한 번: 주어진 쌍들의 점수를 받아온다 (받은 만큼만 돌려줌)
+  static Future<Map<String, _PairScore>> _requestScores(
+    List<List<TeacherStudent>> pairs,
+  ) {
+    final studentsById = <String, TeacherStudent>{
+      for (final p in pairs) ...{p[0].id: p[0], p[1].id: p[1]},
+    };
+    final pairIds = [
+      for (final p in pairs) [p[0].id, p[1].id],
+    ];
+    // 쌍마다 두 학생의 중요도 순위 가중치를 평균해서 함께 보낸다 (habitItems 순서)
+    final pairsWithWeights = [
+      for (final p in pairs)
+        [
+          p[0].id,
+          p[1].id,
+          AiMatchingService.pairWeights(
+            p[0].priorities,
+            p[1].priorities,
+          ).map((w) => w == w.roundToDouble() ? w.toInt() : w).toList(),
+        ],
+    ];
+    final itemOrder = AiMatchingService.habitItems.join(', ');
+    final rankWeightText = [
+      for (var i = 0; i < AiMatchingService.rankWeights.length; i++)
+        '${i + 1}순위 ${AiMatchingService.rankWeights[i]}%',
+    ].join(', ');
 
-    const stays = ['거의 없음', '중간', '많음'];
-    final stayGap = (stays.indexOf(a.stayInDorm) - stays.indexOf(b.stayInDorm))
-        .abs()
-        .clamp(0, 2);
-    final stayScore = 100.0 - stayGap * 25;
+    final prompt =
+        '''
+기숙사 룸메이트 배정 평가관으로서 '평가할 쌍'의 각 쌍이 한 방을 쓸 때의 생활 만족도를 평가하라.
+학생 정보의 모든 항목을 빠짐없이 비교해야 한다.
 
-    final pattern =
-        (timeScore(sleepDiff) + timeScore(wakeDiff) + stayScore) / 3;
+[pattern_score: 생활패턴 40~100]
+- 취침 시간(sleep)과 기상 시간(wake)의 차이. 자정을 넘긴 취침은 전날 밤의 연장으로 본다(23:30과 00:30은 1시간 차이)
+- 요일별 첫 수업 시간(first_class): 같은 요일에 한 명만 일찍 일어나야 하면 상대의 수면을 방해할 수 있다. 요일마다 비교한다
+- 수업 외 기숙사 체류 시간(stay: 거의 없음/중간/많음)의 차이
 
-    double countScore(int diff) => (100 - diff * 15).clamp(40, 100).toDouble();
-    double roomOption(String x, String y) =>
-        (x == y || x == '상관없음' || y == '상관없음') ? 100 : 50;
-    final noiseClash =
-        (a.lightSleeper == 'O' && b.snoring == 'O') ||
-        (b.lightSleeper == 'O' && a.snoring == 'O');
+[habit_score: 생활습관 40~100]
+- 음주 빈도(drink_per_week), 청소 빈도(clean_per_week): 주당 횟수 차이
+- 방 안 식사(eat_in_room), 방 안 통화(call_in_room): O/X/상관없음. '상관없음'은 감점하지 않는다
+- 잠귀 예민(light_sleeper)과 코골이(snoring): 한 명이 잠귀 예민 O이고 상대가 코골이 O이면 크게 감점
+- 위 6항목을 각각 40~100점으로 매긴 뒤, 쌍에 주어진 가중치(weights, %)로 가중평균한 값이 habit_score다
+- weights는 [$itemOrder] 순서이며 합은 100이다. 각 학생의 priorities(중요도 순서)를 $rankWeightText로 바꾼 뒤 두 학생의 값을 평균한 것이다
 
-    final habit =
-        (countScore((a.drinkingPerWeek - b.drinkingPerWeek).abs()) +
-            countScore((a.cleaningPerWeek - b.cleaningPerWeek).abs()) +
-            roomOption(a.eatInRoom, b.eatInRoom) +
-            roomOption(a.callInRoom, b.callInRoom) +
-            (noiseClash ? 40 : 100)) /
-        5;
+[score] pattern_score × 0.7 + habit_score × 0.3 (소수점 1자리)
+[reason] 가장 잘 맞는 점과 가장 주의할 점을 담은 한국어 1~2문장
 
-    final total = (pattern * 0.7 + habit * 0.3).clamp(40.0, 100.0);
+학생 정보: ${jsonEncode(studentsById.values.map((s) => s.toAiJson()).toList())}
 
-    final notes = <String>['취침 차이 $sleepDiff분, 기상 차이 $wakeDiff분'];
-    if (noiseClash) notes.add('잠귀 예민·코골이 조합은 미리 조율이 필요해요');
-    if (stayGap == 2) notes.add('기숙사 체류 시간 차이가 커요');
-    if (roomOption(a.eatInRoom, b.eatInRoom) < 100) {
-      notes.add('방 안 식사 선호가 달라요');
-    }
+평가할 쌍 [id1, id2, weights] (총 ${pairIds.length}개, 하나도 빠짐없이 출력): ${jsonEncode(pairsWithWeights)}
 
-    return _PairScore(
-      double.parse(total.toStringAsFixed(1)),
-      '${notes.join(' · ')}.',
-      false,
+다른 설명 없이 순수 JSON 배열만 출력:
+[{"a":"id1","b":"id2","pattern_score":90.0,"habit_score":80.0,"score":87.0,"reason":"1~2문장"}]
+''';
+
+    final wanted = {for (final p in pairIds) _pairKey(p[0], p[1])};
+    return AiMatchingService.generateJson(
+      prompt,
+      (json) {
+        final scores = <String, _PairScore>{};
+        for (final item in json as List<dynamic>) {
+          final a = item['a']?.toString();
+          final b = item['b']?.toString();
+          if (a == null || b == null) continue;
+          final key = _pairKey(a, b);
+          if (!wanted.contains(key)) continue;
+
+          final pattern = item['pattern_score'];
+          final habit = item['habit_score'];
+          if (pattern is! num || habit is! num) continue;
+          final p = pattern.toDouble().clamp(40.0, 100.0);
+          final h = habit.toDouble().clamp(40.0, 100.0);
+          // 총점은 AI가 매긴 두 점수를 70:30으로 합쳐 맞춘다 (AI의 덧셈 실수 방지)
+          final t = double.parse((p * 0.7 + h * 0.3).toStringAsFixed(1));
+          scores[key] = _PairScore(t, p, h, item['reason']?.toString() ?? '');
+        }
+        if (scores.isEmpty) {
+          throw Exception('AI 응답에서 점수를 읽지 못했어요.');
+        }
+        return scores;
+      },
+      timeout: const Duration(seconds: 60),
+      maxModels: aiMaxModels,
     );
   }
 
@@ -717,6 +738,8 @@ class TeacherMatchingService {
           'teacherUid': teacherUid,
           'source': 'teacher_ai',
           'score': pair.score,
+          'patternScore': pair.patternScore,
+          'habitScore': pair.habitScore,
           'reason': pair.reason,
           'confirmedAt': now,
         };
@@ -786,10 +809,11 @@ class TeacherMatchingService {
 
 class _PairScore {
   final double score;
+  final double pattern;
+  final double habit;
   final String reason;
-  final bool byAi;
 
-  const _PairScore(this.score, this.reason, this.byAi);
+  const _PairScore(this.score, this.pattern, this.habit, this.reason);
 }
 
 class _Pairing {

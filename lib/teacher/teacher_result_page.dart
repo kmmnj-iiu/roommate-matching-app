@@ -130,18 +130,14 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
           const SizedBox(height: 18),
           for (final g in r.groups)
             if (g.pairs.isNotEmpty) ...[
-              _sectionHeader(
-                g.groupKey,
-                g.usedAi ? 'AI 점수' : '기본 점수',
-                note: g.aiError,
-              ),
+              _sectionHeader(g.groupKey, 'AI 점수'),
               for (final p in g.pairs) _pairCard(p),
               const SizedBox(height: 10),
             ],
           if (r.crossGroupPairs.isNotEmpty) ...[
             _sectionHeader(
               '남은 학생끼리 (같은 동)',
-              '기본 점수',
+              'AI 점수',
               note: '조건이 같은 짝이 없어 같은 동의 남은 학생끼리 맞췄어요.',
             ),
             for (final p in r.crossGroupPairs) _pairCard(p),
@@ -274,6 +270,16 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
+                    '생활패턴 ${p.patternScore.toStringAsFixed(1)}점 × 70%  +  '
+                    '생활습관 ${p.habitScore.toStringAsFixed(1)}점 × 30%',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
                     p.reason,
                     style: const TextStyle(fontSize: 13.5, height: 1.45),
                   ),
@@ -314,11 +320,16 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
         color: AppColors.background,
         borderRadius: BorderRadius.circular(10),
       ),
+      // AI가 비교한 모든 항목을 그대로 보여준다
       child: Text(
         '${s.name}${s.wantsAuto ? ' (자동 희망)' : ''}\n'
         '취침 ${r.sleep} · 기상 ${r.wake}\n'
-        '체류 ${r.stayInDorm} · 청소 주${r.cleaningPerWeek}회\n'
-        '잠귀예민 ${r.lightSleeper} · 코골이 ${r.snoring}',
+        '첫 수업 ${r.firstClass}\n'
+        '체류 ${r.stayInDorm}\n'
+        '음주 주${r.drinkingPerWeek}회 · 청소 주${r.cleaningPerWeek}회\n'
+        '방 안 식사 ${r.eatInRoom} · 통화 ${r.callInRoom}\n'
+        '잠귀예민 ${r.lightSleeper} · 코골이 ${r.snoring}\n'
+        '중요 습관: ${s.priorities.take(3).join(' > ')}',
         style: const TextStyle(fontSize: 11.5, height: 1.5),
       ),
     );
