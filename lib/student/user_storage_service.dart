@@ -254,6 +254,14 @@ class UserStorageService {
 
   static const _emailDomain = 'student.roomfit.app';
 
+  /// 테스트 모드: `flutter run --dart-define=USE_SEED_DATA=true` 로 실행하면
+  /// assets/roommates.json 의 샘플 학생 75명을 추천 후보에 포함한다.
+  /// 기본값(false)에서는 실제 가입한 학생만 후보가 된다.
+  static const bool useSeedData = bool.fromEnvironment('USE_SEED_DATA');
+
+  static bool _isSampleId(String studentId) =>
+      studentId.startsWith(Roommate.seedIdPrefix);
+
   static CollectionReference<Map<String, dynamic>> get _users =>
       _db.collection('users');
   static CollectionReference<Map<String, dynamic>> get _likes =>
@@ -517,6 +525,9 @@ class UserStorageService {
     if (targetId == myId) {
       throw Exception('자기 자신에게는 신청할 수 없습니다.');
     }
+    if (_isSampleId(targetId)) {
+      throw Exception('샘플 학생에게는 룸메이트 신청을 보낼 수 없어요. (테스트 모드 전용 데이터)');
+    }
     final myProfile = await getMyProfile();
     final docRef = _likes.doc('${myId}_$targetId');
 
@@ -650,6 +661,9 @@ class UserStorageService {
     required String partnerName,
   }) async {
     final uid = _requireUid();
+    if (_isSampleId(partnerId)) {
+      throw Exception('샘플 학생과는 룸메이트를 확정할 수 없어요. (테스트 모드 전용 데이터)');
+    }
     await ensureApplicationOpen();
     final profile = await getMyProfile();
     if (profile == null || profile.name.isEmpty) {
@@ -716,17 +730,24 @@ class UserStorageService {
   // 추천 후보
   // ---------------------------------------------------------------------------
 
-  // JSON 파일과 Firestore에서 룸메이트 후보 불러오기 (학번 기준 중복 제거, 확정된 사람은 제외)
+  // 룸메이트 후보 불러오기 (학번 기준 중복 제거, 확정된 사람은 제외)
+  // - 기본: Firestore에 가입한 실제 학생만
+  // - 테스트 모드(useSeedData): assets/roommates.json 샘플 학생도 포함
   static Future<List<Roommate>> loadAllCandidates({
     bool includeMatched = false,
   }) async {
     _requireUid();
 
-    final raw = await rootBundle.loadString('assets/roommates.json');
-    final decoded = jsonDecode(raw) as List<dynamic>;
-    final List<Roommate> baseList = decoded
-        .map((e) => Roommate.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
+    final List<Roommate> baseList = [];
+    if (useSeedData) {
+      final raw = await rootBundle.loadString('assets/roommates.json');
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      baseList.addAll(
+        decoded.map(
+          (e) => Roommate.fromJson(Map<String, dynamic>.from(e as Map)),
+        ),
+      );
+    }
 
     final snap = await _users.get();
     final existingIds = baseList.map((e) => e.studentId).toSet();

@@ -1,4 +1,7 @@
 class Roommate {
+  /// 샘플(시드) 학생의 학번 접두사. 실제 학번은 숫자만 허용하므로 겹치지 않는다.
+  static const seedIdPrefix = 'seed-';
+
   final String studentId; // 학번 (고유 ID: 신청·쪽지·확정 모두 이 값으로 연결)
   final String name;      // 화면 표시용 이름
 
@@ -19,6 +22,9 @@ class Roommate {
   final String callInRoom;   // 방 안 통화 (O, X, 상관없음)
   final String lightSleeper; // 잠귀 예민도 (O, X)
   final String snoring;      // 코골이 여부 (O, X)
+
+  /// assets/roommates.json 의 샘플 학생인지 (테스트 모드에서만 후보에 나옴)
+  bool get isSample => studentId.startsWith(seedIdPrefix);
 
   // AI 분석 결과
   int score;

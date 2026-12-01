@@ -168,6 +168,24 @@ class _ResultScreenState extends State<ResultScreen> {
             '마음에 드는 후보에게 하트를 눌러 룸메이트 신청을 보내보세요.',
             style: TextStyle(fontSize: 14, color: AppColors.muted),
           ),
+          if (UserStorageService.useSeedData) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.warning,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                '테스트 모드: 샘플 학생이 함께 추천돼요. 샘플 학생에게는 신청할 수 없어요.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
           if (list.isEmpty)
             const WhitePanel(
@@ -251,13 +269,16 @@ class _ResultScreenState extends State<ResultScreen> {
                         ],
                       ),
                     ),
-                    _LikeActionButton(
-                      isLiked: isLiked,
-                      onPressed: () async {
-                        await _toggleLike(p.studentId, p.name);
-                        setModalState(() {});
-                      },
-                    ),
+                    if (p.isSample)
+                      const _SampleBadge()
+                    else
+                      _LikeActionButton(
+                        isLiked: isLiked,
+                        onPressed: () async {
+                          await _toggleLike(p.studentId, p.name);
+                          setModalState(() {});
+                        },
+                      ),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -434,6 +455,31 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 }
 
+/// 테스트 모드의 샘플 학생 표시 (신청 버튼 대신 보여줌)
+class _SampleBadge extends StatelessWidget {
+  const _SampleBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: const Text(
+        '샘플 학생',
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.muted,
+        ),
+      ),
+    );
+  }
+}
+
 class _LikeActionButton extends StatelessWidget {
   final bool isLiked;
   final VoidCallback onPressed;
@@ -551,10 +597,13 @@ class _RankCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                _LikeActionButton(
-                  isLiked: isLiked,
-                  onPressed: onToggleLike,
-                ),
+                if (p.isSample)
+                  const _SampleBadge()
+                else
+                  _LikeActionButton(
+                    isLiked: isLiked,
+                    onPressed: onToggleLike,
+                  ),
               ],
             ),
             const SizedBox(height: 10),

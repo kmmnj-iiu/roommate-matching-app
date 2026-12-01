@@ -11,6 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 flutter pub get          # install dependencies
 flutter run              # run (pick a device with -d <id>)
+flutter run --dart-define=USE_SEED_DATA=true   # test mode: include the 75 sample students as candidates
 flutter analyze          # lint (flutter_lints; platform folders and build/ are excluded)
 flutter test             # run tests (no test/ directory exists yet)
 flutter test test/foo_test.dart --plain-name "name"   # run a single test
@@ -34,7 +35,7 @@ flutter test test/foo_test.dart --plain-name "name"   # run a single test
 - `settings/application`: `deadline` (Timestamp) for the application period. Missing doc or field = no deadline (open). Students can only read it (`firestore.rules`); it is set in the Firebase console for now. `ensureApplicationOpen()` blocks recommendations, sending/cancelling requests, accepting, confirming and changing the matching preference after the deadline (rejecting and notes still work).
 - `users/{uid}.matching_preference`: `choose` (default) or `auto` (wants the dorm's AI auto-matching). `getMyMatchStatus()` combines it with `matches` into `StudentMatchStatus` (`choosing` / `autoRequested` / `matched`); `matched` is never stored, it always comes from `matches`.
 
-**Candidate pool** = `assets/roommates.json` (75 seed profiles with fake ids `seed-001`…`seed-075`) merged with every Firestore `users` doc, deduplicated by `student_id` (`loadAllCandidates`). `users` docs without a `student_id` (from the old anonymous-login era) are skipped.
+**Candidate pool** = every Firestore `users` doc, deduplicated by `student_id` (`loadAllCandidates`). The 75 seed profiles in `assets/roommates.json` (fake ids `seed-001`…`seed-075`) are added **only in test mode** (`flutter run --dart-define=USE_SEED_DATA=true`, read as `UserStorageService.useSeedData`). `Roommate.isSample` marks them; the UI shows a "샘플 학생" badge instead of the request button, and `toggleLikedRoommate`/`confirmMatch` reject sample ids. `users` docs without a `student_id` (from the old anonymous-login era) are skipped.
 
 **Request flow** (`lib/student/roommate_status_screen.dart`): you can send a note to anyone you sent a request to. A received request must be accepted before notes and confirmation become available. The screen shows a "register your profile first" view if there is no profile. Once a student is matched, `EntryGate` routes them to `MatchedHomeScreen` (notes with the partner only) instead of the recommendation dashboard, and `UserStorageService.ensureNotMatched()` blocks `findTop5Matches` and `toggleLikedRoommate` on the service side.
 
