@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:http/io_client.dart';
+
 import 'roommate.dart';
 import 'config.dart';
 import 'user_storage_service.dart';
@@ -27,10 +30,7 @@ class AiMatchResponse {
   final int eligibleCount;
   final List<AiRecommendation> recommendations;
 
-  AiMatchResponse({
-    required this.eligibleCount,
-    required this.recommendations,
-  });
+  AiMatchResponse({required this.eligibleCount, required this.recommendations});
 }
 
 class AiMatchingService {
@@ -42,8 +42,11 @@ class AiMatchingService {
     }
 
     final res = await client
-        .get(Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey'))
+        .get(
+          Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey',
+          ),
+        )
         .timeout(const Duration(seconds: 10));
 
     if (res.statusCode != 200) {
@@ -53,16 +56,16 @@ class AiMatchingService {
     final models = (jsonDecode(res.body)['models'] as List);
     final valid = models
         .where((m) {
-      final name = m['name'].toString().toLowerCase();
-      final methods = (m['supportedGenerationMethods'] as List);
-      return methods.contains('generateContent') &&
-          (name.contains('gemini') || name.contains('gemma')) &&
-          !name.contains('image') &&
-          !name.contains('audio') &&
-          !name.contains('tts') &&
-          !name.contains('embedding') &&
-          !name.contains('vision');
-    })
+          final name = m['name'].toString().toLowerCase();
+          final methods = (m['supportedGenerationMethods'] as List);
+          return methods.contains('generateContent') &&
+              (name.contains('gemini') || name.contains('gemma')) &&
+              !name.contains('image') &&
+              !name.contains('audio') &&
+              !name.contains('tts') &&
+              !name.contains('embedding') &&
+              !name.contains('vision');
+        })
         .map((m) => m['name'].toString().replaceFirst('models/', ''))
         .toList()
         .reversed
@@ -108,10 +111,12 @@ class AiMatchingService {
 
     // ★ 1순위 조건 필터링 + 본인(학번) 제외
     final filtered = allCandidates
-        .where((r) =>
-    r.dorm == myDorm &&
-        r.smoking == mySmoking &&
-        r.studentId != myStudentId)
+        .where(
+          (r) =>
+              r.dorm == myDorm &&
+              r.smoking == mySmoking &&
+              r.studentId != myStudentId,
+        )
         .toList();
 
     if (filtered.isEmpty) {
@@ -119,20 +124,22 @@ class AiMatchingService {
     }
 
     final candidatesJson = filtered
-        .map((r) => {
-      'id': r.studentId,
-      'name': r.name,
-      'sleep': r.sleep,
-      'wake': r.wake,
-      'first_class': r.firstClass,
-      'stay': r.stayInDorm,
-      'drink': r.drinkingPerWeek,
-      'clean': r.cleaningPerWeek,
-      'eat': r.eatInRoom,
-      'call': r.callInRoom,
-      'light_sleeper': r.lightSleeper,
-      'snoring': r.snoring,
-    })
+        .map(
+          (r) => {
+            'id': r.studentId,
+            'name': r.name,
+            'sleep': r.sleep,
+            'wake': r.wake,
+            'first_class': r.firstClass,
+            'stay': r.stayInDorm,
+            'drink': r.drinkingPerWeek,
+            'clean': r.cleaningPerWeek,
+            'eat': r.eatInRoom,
+            'call': r.callInRoom,
+            'light_sleeper': r.lightSleeper,
+            'snoring': r.snoring,
+          },
+        )
         .toList();
 
     final priorityOrderText = rank3Priorities
@@ -141,7 +148,8 @@ class AiMatchingService {
         .map((e) => '${e.key + 1}위:${e.value}')
         .join('>');
 
-    final prompt = '''
+    final prompt =
+        '''
 기숙사 룸메이트 매칭 평가관으로서 기준 사용자와 후보자들을 비교해 점수와 추천 사유를 산출하라.
 - pattern_score(40~100): 취침($mySleep), 기상($myWake), 첫수업($myFirstClass), 체류($myStayInDorm) 조화도
 - habit_score(40~100): 음주($myDrinking회), 청소($myCleaning회), 식사($myEatInRoom), 통화($myCallInRoom), 잠귀예민($myLightSleeper), 코골이($mySnoring)를 우선순위($priorityOrderText) 가중치로 평가('상관없음'은 감점 없음)
@@ -155,6 +163,69 @@ class AiMatchingService {
 [{"id":"후보자 id 그대로","total_score":91.5,"pattern_score":93.0,"habit_score":88.0,"reason":"핵심 평가 2문장","warnings":[]}]
 ''';
 
+    return generateJson(prompt, (json) {
+      final resultList = json as List<dynamic>;
+      final resultMap = {
+        for (var item in resultList) item['id'].toString(): item,
+      };
+
+      final List<AiRecommendation> recs = [];
+      for (var r in filtered) {
+        final info = resultMap[r.studentId];
+        if (info != null) {
+          final total = (info['total_score'] as num).toDouble().clamp(
+            40.0,
+            100.0,
+          );
+          final pattern = (info['pattern_score'] as num).toDouble().clamp(
+            40.0,
+            100.0,
+          );
+          final habit = (info['habit_score'] as num).toDouble().clamp(
+            40.0,
+            100.0,
+          );
+          final reason = info['reason']?.toString() ?? '';
+          final warns =
+              (info['warnings'] as List?)
+                  ?.map((w) => w.toString())
+                  .where((w) => w.isNotEmpty)
+                  .toList() ??
+              [];
+
+          r.score = total.round();
+          r.aiReason = reason;
+
+          recs.add(
+            AiRecommendation(
+              profile: r,
+              totalScore: total,
+              patternScore: pattern,
+              habitScore: habit,
+              reason: reason,
+              warnings: warns,
+            ),
+          );
+        }
+      }
+
+      recs.sort((a, b) => b.totalScore.compareTo(a.totalScore));
+      return AiMatchResponse(
+        eligibleCount: filtered.length,
+        recommendations: recs.take(5).toList(),
+      );
+    });
+  }
+
+  /// 프롬프트를 Gemini에 보내 JSON 응답을 받고 [parse]로 변환한다.
+  /// 사용 가능한 모델을 순서대로 시도하며, 응답 오류나 [parse] 실패 시 다음 모델로 넘어간다.
+  /// 모든 모델이 실패하면 마지막 오류를 예외로 던진다. (학생 추천·선생님 일괄 매칭 공용)
+  static Future<T> generateJson<T>(
+    String prompt,
+    T Function(dynamic json) parse, {
+    Duration timeout = const Duration(seconds: 25),
+    int? maxModels, // 시도할 모델 수 상한 (null이면 전부)
+  }) async {
     final httpClient = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     final client = IOClient(httpClient);
@@ -164,14 +235,15 @@ class AiMatchingService {
     try {
       final models = await _fetchModels(client);
 
-      for (final model in models) {
+      final tryModels = maxModels == null
+          ? models
+          : models.take(maxModels).toList();
+      for (final model in tryModels) {
         final url = Uri.parse(
           'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey',
         );
 
-        final genConfig = <String, dynamic>{
-          'temperature': 0.2,
-        };
+        final genConfig = <String, dynamic>{'temperature': 0.2};
         if (model.contains('gemini')) {
           genConfig['responseMimeType'] = 'application/json';
           genConfig['thinkingConfig'] = {'thinkingBudget': 0};
@@ -180,20 +252,20 @@ class AiMatchingService {
         try {
           final res = await client
               .post(
-            url,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'contents': [
-                {
-                  'parts': [
-                    {'text': prompt}
-                  ]
-                }
-              ],
-              'generationConfig': genConfig,
-            }),
-          )
-              .timeout(const Duration(seconds: 25));
+                url,
+                headers: {'Content-Type': 'application/json'},
+                body: jsonEncode({
+                  'contents': [
+                    {
+                      'parts': [
+                        {'text': prompt},
+                      ],
+                    },
+                  ],
+                  'generationConfig': genConfig,
+                }),
+              )
+              .timeout(timeout);
 
           if (res.statusCode == 200) {
             final data = jsonDecode(res.body);
@@ -207,62 +279,22 @@ class AiMatchingService {
                   .replaceAll(RegExp(r'\s*```$'), '');
             }
 
-            final List<dynamic> resultList = jsonDecode(rawText);
-
-            final resultMap = {
-              for (var item in resultList) item['id'].toString(): item
-            };
-
-            final List<AiRecommendation> recs = [];
-            for (var r in filtered) {
-              final info = resultMap[r.studentId];
-              if (info != null) {
-                final total =
-                (info['total_score'] as num).toDouble().clamp(40.0, 100.0);
-                final pattern = (info['pattern_score'] as num)
-                    .toDouble()
-                    .clamp(40.0, 100.0);
-                final habit =
-                (info['habit_score'] as num).toDouble().clamp(40.0, 100.0);
-                final reason = info['reason']?.toString() ?? '';
-                final warns = (info['warnings'] as List?)
-                    ?.map((w) => w.toString())
-                    .where((w) => w.isNotEmpty)
-                    .toList() ??
-                    [];
-
-                r.score = total.round();
-                r.aiReason = reason;
-
-                recs.add(AiRecommendation(
-                  profile: r,
-                  totalScore: total,
-                  patternScore: pattern,
-                  habitScore: habit,
-                  reason: reason,
-                  warnings: warns,
-                ));
-              }
-            }
-
-            recs.sort((a, b) => b.totalScore.compareTo(a.totalScore));
-            return AiMatchResponse(
-              eligibleCount: filtered.length,
-              recommendations: recs.take(5).toList(),
-            );
+            return parse(jsonDecode(rawText));
           }
 
           try {
             final errJson = jsonDecode(res.body);
             lastError =
-            '[$model / ${res.statusCode}] ${errJson['error']['message']}';
+                '[$model / ${res.statusCode}] ${errJson['error']['message']}';
           } catch (_) {
             lastError = '[$model / ${res.statusCode}] ${res.body}';
           }
         } catch (e) {
           lastError = '[$model] $e';
+          debugPrint('AI 호출 실패 $lastError');
           continue;
         }
+        debugPrint('AI 호출 실패 $lastError');
       }
     } finally {
       client.close();

@@ -372,7 +372,7 @@ class UserStorageService {
   }
 
   // 두 사람의 학번으로 항상 같은 채팅방 ID를 만든다 (A-B, B-A 모두 같은 방)
-  static String _pairKey(String a, String b) {
+  static String chatPairKey(String a, String b) {
     final ids = [a.trim(), b.trim()]..sort();
     return ids.join('__');
   }
@@ -670,7 +670,7 @@ class UserStorageService {
   }) {
     return _db
         .collection('chats')
-        .doc(_pairKey(myId, partnerId))
+        .doc(chatPairKey(myId, partnerId))
         .collection('messages')
         .orderBy('createdAt')
         .snapshots()
@@ -696,7 +696,7 @@ class UserStorageService {
     bool system = false,
   }) async {
     final uid = _requireUid();
-    final chatRef = _db.collection('chats').doc(_pairKey(myId, partnerId));
+    final chatRef = _db.collection('chats').doc(chatPairKey(myId, partnerId));
 
     await chatRef.set({
       'members': [myId, partnerId],
@@ -739,7 +739,7 @@ class UserStorageService {
   // 확정된 두 사람이 얽힌 나머지 신청을 모두 'closed'로 바꾼다
   // (두 사람끼리의 신청은 그대로 둠). 쿼리는 트랜잭션 안에서 쓸 수 없어서
   // 확정 트랜잭션이 끝난 뒤 따로 실행한다.
-  static Future<void> _closeOtherRequests(String idA, String idB) async {
+  static Future<void> closeOtherRequests(String idA, String idB) async {
     final pairDocIds = {'${idA}_$idB', '${idB}_$idA'};
     final snaps = await Future.wait([
       _likes.where('fromId', isEqualTo: idA).get(),
@@ -863,7 +863,7 @@ class UserStorageService {
       // 확정 자체는 이미 끝났으므로 정리에 실패해도 확정 실패로 보지 않는다.
       // (남은 신청은 수락·확정 단계의 isStudentMatched/트랜잭션 검사로 계속 막힘)
       try {
-        await _closeOtherRequests(myId, partnerId);
+        await closeOtherRequests(myId, partnerId);
       } catch (_) {}
     }
     return result;
