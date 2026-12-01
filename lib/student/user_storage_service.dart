@@ -235,6 +235,7 @@ enum ConfirmMatchResult {
   success,
   iAmAlreadyMatched,
   partnerAlreadyMatched,
+  notAccepted, // 두 사람 사이에 수락된 신청이 없음
   noProfile,
 }
 
@@ -571,6 +572,23 @@ class UserStorageService {
     });
   }
 
+  // 두 사람 사이에 수락된 신청이 있는지 (어느 쪽이 보냈든 상관없음)
+  static bool _hasAcceptedRequest(
+    DocumentSnapshot<Map<String, dynamic>> mineToTheirs,
+    DocumentSnapshot<Map<String, dynamic>> theirsToMine,
+  ) {
+    return mineToTheirs.data()?['status'] == RequestStatus.accepted ||
+        theirsToMine.data()?['status'] == RequestStatus.accepted;
+  }
+
+  // 상대와의 신청이 수락된 상태인지 (최종 확정 버튼을 켤지 판단)
+  static Future<bool> isRequestAccepted(String partnerId) async {
+    final myId = _requireStudentId();
+    final mine = await _likes.doc('${myId}_$partnerId').get();
+    final theirs = await _likes.doc('${partnerId}_$myId').get();
+    return _hasAcceptedRequest(mine, theirs);
+  }
+
   // ---------------------------------------------------------------------------
   // 쪽지 (chats)
   // ---------------------------------------------------------------------------
@@ -654,6 +672,8 @@ class UserStorageService {
 
   // 최종 룸메이트 확정
   // - 두 사람 모두 matches 문서를 만들어 양쪽 앱에서 확정 상태가 보이게 한다.
+  // - 두 사람 사이의 신청이 상대(받은 사람)에게 수락된 상태여야만 확정할 수 있다.
+  //   (대기 중인 신청을 보낸 쪽이 혼자 확정하는 것을 막음)
   // - 트랜잭션으로 둘 중 한 명이라도 이미 다른 사람과 확정됐으면 실패시킨다.
   // - 프로필은 삭제하지 않고, 확정된 사람은 추천 후보(loadAllCandidates)에서 제외된다.
   static Future<ConfirmMatchResult> confirmMatch({
@@ -683,10 +703,18 @@ class UserStorageService {
 
     final myRef = _matches.doc(myId);
     final partnerRef = _matches.doc(partnerId);
+    final myLikeRef = _likes.doc('${myId}_$partnerId');
+    final theirLikeRef = _likes.doc('${partnerId}_$myId');
 
     return _db.runTransaction<ConfirmMatchResult>((tx) async {
       final mine = await tx.get(myRef);
       final theirs = await tx.get(partnerRef);
+      final myLike = await tx.get(myLikeRef);
+      final theirLike = await tx.get(theirLikeRef);
+
+      if (!_hasAcceptedRequest(myLike, theirLike)) {
+        return ConfirmMatchResult.notAccepted;
+      }
 
       final myPartner = mine.data()?['partnerId'];
       final theirPartner = theirs.data()?['partnerId'];
