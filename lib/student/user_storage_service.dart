@@ -129,12 +129,16 @@ class RoommateRequest {
   final String toName;
   final String status;
 
+  /// 최종 확정을 요청한 학번 (2단계 확정의 1단계). 요청이 없으면 null
+  final String? confirmRequestedBy;
+
   RoommateRequest({
     required this.fromId,
     required this.fromName,
     required this.toId,
     required this.toName,
     required this.status,
+    this.confirmRequestedBy,
   });
 
   factory RoommateRequest.fromDoc(Map<String, dynamic> data) {
@@ -145,6 +149,7 @@ class RoommateRequest {
       toName: data['toName']?.toString() ?? '',
       // status 필드가 없는 문서는 대기 상태로 간주
       status: data['status']?.toString() ?? RequestStatus.pending,
+      confirmRequestedBy: data['confirmRequestedBy']?.toString(),
     );
   }
 }
@@ -235,13 +240,32 @@ class ApplicationPeriod {
   }
 }
 
-/// 최종 매칭 확정 결과
+/// 최종 매칭 확정(승인) 결과
 enum ConfirmMatchResult {
   success,
   iAmAlreadyMatched,
   partnerAlreadyMatched,
   notAccepted, // 두 사람 사이에 수락된 신청이 없음
+  notRequested, // 상대가 확정을 요청하지 않았음 (요청한 사람은 스스로 승인할 수 없음)
   noProfile,
+}
+
+/// 최종 확정 요청(1단계) 결과
+enum ConfirmRequestResult {
+  requested,
+  alreadyRequested, // 내가 이미 요청함 (상대 승인 대기)
+  partnerRequested, // 상대가 먼저 요청함 → 내가 승인하면 됨
+  iAmAlreadyMatched,
+  partnerAlreadyMatched,
+  notAccepted,
+}
+
+/// 두 사람 사이의 확정 진행 상태
+class PairConfirmState {
+  final bool accepted; // 두 사람 사이의 신청이 수락됐는지
+  final String? requestedBy; // 확정을 요청한 학번 (없으면 null)
+
+  const PairConfirmState({required this.accepted, this.requestedBy});
 }
 
 /// Firestore 데이터 접근 계층
@@ -660,6 +684,86 @@ class UserStorageService {
     return _hasAcceptedRequest(mine, theirs);
   }
 
+  // 두 사람 사이의 신청 문서에 적힌 확정 요청자 (어느 방향 문서든)
+  static String? _confirmRequester(
+    DocumentSnapshot<Map<String, dynamic>> a,
+    DocumentSnapshot<Map<String, dynamic>> b,
+  ) {
+    for (final d in [a, b]) {
+      final by = d.data()?['confirmRequestedBy']?.toString();
+      if (by != null && by.isNotEmpty) return by;
+    }
+    return null;
+  }
+
+  // 상대와의 수락 여부 + 확정 요청 상태 (쪽지 화면의 확정 버튼용)
+  static Future<PairConfirmState> getPairConfirmState(String partnerId) async {
+    final myId = _requireStudentId();
+    final mine = await _likes.doc('${myId}_$partnerId').get();
+    final theirs = await _likes.doc('${partnerId}_$myId').get();
+    return PairConfirmState(
+      accepted: _hasAcceptedRequest(mine, theirs),
+      requestedBy: _confirmRequester(mine, theirs),
+    );
+  }
+
+  // 최종 확정 1단계: 상대에게 확정을 요청한다 (상대가 승인해야 확정됨)
+  // 요청은 두 사람 사이의 신청(likes) 문서에 confirmRequestedBy로 기록한다.
+  static Future<ConfirmRequestResult> requestConfirm({
+    required String partnerId,
+  }) async {
+    if (_isSampleId(partnerId)) {
+      throw Exception('샘플 학생과는 룸메이트를 확정할 수 없어요. (테스트 모드 전용 데이터)');
+    }
+    await ensureApplicationOpen();
+    final myId = _requireStudentId();
+    final myLikeRef = _likes.doc('${myId}_$partnerId');
+    final theirLikeRef = _likes.doc('${partnerId}_$myId');
+
+    return _db.runTransaction<ConfirmRequestResult>((tx) async {
+      final myLike = await tx.get(myLikeRef);
+      final theirLike = await tx.get(theirLikeRef);
+      final myMatch = await tx.get(_matches.doc(myId));
+      final theirMatch = await tx.get(_matches.doc(partnerId));
+
+      if (!_hasAcceptedRequest(myLike, theirLike)) {
+        return ConfirmRequestResult.notAccepted;
+      }
+      if (myMatch.exists) return ConfirmRequestResult.iAmAlreadyMatched;
+      if (theirMatch.exists) return ConfirmRequestResult.partnerAlreadyMatched;
+
+      final by = _confirmRequester(myLike, theirLike);
+      if (by == myId) return ConfirmRequestResult.alreadyRequested;
+      if (by == partnerId) return ConfirmRequestResult.partnerRequested;
+
+      for (final doc in [myLike, theirLike]) {
+        if (!doc.exists) continue;
+        tx.update(doc.reference, {
+          'confirmRequestedBy': myId,
+          'confirmRequestedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      return ConfirmRequestResult.requested;
+    });
+  }
+
+  // 확정 요청 지우기: 요청한 사람의 '요청 취소' 또는 받은 사람의 '거절'
+  // (마감 후에도 가능)
+  static Future<void> clearConfirmRequest({required String partnerId}) async {
+    final myId = _requireStudentId();
+    for (final ref in [
+      _likes.doc('${myId}_$partnerId'),
+      _likes.doc('${partnerId}_$myId'),
+    ]) {
+      final doc = await ref.get();
+      if (!doc.exists || doc.data()?['confirmRequestedBy'] == null) continue;
+      await ref.update({
+        'confirmRequestedBy': FieldValue.delete(),
+        'confirmRequestedAt': FieldValue.delete(),
+      });
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // 쪽지 (chats)
   // ---------------------------------------------------------------------------
@@ -777,10 +881,10 @@ class UserStorageService {
     }
   }
 
-  // 최종 룸메이트 확정
+  // 최종 룸메이트 확정 2단계: 상대의 확정 요청을 승인한다
+  // - 상대가 requestConfirm으로 확정을 요청한 상태여야 한다 (요청한 사람은 스스로 승인할 수 없음).
   // - 두 사람 모두 matches 문서를 만들어 양쪽 앱에서 확정 상태가 보이게 한다.
-  // - 두 사람 사이의 신청이 상대(받은 사람)에게 수락된 상태여야만 확정할 수 있다.
-  //   (대기 중인 신청을 보낸 쪽이 혼자 확정하는 것을 막음)
+  // - 두 사람 사이의 신청이 수락된 상태여야만 확정할 수 있다.
   // - 트랜잭션으로 둘 중 한 명이라도 이미 다른 사람과 확정됐으면 실패시킨다.
   // - 프로필은 삭제하지 않고, 확정된 사람은 추천 후보(loadAllCandidates)에서 제외된다.
   static Future<ConfirmMatchResult> confirmMatch({
@@ -822,6 +926,9 @@ class UserStorageService {
       if (!_hasAcceptedRequest(myLike, theirLike)) {
         return ConfirmMatchResult.notAccepted;
       }
+      if (_confirmRequester(myLike, theirLike) != partnerId) {
+        return ConfirmMatchResult.notRequested;
+      }
 
       final myPartner = mine.data()?['partnerId'];
       final theirPartner = theirs.data()?['partnerId'];
@@ -841,7 +948,8 @@ class UserStorageService {
         'partnerId': partnerId,
         'partnerName': partnerName,
         'partnerUid': partnerUid,
-        'confirmedBy': myId,
+        'requestedBy': partnerId, // 1단계: 확정을 요청한 사람
+        'confirmedBy': myId, // 2단계: 승인한 사람
         'confirmedAt': now,
       });
       tx.set(partnerRef, {
@@ -851,6 +959,7 @@ class UserStorageService {
         'partnerId': myId,
         'partnerName': myName,
         'partnerUid': uid,
+        'requestedBy': partnerId,
         'confirmedBy': myId,
         'confirmedAt': now,
       });

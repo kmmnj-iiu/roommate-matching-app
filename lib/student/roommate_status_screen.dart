@@ -160,24 +160,28 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
   Future<void> _confirmPartnerDirectly(
     String partnerId,
     String partnerName,
+    String? requestedBy,
   ) async {
     if (_isMatched) {
       _showAlreadyMatchedWarning();
       return;
     }
-    if (_closed) {
+    // 마감 후에도 내가 보낸 요청 취소·받은 요청 거절은 할 수 있다
+    if (_closed && requestedBy == null) {
       _showClosedWarning();
       return;
     }
 
-    final confirmed = await confirmRoommateMatch(
+    final changed = await handleRoommateConfirm(
       context: context,
       myId: _myId,
       myName: _myName,
       partnerId: partnerId,
       partnerName: partnerName,
+      requestedBy: requestedBy,
+      closed: _closed,
     );
-    if (confirmed) {
+    if (changed) {
       await _loadAllStatus();
     }
   }
@@ -601,7 +605,11 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                 ? '매칭 확정됨'
                                                 : (status ==
                                                           RequestStatus.accepted
-                                                      ? '수락함'
+                                                      ? confirmStatusBadge(
+                                                          myId: _myId,
+                                                          requestedBy: req
+                                                              .confirmRequestedBy,
+                                                        )
                                                       : '확인 대기'),
                                             style: TextStyle(
                                               fontSize: 11.5,
@@ -691,12 +699,17 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                 backgroundColor: AppColors.blue,
                                                 foregroundColor: Colors.white,
                                               ),
-                                              onPressed: (_isMatched || _closed)
+                                              onPressed:
+                                                  (_isMatched ||
+                                                      (_closed &&
+                                                          req.confirmRequestedBy ==
+                                                              null))
                                                   ? null
                                                   : () =>
                                                         _confirmPartnerDirectly(
                                                           senderId,
                                                           sender,
+                                                          req.confirmRequestedBy,
                                                         ),
                                               icon: const Icon(
                                                 Icons.handshake_rounded,
@@ -705,9 +718,16 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                               label: Text(
                                                 isThisPartnerConfirmed
                                                     ? '확정 완료'
-                                                    : ((_isMatched || _closed)
-                                                          ? '확정 불가'
-                                                          : '룸메 확정'),
+                                                    : (_isMatched ||
+                                                          (_closed &&
+                                                              req.confirmRequestedBy ==
+                                                                  null))
+                                                    ? '확정 불가'
+                                                    : confirmButtonLabel(
+                                                        myId: _myId,
+                                                        requestedBy:
+                                                            req.confirmRequestedBy,
+                                                      ),
                                               ),
                                             ),
                                           ),
@@ -745,7 +765,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                           ),
                           const SizedBox(height: 6),
                           const Text(
-                            '상대방에게 쪽지를 보내 생활 패턴을 조율하고 최종 룸메이트를 확정할 수 있습니다.',
+                            '쪽지로 생활 패턴을 조율한 뒤 확정 요청을 보내세요. 상대방이 승인하면 최종 룸메이트로 확정됩니다.',
                             style: TextStyle(
                               fontSize: 13,
                               color: AppColors.muted,
@@ -785,13 +805,20 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               // 둘 중 한 명이 다른 학생과 확정되어 자동 종료된 신청
                               final isClosedRequest =
                                   req.status == RequestStatus.closed;
-                              // 상대가 수락한 신청만 최종 확정할 수 있음
+                              final requestedBy = req.confirmRequestedBy;
+                              // 상대가 수락한 신청만 최종 확정(요청·승인)할 수 있음.
+                              // 마감 후에는 이미 있는 요청의 취소·거절만 가능
                               final canConfirm =
-                                  isAccepted && !_isMatched && !_closed;
+                                  isAccepted &&
+                                  !_isMatched &&
+                                  (!_closed || requestedBy != null);
                               final confirmLabel = isThisPartnerConfirmed
                                   ? '확정 완료'
                                   : canConfirm
-                                  ? '룸메 확정'
+                                  ? confirmButtonLabel(
+                                      myId: _myId,
+                                      requestedBy: requestedBy,
+                                    )
                                   : (!isAccepted &&
                                         !isRejected &&
                                         !isClosedRequest &&
@@ -808,7 +835,11 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   : isRejected
                                   ? '상대방이 신청을 거절했습니다'
                                   : isAccepted
-                                  ? '상대방이 수락했어요 · 룸메 확정 가능'
+                                  ? (requestedBy == null
+                                        ? '상대방이 수락했어요 · 확정 요청을 보낼 수 있어요'
+                                        : requestedBy == _myId
+                                        ? '확정 요청을 보냈어요 · 상대방 승인 대기 중'
+                                        : '상대방이 확정을 요청했어요 · 승인하면 확정돼요')
                                   : '상대방 응답 대기 중 · 수락하면 확정할 수 있어요';
 
                               return Container(
@@ -916,6 +947,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                 ? () => _confirmPartnerDirectly(
                                                     targetId,
                                                     name,
+                                                    requestedBy,
                                                   )
                                                 : null,
                                             icon: const Icon(
@@ -942,29 +974,189 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
   }
 }
 
-/// 최종 룸메이트 확정 다이얼로그 → Firestore 확정 → 결과 안내.
-/// 확정에 성공하면 true를 반환한다. (현황 화면과 쪽지 화면에서 함께 사용)
-Future<bool> confirmRoommateMatch({
+/// 확정 버튼 문구: 요청 전 '확정 요청' / 내가 요청함 '요청 취소' / 상대가 요청함 '확정 승인'
+String confirmButtonLabel({required String myId, required String? requestedBy}) =>
+    requestedBy == null
+    ? '확정 요청'
+    : requestedBy == myId
+    ? '요청 취소'
+    : '확정 승인';
+
+/// 받은 신청 카드의 상태 배지
+String confirmStatusBadge({required String myId, required String? requestedBy}) =>
+    requestedBy == null
+    ? '수락함'
+    : requestedBy == myId
+    ? '승인 대기'
+    : '확정 요청 받음';
+
+void _snack(ScaffoldMessengerState messenger, String text) =>
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+
+String _errText(Object e) => e.toString().replaceFirst('Exception: ', '');
+
+/// 2단계 최종 확정 처리 (현황 화면과 쪽지 화면에서 함께 사용).
+/// - 요청 전: 상대에게 확정 요청을 보낸다 (1단계)
+/// - 내가 요청함: 요청을 취소할 수 있다
+/// - 상대가 요청함: 승인하면 최종 확정(2단계), 거절하면 요청이 사라진다
+/// 상태가 바뀌었으면 true를 반환한다.
+Future<bool> handleRoommateConfirm({
   required BuildContext context,
   required String myId,
   required String myName,
   required String partnerId,
   required String partnerName,
+  required String? requestedBy,
+  bool closed = false,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
 
-  final confirm = await showDialog<bool>(
+  Future<void> system(String text) => UserStorageService.sendChatMessage(
+    myId: myId,
+    myName: myName,
+    partnerId: partnerId,
+    system: true,
+    text: text,
+  );
+
+  // ---- 내가 보낸 요청 → 취소
+  if (requestedBy == myId) {
+    final cancel = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          '확정 요청 취소',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          '$partnerName님의 승인을 기다리는 중이에요.\n확정 요청을 취소할까요?',
+          style: const TextStyle(height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('계속 기다리기'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.blue,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('요청 취소'),
+          ),
+        ],
+      ),
+    );
+    if (cancel != true) return false;
+    try {
+      await UserStorageService.clearConfirmRequest(partnerId: partnerId);
+      await system('$myName님이 최종 룸메이트 확정 요청을 취소했습니다.');
+      _snack(messenger, '확정 요청을 취소했어요.');
+    } catch (e) {
+      _snack(messenger, '요청 취소에 실패했습니다: ${_errText(e)}');
+    }
+    return true;
+  }
+
+  // ---- 상대가 보낸 요청 → 승인 또는 거절
+  if (requestedBy == partnerId) {
+    final answer = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          '확정 요청 승인',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          '$partnerName님이 최종 룸메이트 확정을 요청했어요.\n\n'
+          '• 승인하면 바로 최종 룸메이트로 확정됩니다.\n'
+          '• 확정 후에는 다른 사람과 중복 확정할 수 없습니다.\n'
+          '• 두 사람은 다른 학생의 추천 목록에서 제외됩니다.'
+          '${closed ? '\n\n신청 기간이 끝나서 지금은 거절만 할 수 있어요.' : ''}',
+          style: const TextStyle(height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('닫기'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, 'reject'),
+            child: const Text('거절'),
+          ),
+          if (!closed)
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.blue,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, 'approve'),
+              child: const Text('승인하고 확정'),
+            ),
+        ],
+      ),
+    );
+    if (answer == null) return false;
+
+    if (answer == 'reject') {
+      try {
+        await UserStorageService.clearConfirmRequest(partnerId: partnerId);
+        await system('$myName님이 최종 룸메이트 확정 요청을 거절했습니다. 쪽지로 더 이야기해 보세요.');
+        _snack(messenger, '확정 요청을 거절했어요.');
+      } catch (e) {
+        _snack(messenger, '거절에 실패했습니다: ${_errText(e)}');
+      }
+      return true;
+    }
+
+    final ConfirmMatchResult result;
+    try {
+      result = await UserStorageService.confirmMatch(
+        partnerId: partnerId,
+        partnerName: partnerName,
+      );
+    } catch (e) {
+      _snack(messenger, '확정에 실패했습니다: ${_errText(e)}');
+      return false;
+    }
+    switch (result) {
+      case ConfirmMatchResult.success:
+        await system('🎉 $partnerName님의 확정 요청을 $myName님이 승인해 최종 룸메이트로 확정되었습니다.');
+        _snack(messenger, '$partnerName님과 최종 룸메이트 확정 완료!');
+        return true;
+      case ConfirmMatchResult.iAmAlreadyMatched:
+        _snack(messenger, '이미 다른 사람과 최종 룸메이트로 확정되어 있습니다.');
+        return true;
+      case ConfirmMatchResult.partnerAlreadyMatched:
+        _snack(messenger, '$partnerName님은 이미 다른 사람과 룸메이트로 확정되었습니다.');
+        return true;
+      case ConfirmMatchResult.notAccepted:
+        _snack(messenger, '두 사람 사이의 룸메이트 신청이 수락된 상태가 아니에요.');
+        return true;
+      case ConfirmMatchResult.notRequested:
+        _snack(messenger, '$partnerName님의 확정 요청이 취소되었어요.');
+        return true;
+      case ConfirmMatchResult.noProfile:
+        _snack(messenger, '먼저 내 프로필을 등록해 주세요.');
+        return false;
+    }
+  }
+
+  // ---- 요청 전 → 확정 요청 보내기 (1단계)
+  if (!context.mounted) return false;
+  final send = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: const Text(
-        '최종 룸메이트 확정',
+        '최종 룸메이트 확정 요청',
         style: TextStyle(fontWeight: FontWeight.w800),
       ),
       content: Text(
-        '$partnerName님과 서로 합의하여 최종 룸메이트로 확정하시겠습니까?\n\n'
-        '• 확정 후에는 다른 사람과 중복 확정할 수 없습니다.\n'
-        '• 나와 $partnerName님은 다른 학생의 추천 목록에서 제외됩니다.\n'
-        '• 지금까지 나눈 쪽지 기록은 유지됩니다.',
+        '$partnerName님에게 최종 룸메이트 확정을 요청할까요?\n\n'
+        '• $partnerName님이 승인하면 최종 룸메이트로 확정됩니다.\n'
+        '• 승인 전까지는 요청을 취소할 수 있어요.\n'
+        '• 확정 후에는 다른 사람과 중복 확정할 수 없습니다.',
         style: const TextStyle(height: 1.45),
       ),
       actions: [
@@ -978,64 +1170,42 @@ Future<bool> confirmRoommateMatch({
             foregroundColor: Colors.white,
           ),
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('최종 룸메이트 확정'),
+          child: const Text('확정 요청 보내기'),
         ),
       ],
     ),
   );
+  if (send != true) return false;
 
-  if (confirm != true) return false;
-
-  final ConfirmMatchResult result;
+  final ConfirmRequestResult result;
   try {
-    result = await UserStorageService.confirmMatch(
-      partnerId: partnerId,
-      partnerName: partnerName,
-    );
+    result = await UserStorageService.requestConfirm(partnerId: partnerId);
   } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          '확정에 실패했습니다: ${e.toString().replaceFirst('Exception: ', '')}',
-        ),
-      ),
-    );
+    _snack(messenger, '확정 요청에 실패했습니다: ${_errText(e)}');
     return false;
   }
-
   switch (result) {
-    case ConfirmMatchResult.success:
-      await UserStorageService.sendChatMessage(
-        myId: myId,
-        myName: myName,
-        partnerId: partnerId,
-        system: true,
-        text: '🎉 $myName님과 $partnerName님이 최종 룸메이트로 확정되었습니다.',
+    case ConfirmRequestResult.requested:
+      await system(
+        '$myName님이 최종 룸메이트 확정을 요청했습니다. $partnerName님이 승인하면 확정됩니다.',
       );
-      messenger.showSnackBar(
-        SnackBar(content: Text('$partnerName님과 최종 룸메이트 확정 완료!')),
-      );
+      _snack(messenger, '$partnerName님에게 확정 요청을 보냈어요. 승인을 기다려 주세요.');
       return true;
-    case ConfirmMatchResult.iAmAlreadyMatched:
-      messenger.showSnackBar(
-        const SnackBar(content: Text('이미 다른 사람과 최종 룸메이트로 확정되어 있습니다.')),
-      );
-      return false;
-    case ConfirmMatchResult.partnerAlreadyMatched:
-      messenger.showSnackBar(
-        SnackBar(content: Text('$partnerName님은 이미 다른 사람과 룸메이트로 확정되었습니다.')),
-      );
-      return false;
-    case ConfirmMatchResult.notAccepted:
-      messenger.showSnackBar(
-        SnackBar(content: Text('$partnerName님이 룸메이트 신청을 수락해야 최종 확정할 수 있어요.')),
-      );
-      return false;
-    case ConfirmMatchResult.noProfile:
-      messenger.showSnackBar(
-        const SnackBar(content: Text('먼저 내 프로필을 등록해 주세요.')),
-      );
-      return false;
+    case ConfirmRequestResult.alreadyRequested:
+      _snack(messenger, '이미 확정 요청을 보냈어요. $partnerName님의 승인을 기다려 주세요.');
+      return true;
+    case ConfirmRequestResult.partnerRequested:
+      _snack(messenger, '$partnerName님이 먼저 확정을 요청했어요. [확정 승인]을 눌러 주세요.');
+      return true;
+    case ConfirmRequestResult.iAmAlreadyMatched:
+      _snack(messenger, '이미 다른 사람과 최종 룸메이트로 확정되어 있습니다.');
+      return true;
+    case ConfirmRequestResult.partnerAlreadyMatched:
+      _snack(messenger, '$partnerName님은 이미 다른 사람과 룸메이트로 확정되었습니다.');
+      return true;
+    case ConfirmRequestResult.notAccepted:
+      _snack(messenger, '$partnerName님이 룸메이트 신청을 수락해야 확정을 요청할 수 있어요.');
+      return true;
   }
 }
 
@@ -1065,6 +1235,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
   StudentRef? _confirmedPartner;
   ApplicationPeriod? _period;
   bool _accepted = false; // 두 사람 사이의 신청이 수락됐는지 (확정 가능 여부)
+  String? _requestedBy; // 최종 확정을 요청한 학번 (2단계 확정)
   bool _partnerMatchedElsewhere = false; // 상대가 다른 학생과 이미 확정됐는지
 
   bool get _matched => _confirmedPartner != null;
@@ -1083,7 +1254,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
   Future<void> _loadMatchState() async {
     final confirmed = await UserStorageService.getConfirmedPartner();
     final period = await UserStorageService.getApplicationPeriod();
-    final accepted = await UserStorageService.isRequestAccepted(
+    final pair = await UserStorageService.getPairConfirmState(
       widget.partnerId,
     );
     final partnerMatched = await UserStorageService.isStudentMatched(
@@ -1093,7 +1264,8 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
     setState(() {
       _confirmedPartner = confirmed;
       _period = period;
-      _accepted = accepted;
+      _accepted = pair.accepted;
+      _requestedBy = pair.requestedBy;
       _partnerMatchedElsewhere =
           partnerMatched && confirmed?.id != widget.partnerId;
     });
@@ -1142,12 +1314,14 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
       return;
     }
 
-    await confirmRoommateMatch(
+    await handleRoommateConfirm(
       context: context,
       myId: widget.myId,
       myName: widget.myName,
       partnerId: widget.partnerId,
       partnerName: widget.partnerName,
+      requestedBy: _requestedBy,
+      closed: _closed,
     );
     await _loadMatchState();
   }
@@ -1178,7 +1352,10 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child:
-                (_matched || _partnerMatchedElsewhere || _closed || !_accepted)
+                (_matched ||
+                    _partnerMatchedElsewhere ||
+                    (_closed && _requestedBy == null) ||
+                    !_accepted)
                 ? Chip(
                     label: Text(
                       _matched
@@ -1207,9 +1384,12 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                     ),
                     onPressed: _confirmFinalRoommate,
                     icon: const Icon(Icons.handshake_rounded, size: 17),
-                    label: const Text(
-                      '룸메 확정',
-                      style: TextStyle(
+                    label: Text(
+                      confirmButtonLabel(
+                        myId: widget.myId,
+                        requestedBy: _requestedBy,
+                      ),
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1231,11 +1411,15 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                         : '🔒 이미 ${_confirmedPartner?.name}님과 룸메이트가 확정되어 추가 확정은 불가합니다.')
                   : _partnerMatchedElsewhere
                   ? '🔒 ${widget.partnerName}님은 이미 다른 학생과 룸메이트가 확정됐어요. 이전 쪽지는 계속 볼 수 있어요.'
-                  : _closed
+                  : (_closed && _requestedBy == null)
                   ? '⏰ 신청 기간이 끝나 룸메이트 확정은 할 수 없어요. 쪽지는 계속 주고받을 수 있어요.'
                   : !_accepted
-                  ? '💬 신청이 수락되면 [룸메 확정]을 할 수 있어요. 그 전에도 쪽지로 생활 패턴을 이야기해 보세요.'
-                  : '💡 대화를 통해 생활 패턴을 확인한 후, 우측 상단 [룸메 확정] 버튼으로 최종 룸메이트를 확정하세요.',
+                  ? '💬 신청이 수락되면 확정 요청을 보낼 수 있어요. 그 전에도 쪽지로 생활 패턴을 이야기해 보세요.'
+                  : _requestedBy == widget.myId
+                  ? '⏳ 확정 요청을 보냈어요. ${widget.partnerName}님이 승인하면 최종 룸메이트로 확정돼요.'
+                  : _requestedBy == widget.partnerId
+                  ? '📩 ${widget.partnerName}님이 최종 확정을 요청했어요. 우측 상단 [확정 승인]에서 승인하거나 거절할 수 있어요.'
+                  : '💡 대화로 생활 패턴을 확인한 뒤, 우측 상단 [확정 요청]을 보내세요. 상대가 승인하면 최종 확정돼요.',
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.blue,
