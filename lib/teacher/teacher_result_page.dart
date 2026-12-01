@@ -325,7 +325,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
         '${s.name}${s.wantsAuto ? ' (자동 희망)' : ''}\n'
         '취침 ${r.sleep} · 기상 ${r.wake}\n'
         '첫 수업 ${r.firstClass}\n'
-        '체류 ${r.stayInDorm}\n'
+        '체류 ${r.stayLabel}\n'
         '음주 주${r.drinkingPerWeek}회 · 청소 주${r.cleaningPerWeek}회\n'
         '방 안 식사 ${r.eatInRoom} · 통화 ${r.callInRoom}\n'
         '잠귀예민 ${r.lightSleeper} · 코골이 ${r.snoring}\n'

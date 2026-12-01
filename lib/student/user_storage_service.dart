@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 
+import 'dorm_stay_service.dart';
 import 'roommate.dart';
 
 class RegisteredUserProfile {
@@ -260,12 +261,12 @@ class UserStorageService {
   static const _emailDomain = 'student.roomfit.app';
 
   /// 테스트 모드: `flutter run --dart-define=USE_SEED_DATA=true` 로 실행하면
-  /// assets/roommates.json 의 샘플 학생 75명을 추천 후보에 포함한다.
+  /// assets/roommates.json 의 샘플 학생 60명을 추천 후보에 포함한다.
   /// 기본값(false)에서는 실제 가입한 학생만 후보가 된다.
   static const bool useSeedData = bool.fromEnvironment('USE_SEED_DATA');
 
   static bool _isSampleId(String studentId) =>
-      studentId.startsWith(Roommate.seedIdPrefix);
+      Roommate.isSampleId(studentId);
 
   static CollectionReference<Map<String, dynamic>> get _users =>
       _db.collection('users');
@@ -910,6 +911,9 @@ class UserStorageService {
         existingIds.add(candidate.studentId);
       }
     }
+
+    // 이미 AI가 분석해 둔 GPS 기숙사 체류 결과를 붙인다 (여기서는 AI를 새로 부르지 않음)
+    await DormStayService.applyCached(merged);
 
     if (includeMatched) return merged;
 

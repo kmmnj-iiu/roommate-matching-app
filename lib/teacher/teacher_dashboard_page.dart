@@ -304,7 +304,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
                 children: [
                   const Expanded(
                     child: Text(
-                      '테스트 모드: 샘플 학생 75명이 배정 대상에 포함돼요.',
+                      '테스트 모드: 샘플 학생 60명(101동)이 배정 대상에 포함돼요.',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -408,7 +408,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text(
-                  '취침 ${s.profile.sleep} · 기상 ${s.profile.wake} · 체류 ${s.profile.stayInDorm}',
+                  '취침 ${s.profile.sleep} · 기상 ${s.profile.wake} · 체류 ${s.profile.stayLabel}',
                 ),
                 trailing: _preferenceChip(s),
               ),

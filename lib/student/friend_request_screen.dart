@@ -345,7 +345,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
             children: [
               InfoPill(text: '취침 ${r.sleep}'),
               InfoPill(text: '기상 ${r.wake}'),
-              InfoPill(text: '체류 ${r.stayInDorm}'),
+              InfoPill(text: '체류 ${r.stayLabel}'),
               InfoPill(text: '음주 주 ${r.drinkingPerWeek}회'),
               InfoPill(text: '청소 주 ${r.cleaningPerWeek}회'),
               InfoPill(text: '식사 ${r.eatInRoom}'),

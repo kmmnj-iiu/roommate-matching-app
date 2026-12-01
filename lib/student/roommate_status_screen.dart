@@ -250,7 +250,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
               InfoPill(text: '흡연 ${candidate.smoking}'),
               InfoPill(text: '취침 ${candidate.sleep}'),
               InfoPill(text: '기상 ${candidate.wake}'),
-              InfoPill(text: '체류 ${candidate.stayInDorm}'),
+              InfoPill(text: '체류 ${candidate.stayLabel}'),
               InfoPill(text: '음주 주 ${candidate.drinkingPerWeek}회'),
               InfoPill(text: '청소 주 ${candidate.cleaningPerWeek}회'),
               InfoPill(text: '식사 ${candidate.eatInRoom}'),

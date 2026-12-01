@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 
 import '../student/ai_matching_service.dart';
+import '../student/dorm_stay_service.dart';
 import '../student/roommate.dart';
 import '../student/user_storage_service.dart';
 
@@ -49,7 +50,8 @@ class TeacherStudent {
     'sleep': profile.sleep,
     'wake': profile.wake,
     'first_class': profile.firstClass,
-    'stay': profile.stayInDorm,
+    'stay': profile.stayLabel,
+    if (profile.staySummary.isNotEmpty) 'stay_pattern': profile.staySummary,
     'drink_per_week': profile.drinkingPerWeek,
     'clean_per_week': profile.cleaningPerWeek,
     'eat_in_room': profile.eatInRoom,
@@ -157,7 +159,7 @@ class TeacherMatchingService {
   static const exactMaxGroupSize = 20;
 
   /// AI 요청 한 번에 넣을 쌍의 수. 무료 키는 분당 요청 수 제한(429)이 빡빡해서
-  /// 요청 수를 줄이려고 크게 잡는다 (샘플 75명 ≈ 270쌍 → 2번 요청)
+  /// 요청 수를 줄이려고 크게 잡는다 (샘플 60명 ≈ 270쌍 → 2번 요청)
   static const aiPairsPerRequest = 150;
 
   /// AI 요청 한 번의 최대 대기 시간 (429 재시도 대기와 모델 여러 개를 시도하는 시간 포함)
@@ -256,7 +258,7 @@ class TeacherMatchingService {
       }
     }
 
-    // 테스트 모드: 샘플 학생 75명도 배정 대상에 포함 (모두 '미신청'으로 취급)
+    // 테스트 모드: 샘플 학생 60명도 배정 대상에 포함 (모두 '미신청'으로 취급)
     if (UserStorageService.useSeedData) {
       final raw = await rootBundle.loadString('assets/roommates.json');
       for (final e in jsonDecode(raw) as List<dynamic>) {
@@ -272,6 +274,8 @@ class TeacherMatchingService {
     }
 
     final all = students.values.toList();
+    // 이미 분석해 둔 GPS 체류 결과만 붙인다 (분석은 AI 매칭을 시작할 때 함)
+    await DormStayService.applyCached(all.map((s) => s.profile));
     final unmatched = all.where((s) => !matchedIds.contains(s.id)).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 
@@ -308,6 +312,12 @@ class TeacherMatchingService {
       groups.putIfAbsent(s.groupKey, () => []).add(s);
     }
     final keys = groups.keys.toList()..sort();
+
+    // 0) 기숙사 체류: 학생이 입력하지 않고, 지난 학기 GPS 기록을 AI가 먼저 분석한다
+    await DormStayService.analyzeAndApply(
+      students.map((s) => s.profile),
+      onProgress: onProgress,
+    );
 
     // 1) 그룹 안의 모든 쌍을 AI로 채점
     final groupPairs = <List<TeacherStudent>>[
@@ -509,7 +519,7 @@ class TeacherMatchingService {
 [pattern_score: 생활패턴 40~100]
 - 취침 시간(sleep)과 기상 시간(wake)의 차이. 자정을 넘긴 취침은 전날 밤의 연장으로 본다(23:30과 00:30은 1시간 차이)
 - 요일별 첫 수업 시간(first_class): 같은 요일에 한 명만 일찍 일어나야 하면 상대의 수면을 방해할 수 있다. 요일마다 비교한다
-- 수업 외 기숙사 체류 시간(stay: 거의 없음/중간/많음)의 차이
+- 기숙사 체류(stay, stay_pattern): 지난 학기 GPS 지오펜싱 기록을 AI가 분석한 08~24시 기숙사 체류 수준(비율)과 패턴. 체류 비율이 비슷할수록 좋다. 한쪽이라도 'GPS 데이터 없음'이면 이 항목은 비교하지 않는다
 
 [habit_score: 생활습관 40~100]
 - 음주 빈도(drink_per_week), 청소 빈도(clean_per_week): 주당 횟수 차이
@@ -797,7 +807,7 @@ class TeacherMatchingService {
     final batch = _db.batch();
     var count = 0;
     for (final doc in snap.docs) {
-      if (doc.id.startsWith(Roommate.seedIdPrefix)) {
+      if (Roommate.isSampleId(doc.id)) {
         batch.delete(doc.reference);
         count++;
       }

@@ -5,6 +5,7 @@ import 'student/ai_matching_service.dart';
 import 'student/clean_ui.dart';
 import 'config/firebase_config.dart';
 import 'student/match_list_screen.dart';
+import 'student/roommate.dart';
 import 'student/user_storage_service.dart';
 import 'teacher/teacher_login_page.dart';
 import 'student/roommate_status_screen.dart'; // 룸메이트 신청 현황 및 쪽지함 화면 임포트
@@ -658,7 +659,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
   late List<TimeOfDay> _dailyClassTimes;
   late List<bool> _dailyNoClass;
 
-  String _stay = '중간';
   int _drink = 1;
   int _clean = 2;
   String _eat = '상관없음';
@@ -671,7 +671,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
   late List<String> _priorities;
 
   static const _dorms = ['101동', '102동', '103동', '104동', '105동'];
-  static const _stays = ['거의 없음', '중간', '많음'];
   static const _roomOptions = ['O', 'X', '상관없음'];
   static const _steps = ['1. 기본 조건', '2. 생활패턴', '3. 생활습관'];
   static const _weekdays = ['월요일', '화요일', '수요일', '목요일', '금요일'];
@@ -699,7 +698,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
         return str == '수업 없음' || str == '오전수업 없음';
       });
 
-      _stay = init.stayInDorm;
       _drink = init.drinkingPerWeek;
       _clean = init.cleaningPerWeek;
       _eat = init.eatInRoom;
@@ -837,7 +835,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
         wake: _formatTimeOfDay(_wakeTime),
         firstClass: summaryFirstClass,
         dailyFirstClasses: dailyStrings,
-        stayInDorm: _stay,
+        stayInDorm: Roommate.unanalyzedStay, // GPS 기록을 AI가 분석해서 채움
         drinkingPerWeek: _drink,
         cleaningPerWeek: _clean,
         eatInRoom: _eat,
@@ -1072,13 +1070,19 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 ),
               ),
               const Divider(height: 24, color: AppColors.border),
-              const Text('수업 외 기숙사 체류 시간',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
-              ChoiceTiles<String>(
-                value: _stay,
-                options: {for (final s in _stays) s: s},
-                onChanged: (v) => setState(() => _stay = v),
+              // 기숙사 체류 시간은 입력받지 않는다: 지난 학기 GPS 기록을 AI가 분석한다
+              const Row(
+                children: [
+                  Icon(Icons.location_on_outlined,
+                      size: 20, color: AppColors.muted),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '기숙사 체류 시간은 따로 입력하지 않아요. 지난 학기 위치(GPS) 기록을 AI가 분석해서 매칭에 반영해요.',
+                      style: TextStyle(fontSize: 13, color: AppColors.muted),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1687,7 +1691,6 @@ class _RecommendationDashboardScreenState
         mySleep: u.sleep,
         myWake: u.wake,
         myFirstClass: u.firstClass,
-        myStayInDorm: u.stayInDorm,
         myDrinking: u.drinkingPerWeek,
         myCleaning: u.cleaningPerWeek,
         myEatInRoom: u.eatInRoom,
@@ -1722,7 +1725,7 @@ class _RecommendationDashboardScreenState
             myBed: _hhmmToMinutes(u.sleep),
             myWake: List<int>.filled(5, wakeMin),
             myFirstClass: dailyFirstClassMins,
-            myStayLabel: u.stayInDorm,
+            myStayLabel: response.myStayLabel,
             myHabits: {
               'drink': u.drinkingPerWeek,
               'clean': u.cleaningPerWeek,
@@ -2005,7 +2008,7 @@ class _RecommendationDashboardScreenState
                       InfoPill(text: '흡연 ${u.smoking}'),
                       InfoPill(text: '취침 ${u.sleep}'),
                       InfoPill(text: '기상 ${u.wake}'),
-                      InfoPill(text: '체류 ${u.stayInDorm}'),
+                      const InfoPill(text: '체류 GPS 자동 분석'),
                       InfoPill(text: '음주 주 ${u.drinkingPerWeek}회'),
                       InfoPill(text: '청소 주 ${u.cleaningPerWeek}회'),
                       InfoPill(text: '식사 ${u.eatInRoom}'),

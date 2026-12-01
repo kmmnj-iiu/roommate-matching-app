@@ -354,7 +354,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   _formatFirstClassList(widget.myFirstClass),
                   p.firstClass,
                 ),
-                _compareRow('기숙사 체류', widget.myStayLabel, p.stayInDorm),
+                _compareRow('기숙사 체류', widget.myStayLabel, p.stayLabel),
                 _compareRow(
                   '주간 음주',
                   '주 ${widget.myHabits['drink']}회',
@@ -644,7 +644,7 @@ class _RankCard extends StatelessWidget {
               children: [
                 InfoPill(text: '취침 ${p.sleep}'),
                 InfoPill(text: '기상 ${p.wake}'),
-                InfoPill(text: '체류 ${p.stayInDorm}'),
+                InfoPill(text: '체류 ${p.stayLabel}'),
               ],
             ),
             const SizedBox(height: 12),

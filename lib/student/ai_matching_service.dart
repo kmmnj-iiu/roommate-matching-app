@@ -6,6 +6,7 @@ import 'package:http/io_client.dart';
 
 import 'roommate.dart';
 import 'config.dart';
+import 'dorm_stay_service.dart';
 import 'user_storage_service.dart';
 
 class AiRecommendation {
@@ -30,7 +31,14 @@ class AiMatchResponse {
   final int eligibleCount;
   final List<AiRecommendation> recommendations;
 
-  AiMatchResponse({required this.eligibleCount, required this.recommendations});
+  /// GPS 기록으로 AI가 분석한 내 기숙사 체류 (예: '중간 (42%)', 'GPS 데이터 없음')
+  final String myStayLabel;
+
+  AiMatchResponse({
+    required this.eligibleCount,
+    required this.recommendations,
+    this.myStayLabel = Roommate.unanalyzedStay,
+  });
 }
 
 class AiMatchingService {
@@ -134,7 +142,6 @@ class AiMatchingService {
     required String mySleep,
     required String myWake,
     required String myFirstClass,
-    required String myStayInDorm,
     required int myDrinking,
     required int myCleaning,
     required String myEatInRoom,
@@ -148,7 +155,7 @@ class AiMatchingService {
     // ★ 신청 기간이 끝나면 추천도 받을 수 없음 (남은 학생은 기숙사에서 일괄 매칭)
     await UserStorageService.ensureApplicationOpen();
 
-    // ★ 기본 75명 + 로컬 등록 사용자 목록 통합 로드
+    // ★ 가입한 학생 (+ 테스트 모드에서는 샘플 60명) 통합 로드
     final allCandidates = await UserStorageService.loadAllCandidates();
 
     // ★ 1순위 조건 필터링 + 본인(학번) 제외
@@ -165,6 +172,28 @@ class AiMatchingService {
       return AiMatchResponse(eligibleCount: 0, recommendations: []);
     }
 
+    // ★ 기숙사 체류는 학생이 입력하지 않는다: 지난 학기 GPS 기록을 AI가 먼저 분석해서 채운다
+    final me = Roommate(
+      studentId: myStudentId,
+      name: '',
+      dorm: myDorm,
+      smoking: mySmoking,
+      sleep: mySleep,
+      wake: myWake,
+      firstClass: myFirstClass,
+      drinkingPerWeek: myDrinking,
+      cleaningPerWeek: myCleaning,
+      eatInRoom: myEatInRoom,
+      callInRoom: myCallInRoom,
+      lightSleeper: myLightSleeper,
+      snoring: mySnoring,
+    );
+    await DormStayService.analyzeAndApply([me, ...filtered]);
+    final myStay = me.stayLabel;
+    final myStayPattern = me.staySummary.isEmpty
+        ? ''
+        : ' / 패턴: ${me.staySummary}';
+
     final candidatesJson = filtered
         .map(
           (r) => {
@@ -173,7 +202,8 @@ class AiMatchingService {
             'sleep': r.sleep,
             'wake': r.wake,
             'first_class': r.firstClass,
-            'stay': r.stayInDorm,
+            'stay': r.stayLabel,
+            if (r.staySummary.isNotEmpty) 'stay_pattern': r.staySummary,
             'drink': r.drinkingPerWeek,
             'clean': r.cleaningPerWeek,
             'eat': r.eatInRoom,
@@ -189,12 +219,12 @@ class AiMatchingService {
     final prompt =
         '''
 기숙사 룸메이트 매칭 평가관으로서 기준 사용자와 후보자들을 비교해 점수와 추천 사유를 산출하라.
-- pattern_score(40~100): 취침($mySleep), 기상($myWake), 첫수업($myFirstClass), 체류($myStayInDorm) 조화도
+- pattern_score(40~100): 취침($mySleep), 기상($myWake), 첫수업($myFirstClass), 기숙사 체류($myStay) 조화도. 체류는 지난 학기 GPS 지오펜싱 기록을 AI가 분석한 08~24시 기숙사 체류 수준(비율)이며, 한쪽이라도 'GPS 데이터 없음'이면 체류는 비교하지 않는다
 - habit_score(40~100): 음주($myDrinking회), 청소($myCleaning회), 식사($myEatInRoom), 통화($myCallInRoom), 잠귀예민($myLightSleeper), 코골이($mySnoring)을 항목마다 40~100점으로 매긴 뒤, 기준 사용자의 중요도 순위로 정한 가중치로 가중평균한다. 가중치: $weightText (합 100%). '상관없음'은 감점 없음
 - total_score: pattern_score 70% + habit_score 30% (소수점 1자리)
 - warnings: 잠귀예민 O인데 상대 코골이 O이거나 생활 차이가 큰 경우 주의사항 1줄(없으면 [])
 
-기준 사용자: 취침 $mySleep, 기상 $myWake, 첫수업 $myFirstClass, 체류 $myStayInDorm, 음주 $myDrinking, 청소 $myCleaning, 식사 $myEatInRoom, 통화 $myCallInRoom, 잠귀예민 $myLightSleeper, 코골이 $mySnoring
+기준 사용자: 취침 $mySleep, 기상 $myWake, 첫수업 $myFirstClass, 체류 $myStay$myStayPattern, 음주 $myDrinking, 청소 $myCleaning, 식사 $myEatInRoom, 통화 $myCallInRoom, 잠귀예민 $myLightSleeper, 코골이 $mySnoring
 후보자: ${jsonEncode(candidatesJson)}
 
 다른 설명 없이 순수 JSON 배열만 출력:
@@ -251,6 +281,7 @@ class AiMatchingService {
       return AiMatchResponse(
         eligibleCount: filtered.length,
         recommendations: recs.take(5).toList(),
+        myStayLabel: myStay,
       );
     });
   }
