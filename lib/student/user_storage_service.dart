@@ -171,6 +171,65 @@ class ChatMessage {
   }
 }
 
+/// 학생이 고른 매칭 방식 (users 문서의 matching_preference 필드에 저장)
+class MatchingPreference {
+  static const choose = 'choose'; // 추천을 보고 직접 고를게요 (기본값)
+  static const auto = 'auto'; // 기숙사에서 AI로 자동 매칭해 주세요
+}
+
+/// 학생의 현재 매칭 상태
+/// - matched 는 matches 컬렉션 기준으로 판단한다 (따로 저장하지 않음)
+enum StudentMatchStatus {
+  choosing, // 직접 선택 중
+  autoRequested, // 자동 매칭 희망
+  matched, // 확정됨
+}
+
+extension StudentMatchStatusLabel on StudentMatchStatus {
+  String get label {
+    switch (this) {
+      case StudentMatchStatus.choosing:
+        return '직접 선택 중';
+      case StudentMatchStatus.autoRequested:
+        return '자동 매칭 희망';
+      case StudentMatchStatus.matched:
+        return '확정됨';
+    }
+  }
+}
+
+/// 룸메이트 신청 기간 (settings/application 문서의 deadline 필드)
+class ApplicationPeriod {
+  /// 신청 마감 시각. null 이면 마감일이 아직 정해지지 않은 것(신청 가능)
+  final DateTime? deadline;
+
+  const ApplicationPeriod({this.deadline});
+
+  bool get isOpen => deadline == null || DateTime.now().isBefore(deadline!);
+
+  /// 예: "12월 15일 (화) 23:59"
+  String get deadlineText {
+    final d = deadline;
+    if (d == null) return '마감일 미정';
+    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+    final hh = d.hour.toString().padLeft(2, '0');
+    final mm = d.minute.toString().padLeft(2, '0');
+    return '${d.month}월 ${d.day}일 (${weekdays[d.weekday - 1]}) $hh:$mm';
+  }
+
+  /// 예: "D-3", "D-DAY", "마감" (마감일이 없으면 빈 문자열)
+  String get dDayText {
+    final d = deadline;
+    if (d == null) return '';
+    if (!isOpen) return '마감';
+    final now = DateTime.now();
+    final days = DateTime(d.year, d.month, d.day)
+        .difference(DateTime(now.year, now.month, now.day))
+        .inDays;
+    return days == 0 ? 'D-DAY' : 'D-$days';
+  }
+}
+
 /// 최종 매칭 확정 결과
 enum ConfirmMatchResult {
   success,
@@ -201,6 +260,8 @@ class UserStorageService {
       _db.collection('likes');
   static CollectionReference<Map<String, dynamic>> get _matches =>
       _db.collection('matches');
+  static DocumentReference<Map<String, dynamic>> get _applicationSettings =>
+      _db.collection('settings').doc('application');
 
   // ---------------------------------------------------------------------------
   // 로그인 (학번 + 비밀번호)
@@ -366,6 +427,65 @@ class UserStorageService {
   }
 
   // ---------------------------------------------------------------------------
+  // 신청 기간 (settings/application)
+  // ---------------------------------------------------------------------------
+
+  // 신청 기간 불러오기. 문서나 deadline 필드가 없으면 마감일 미정(신청 가능)
+  static Future<ApplicationPeriod> getApplicationPeriod() async {
+    _requireUid();
+    final data = (await _applicationSettings.get()).data();
+    final deadline = data?['deadline'];
+    return ApplicationPeriod(
+      deadline: deadline is Timestamp ? deadline.toDate() : null,
+    );
+  }
+
+  // 신청 기간이 끝났으면 예외를 던진다 (추천·신청·수락·확정·매칭 방식 변경 차단용)
+  static Future<void> ensureApplicationOpen() async {
+    final period = await getApplicationPeriod();
+    if (!period.isOpen) {
+      throw Exception(
+        '룸메이트 신청 기간이 끝났습니다 (마감: ${period.deadlineText}). '
+        '아직 룸메이트가 정해지지 않은 학생은 기숙사에서 AI로 매칭합니다.',
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 매칭 방식 / 상태
+  // ---------------------------------------------------------------------------
+
+  // 내가 고른 매칭 방식 (기본값: 직접 선택)
+  static Future<String> getMatchingPreference() async {
+    final uid = _requireUid();
+    final data = (await _users.doc(uid).get()).data();
+    return data?['matching_preference'] == MatchingPreference.auto
+        ? MatchingPreference.auto
+        : MatchingPreference.choose;
+  }
+
+  // 매칭 방식 변경 (확정 후나 마감 후에는 바꿀 수 없음)
+  static Future<void> setMatchingPreference(String preference) async {
+    final uid = _requireUid();
+    await ensureNotMatched();
+    await ensureApplicationOpen();
+    await _users.doc(uid).set({
+      'matching_preference': preference == MatchingPreference.auto
+          ? MatchingPreference.auto
+          : MatchingPreference.choose,
+      'preferenceUpdatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  // 내 현재 매칭 상태 (확정 여부가 매칭 방식보다 우선)
+  static Future<StudentMatchStatus> getMyMatchStatus() async {
+    if (await getConfirmedPartner() != null) return StudentMatchStatus.matched;
+    return await getMatchingPreference() == MatchingPreference.auto
+        ? StudentMatchStatus.autoRequested
+        : StudentMatchStatus.choosing;
+  }
+
+  // ---------------------------------------------------------------------------
   // 룸메이트 신청 (likes)
   // ---------------------------------------------------------------------------
 
@@ -391,6 +511,7 @@ class UserStorageService {
     required String targetName,
   }) async {
     await ensureNotMatched();
+    await ensureApplicationOpen();
     final uid = _requireUid();
     final myId = _requireStudentId();
     if (targetId == myId) {
@@ -426,12 +547,13 @@ class UserStorageService {
         .toList();
   }
 
-  // 받은 신청 수락 또는 거절
+  // 받은 신청 수락 또는 거절 (마감 후에는 수락만 막고 거절은 허용)
   static Future<void> respondReceivedRequest(
     RoommateRequest request,
     bool accept,
   ) async {
     _requireUid();
+    if (accept) await ensureApplicationOpen();
     await _likes.doc('${request.fromId}_${request.toId}').update({
       'status': accept ? RequestStatus.accepted : RequestStatus.rejected,
       'respondedAt': FieldValue.serverTimestamp(),
@@ -528,6 +650,7 @@ class UserStorageService {
     required String partnerName,
   }) async {
     final uid = _requireUid();
+    await ensureApplicationOpen();
     final profile = await getMyProfile();
     if (profile == null || profile.name.isEmpty) {
       return ConfirmMatchResult.noProfile;

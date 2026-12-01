@@ -100,6 +100,8 @@ class AiMatchingService {
   }) async {
     // ★ 룸메이트가 이미 확정된 학생은 추천을 받을 수 없음
     await UserStorageService.ensureNotMatched();
+    // ★ 신청 기간이 끝나면 추천도 받을 수 없음 (남은 학생은 기숙사에서 일괄 매칭)
+    await UserStorageService.ensureApplicationOpen();
 
     // ★ 기본 75명 + 로컬 등록 사용자 목록 통합 로드
     final allCandidates = await UserStorageService.loadAllCandidates();

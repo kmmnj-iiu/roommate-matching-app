@@ -1581,6 +1581,64 @@ class _RecommendationDashboardScreenState
   bool _loading = false;
   String? _error;
 
+  ApplicationPeriod? _period; // 신청 기간 (불러오기 전에는 null)
+  String _preference = MatchingPreference.choose;
+  bool _savingPreference = false;
+
+  bool get _applicationClosed => _period != null && !_period!.isOpen;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMatchingStatus();
+  }
+
+  Future<void> _loadMatchingStatus() async {
+    try {
+      final period = await UserStorageService.getApplicationPeriod();
+      final preference = await UserStorageService.getMatchingPreference();
+      if (!mounted) return;
+      setState(() {
+        _period = period;
+        _preference = preference;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _cleanError(e));
+    }
+  }
+
+  String _cleanError(Object e) => e.toString().replaceFirst('Exception: ', '');
+
+  Future<void> _changePreference(String preference) async {
+    if (_savingPreference || preference == _preference) return;
+    setState(() => _savingPreference = true);
+    try {
+      await UserStorageService.setMatchingPreference(preference);
+      if (!mounted) return;
+      setState(() => _preference = preference);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              preference == MatchingPreference.auto
+                  ? '자동 매칭 희망으로 바꿨어요. 마감 후 기숙사에서 룸메이트를 배정해 드려요.'
+                  : '직접 선택으로 바꿨어요. 추천을 보고 마음에 드는 학생에게 신청해 보세요.',
+            ),
+          ),
+        );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(_cleanError(e))));
+      await _loadMatchingStatus(); // 마감 등으로 실패했으면 최신 상태로 다시 표시
+    } finally {
+      if (mounted) setState(() => _savingPreference = false);
+    }
+  }
+
   int _hhmmToMinutes(String hhmm) {
     final parts = hhmm.split(':');
     int h = int.parse(parts[0]);
@@ -1678,10 +1736,111 @@ class _RecommendationDashboardScreenState
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = _cleanError(e));
+      await _loadMatchingStatus();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  // 매칭 방식 선택 + 신청 마감일 패널
+  Widget _buildMatchingStatusPanel() {
+    final period = _period;
+    final dDay = period?.dDayText ?? '';
+    return WhitePanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  '매칭 방식',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+              if (dDay.isNotEmpty)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _applicationClosed
+                        ? AppColors.warning
+                        : AppColors.lightBlue,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    dDay,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: _applicationClosed
+                          ? const Color(0xFFF57C00)
+                          : AppColors.blue,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            period == null
+                ? '신청 기간을 불러오는 중...'
+                : '룸메이트 신청 마감: ${period.deadlineText}',
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+          const SizedBox(height: 14),
+          if (_applicationClosed)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.warning,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Text(
+                '신청 기간이 끝났어요. 아직 룸메이트가 정해지지 않았다면 '
+                '기숙사에서 AI로 생활패턴이 잘 맞는 룸메이트를 배정해 드려요.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                  height: 1.45,
+                ),
+              ),
+            )
+          else ...[
+            ChoiceTiles<String>(
+              value: _preference,
+              options: const {
+                MatchingPreference.choose: '추천 보고 직접 고를게요',
+                MatchingPreference.auto: '알아서 매칭해 주세요',
+              },
+              onChanged: (v) {
+                if (!_loading && period != null) _changePreference(v);
+              },
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _preference == MatchingPreference.auto
+                  ? '마감 후 기숙사에서 AI로 생활패턴이 잘 맞는 룸메이트를 배정해 드려요. '
+                      '그 전에도 추천을 보거나 받은 신청을 수락할 수 있어요.'
+                  : 'AI 추천을 보고 마음에 드는 학생에게 직접 신청하세요. '
+                      '마감까지 정해지지 않으면 기숙사에서 자동으로 매칭해 드려요.',
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.muted,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -1767,6 +1926,8 @@ class _RecommendationDashboardScreenState
               ),
               const SizedBox(height: 14),
             ],
+            _buildMatchingStatusPanel(),
+            const SizedBox(height: 14),
             WhitePanel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1867,7 +2028,8 @@ class _RecommendationDashboardScreenState
                 fontWeight: FontWeight.w700,
               ),
             ),
-            onPressed: _loading ? null : _runAiMatching,
+            onPressed:
+                (_loading || _applicationClosed) ? null : _runAiMatching,
             child: _loading
                 ? const Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1884,7 +2046,11 @@ class _RecommendationDashboardScreenState
                 Text('AI가 룸메이트를 분석하고 있어요...'),
               ],
             )
-                : const Text('내 조건으로 바로 AI 룸메이트 추천받기'),
+                : Text(
+                    _applicationClosed
+                        ? '신청 기간이 끝났어요'
+                        : '내 조건으로 바로 AI 룸메이트 추천받기',
+                  ),
           ),
         ),
       ),
