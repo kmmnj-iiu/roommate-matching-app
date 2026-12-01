@@ -83,7 +83,7 @@ class AiMatchingService {
   }
 
   static Future<AiMatchResponse> findTop5Matches({
-    required String myName,
+    required String myStudentId,
     required String myDorm,
     required String mySmoking,
     required String mySleep,
@@ -104,12 +104,12 @@ class AiMatchingService {
     // ★ 기본 75명 + 로컬 등록 사용자 목록 통합 로드
     final allCandidates = await UserStorageService.loadAllCandidates();
 
-    // ★ 1순위 조건 필터링 + 본인(myName) 제외
+    // ★ 1순위 조건 필터링 + 본인(학번) 제외
     final filtered = allCandidates
         .where((r) =>
     r.dorm == myDorm &&
         r.smoking == mySmoking &&
-        r.name.trim() != myName.trim())
+        r.studentId != myStudentId)
         .toList();
 
     if (filtered.isEmpty) {
@@ -118,6 +118,7 @@ class AiMatchingService {
 
     final candidatesJson = filtered
         .map((r) => {
+      'id': r.studentId,
       'name': r.name,
       'sleep': r.sleep,
       'wake': r.wake,
@@ -149,7 +150,7 @@ class AiMatchingService {
 후보자: ${jsonEncode(candidatesJson)}
 
 다른 설명 없이 순수 JSON 배열만 출력:
-[{"name":"이름","total_score":91.5,"pattern_score":93.0,"habit_score":88.0,"reason":"핵심 평가 2문장","warnings":[]}]
+[{"id":"후보자 id 그대로","total_score":91.5,"pattern_score":93.0,"habit_score":88.0,"reason":"핵심 평가 2문장","warnings":[]}]
 ''';
 
     final httpClient = HttpClient()
@@ -207,12 +208,12 @@ class AiMatchingService {
             final List<dynamic> resultList = jsonDecode(rawText);
 
             final resultMap = {
-              for (var item in resultList) item['name'].toString(): item
+              for (var item in resultList) item['id'].toString(): item
             };
 
             final List<AiRecommendation> recs = [];
             for (var r in filtered) {
-              final info = resultMap[r.name];
+              final info = resultMap[r.studentId];
               if (info != null) {
                 final total =
                 (info['total_score'] as num).toDouble().clamp(40.0, 100.0);

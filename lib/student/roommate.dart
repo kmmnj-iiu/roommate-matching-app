@@ -1,5 +1,6 @@
 class Roommate {
-  final String name;
+  final String studentId; // 학번 (고유 ID: 신청·쪽지·확정 모두 이 값으로 연결)
+  final String name;      // 화면 표시용 이름
 
   // 1순위 (필수 일치 필터)
   final String dorm;     // 101동~106동, 201동~205동
@@ -24,6 +25,7 @@ class Roommate {
   String aiReason;
 
   Roommate({
+    required this.studentId,
     required this.name,
     required this.dorm,
     required this.smoking,
@@ -43,6 +45,7 @@ class Roommate {
 
   factory Roommate.fromJson(Map<String, dynamic> json) {
     return Roommate(
+      studentId: json['student_id'],
       name: json['name'],
       dorm: json['dorm'],
       smoking: json['smoking'],

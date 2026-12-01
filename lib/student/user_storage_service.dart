@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'roommate.dart';
 
 class RegisteredUserProfile {
+  final String studentId; // 학번 (로그인 계정에서 결정되며 수정 불가)
   final String name;
   final String dorm;
   final String smoking;
@@ -24,6 +25,7 @@ class RegisteredUserProfile {
   final List<String> rank3Priorities;
 
   RegisteredUserProfile({
+    required this.studentId,
     required this.name,
     required this.dorm,
     required this.smoking,
@@ -42,6 +44,7 @@ class RegisteredUserProfile {
   });
 
   Map<String, dynamic> toJson() => {
+    'student_id': studentId,
     'name': name,
     'dorm': dorm,
     'smoking': smoking,
@@ -67,6 +70,7 @@ class RegisteredUserProfile {
         .toList();
 
     return RegisteredUserProfile(
+      studentId: json['student_id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       dorm: json['dorm']?.toString() ?? '101동',
       smoking: json['smoking']?.toString() ?? 'X',
@@ -99,6 +103,14 @@ class RegisteredUserProfile {
   }
 }
 
+/// 학번 + 이름 한 쌍 (학번이 식별자, 이름은 화면 표시용)
+class StudentRef {
+  final String id;
+  final String name;
+
+  const StudentRef({required this.id, required this.name});
+}
+
 /// 룸메이트 신청(likes 문서) 상태
 class RequestStatus {
   static const pending = 'pending';
@@ -108,24 +120,27 @@ class RequestStatus {
 
 /// 보낸/받은 룸메이트 신청 한 건
 class RoommateRequest {
-  final String fromUid;
+  final String fromId;
   final String fromName;
+  final String toId;
   final String toName;
   final String status;
 
   RoommateRequest({
-    required this.fromUid,
+    required this.fromId,
     required this.fromName,
+    required this.toId,
     required this.toName,
     required this.status,
   });
 
   factory RoommateRequest.fromDoc(Map<String, dynamic> data) {
     return RoommateRequest(
-      fromUid: data['fromUid']?.toString() ?? '',
+      fromId: data['fromId']?.toString() ?? '',
       fromName: data['fromName']?.toString() ?? '',
+      toId: data['toId']?.toString() ?? '',
       toName: data['toName']?.toString() ?? '',
-      // 예전 문서에는 status 필드가 없으므로 대기 상태로 간주
+      // status 필드가 없는 문서는 대기 상태로 간주
       status: data['status']?.toString() ?? RequestStatus.pending,
     );
   }
@@ -135,13 +150,19 @@ class RoommateRequest {
 class ChatMessage {
   static const systemSender = 'SYSTEM';
 
-  final String sender;
+  final String senderId; // 보낸 사람 학번 (시스템 메시지는 'SYSTEM')
+  final String senderName;
   final String text;
   final DateTime? createdAt;
 
-  ChatMessage({required this.sender, required this.text, this.createdAt});
+  ChatMessage({
+    required this.senderId,
+    required this.senderName,
+    required this.text,
+    this.createdAt,
+  });
 
-  bool get isSystem => sender == systemSender;
+  bool get isSystem => senderId == systemSender;
 
   String get timeText {
     final t = createdAt ?? DateTime.now();
@@ -160,14 +181,19 @@ enum ConfirmMatchResult {
 
 /// Firestore 데이터 접근 계층
 ///
-/// 컬렉션 구조
-/// - users/{uid}               : 학생 프로필 (+ matchedWith: 확정된 상대 이름)
-/// - likes/{fromUid}_{toName}  : 룸메이트 신청 (status: pending / accepted / rejected)
-/// - chats/{pairKey}/messages  : 두 사람 사이의 쪽지 (pairKey = 이름 2개를 정렬해 '__'로 연결)
-/// - matches/{이름}             : 최종 확정 정보. 확정 시 두 사람 모두에게 문서가 생김
+/// 로그인: 학번 + 비밀번호 (Firebase Auth 이메일/비밀번호 방식.
+///         학번을 `<학번>@student.roomfit.app` 형태의 내부용 이메일로 바꿔서 사용)
+///
+/// 컬렉션 구조 (모든 연결은 이름이 아니라 학번으로 한다)
+/// - users/{uid}                 : 학생 프로필 (student_id 포함, + matchedWith: 확정된 상대 학번)
+/// - likes/{fromId}_{toId}       : 룸메이트 신청 (status: pending / accepted / rejected)
+/// - chats/{pairKey}/messages    : 두 사람 사이의 쪽지 (pairKey = 학번 2개를 정렬해 '__'로 연결)
+/// - matches/{학번}               : 최종 확정 정보. 확정 시 두 사람 모두에게 문서가 생김
 class UserStorageService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  static const _emailDomain = 'student.roomfit.app';
 
   static CollectionReference<Map<String, dynamic>> get _users =>
       _db.collection('users');
@@ -176,35 +202,128 @@ class UserStorageService {
   static CollectionReference<Map<String, dynamic>> get _matches =>
       _db.collection('matches');
 
-  // Firebase 익명 로그인 및 UID 확인
-  static Future<String> _ensureSignedInUid() async {
-    final current = _auth.currentUser;
-    if (current != null) {
-      return current.uid;
+  // ---------------------------------------------------------------------------
+  // 로그인 (학번 + 비밀번호)
+  // ---------------------------------------------------------------------------
+
+  static String _emailFor(String studentId) => '$studentId@$_emailDomain';
+
+  /// 학번 형식 검사 (숫자 6~12자리). 문제가 없으면 null, 있으면 안내 문구.
+  static String? validateStudentId(String studentId) {
+    if (!RegExp(r'^\d{6,12}$').hasMatch(studentId)) {
+      return '학번은 숫자 6~12자리로 입력해 주세요.';
     }
-    final cred = await _auth.signInAnonymously();
-    return cred.user!.uid;
+    return null;
   }
 
-  // 두 사람의 이름으로 항상 같은 채팅방 ID를 만든다 (A-B, B-A 모두 같은 방)
+  /// 학번으로 로그인한 상태인지 (예전 익명 로그인 세션은 로그인으로 보지 않음)
+  static bool get isSignedIn {
+    final user = _auth.currentUser;
+    return user != null && !user.isAnonymous && currentStudentId != null;
+  }
+
+  /// 로그인한 학생의 학번 (로그인 전이면 null)
+  static String? get currentStudentId {
+    final email = _auth.currentUser?.email;
+    if (email == null || !email.endsWith('@$_emailDomain')) return null;
+    return email.substring(0, email.indexOf('@'));
+  }
+
+  static Future<void> signUp(String studentId, String password) async {
+    await _signOutAnonymous();
+    await _auth.createUserWithEmailAndPassword(
+      email: _emailFor(studentId),
+      password: password,
+    );
+  }
+
+  static Future<void> signIn(String studentId, String password) async {
+    await _signOutAnonymous();
+    await _auth.signInWithEmailAndPassword(
+      email: _emailFor(studentId),
+      password: password,
+    );
+  }
+
+  static Future<void> signOut() => _auth.signOut();
+
+  static Future<void> _signOutAnonymous() async {
+    if (_auth.currentUser?.isAnonymous ?? false) {
+      await _auth.signOut();
+    }
+  }
+
+  /// Firebase 로그인 오류를 학생에게 보여줄 한국어 문구로 바꾼다
+  static String authErrorMessage(Object error) {
+    if (error is FirebaseAuthException) {
+      switch (error.code) {
+        case 'email-already-in-use':
+          return '이미 가입된 학번입니다. 로그인해 주세요.';
+        case 'user-not-found':
+        case 'wrong-password':
+        case 'invalid-credential':
+        case 'invalid-login-credentials':
+          return '학번 또는 비밀번호가 올바르지 않습니다.';
+        case 'weak-password':
+          return '비밀번호는 6자 이상으로 입력해 주세요.';
+        case 'too-many-requests':
+          return '시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+        case 'network-request-failed':
+          return '네트워크 연결을 확인해 주세요.';
+        case 'operation-not-allowed':
+          return 'Firebase 콘솔에서 이메일/비밀번호 로그인이 꺼져 있습니다. 관리자에게 문의해 주세요.';
+      }
+      return '로그인 오류: ${error.message ?? error.code}';
+    }
+    return '로그인 오류: $error';
+  }
+
+  // 로그인 확인 후 uid 반환 (로그인 전이면 예외)
+  static String _requireUid() {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      throw Exception('학번으로 로그인한 뒤 이용해 주세요.');
+    }
+    return user.uid;
+  }
+
+  // 로그인 확인 후 내 학번 반환 (로그인 전이면 예외)
+  static String _requireStudentId() {
+    _requireUid();
+    final id = currentStudentId;
+    if (id == null) {
+      throw Exception('학번으로 로그인한 뒤 이용해 주세요.');
+    }
+    return id;
+  }
+
+  // 두 사람의 학번으로 항상 같은 채팅방 ID를 만든다 (A-B, B-A 모두 같은 방)
   static String _pairKey(String a, String b) {
-    final names = [a.trim(), b.trim()]..sort();
-    return names.join('__');
+    final ids = [a.trim(), b.trim()]..sort();
+    return ids.join('__');
   }
 
   // ---------------------------------------------------------------------------
   // 프로필
   // ---------------------------------------------------------------------------
 
-  // 내 프로필 불러오기
+  // 내 프로필 불러오기 (로그인 전이거나 프로필이 없으면 null)
   static Future<RegisteredUserProfile?> getMyProfile() async {
-    final uid = await _ensureSignedInUid();
+    if (!isSignedIn) return null;
+    final uid = _requireUid();
     final doc = await _users.doc(uid).get();
     if (!doc.exists || doc.data() == null) {
       return null;
     }
     try {
-      return RegisteredUserProfile.fromJson(doc.data()!);
+      final profile = RegisteredUserProfile.fromJson(doc.data()!);
+      // 학번은 항상 로그인 계정 기준으로 맞춘다
+      return profile.studentId == currentStudentId
+          ? profile
+          : RegisteredUserProfile.fromJson({
+              ...doc.data()!,
+              'student_id': currentStudentId,
+            });
     } catch (_) {
       return null;
     }
@@ -212,37 +331,35 @@ class UserStorageService {
 
   // 내 프로필 저장하기 (merge: 매칭 확정 정보 같은 다른 필드는 유지)
   static Future<void> saveMyProfile(RegisteredUserProfile profile) async {
-    final uid = await _ensureSignedInUid();
+    final uid = _requireUid();
     final data = profile.toJson()
+      ..['student_id'] = _requireStudentId() // 학번은 화면 입력값이 아니라 계정에서 가져옴
       ..['uid'] = uid
       ..['updatedAt'] = FieldValue.serverTimestamp();
     await _users.doc(uid).set(data, SetOptions(merge: true));
   }
 
-  // 초기화: 내 프로필, 내가 보낸 신청, 내 매칭 확정 정보 삭제
+  // 초기화: 내 프로필, 내가 보낸 신청, 내 매칭 확정 정보 삭제 (로그인 계정은 유지)
   static Future<void> clearMyProfile() async {
-    final uid = await _ensureSignedInUid();
-    final profile = await getMyProfile();
+    final uid = _requireUid();
+    final myId = _requireStudentId();
 
-    if (profile != null && profile.name.isNotEmpty) {
-      final myName = profile.name;
-      final myMatch = await _matches.doc(myName).get();
-      if (myMatch.exists) {
-        final partner = myMatch.data()?['partnerName']?.toString();
-        await myMatch.reference.delete();
-        if (partner != null && partner.isNotEmpty) {
-          // 상대의 확정 정보도 나를 가리키고 있을 때만 함께 해제
-          final partnerMatch = await _matches.doc(partner).get();
-          if (partnerMatch.data()?['partnerName'] == myName) {
-            await partnerMatch.reference.delete();
-          }
+    final myMatch = await _matches.doc(myId).get();
+    if (myMatch.exists) {
+      final partnerId = myMatch.data()?['partnerId']?.toString();
+      await myMatch.reference.delete();
+      if (partnerId != null && partnerId.isNotEmpty) {
+        // 상대의 확정 정보도 나를 가리키고 있을 때만 함께 해제
+        final partnerMatch = await _matches.doc(partnerId).get();
+        if (partnerMatch.data()?['partnerId'] == myId) {
+          await partnerMatch.reference.delete();
         }
       }
     }
 
     await _users.doc(uid).delete();
 
-    final myLikes = await _likes.where('fromUid', isEqualTo: uid).get();
+    final myLikes = await _likes.where('fromId', isEqualTo: myId).get();
     for (final doc in myLikes.docs) {
       await doc.reference.delete();
     }
@@ -252,36 +369,45 @@ class UserStorageService {
   // 룸메이트 신청 (likes)
   // ---------------------------------------------------------------------------
 
-  // 내가 신청한 상대 이름 목록 (추천 화면의 하트 표시용)
+  // 내가 신청한 상대 학번 목록 (추천 화면의 하트 표시용)
   static Future<Set<String>> getLikedRoommates() async {
     final sent = await getSentRequests();
-    return sent.map((r) => r.toName).where((n) => n.isNotEmpty).toSet();
+    return sent.map((r) => r.toId).where((id) => id.isNotEmpty).toSet();
   }
 
   // 내가 보낸 신청 목록 (상대의 수락/거절 상태 포함)
   static Future<List<RoommateRequest>> getSentRequests() async {
-    final uid = await _ensureSignedInUid();
-    final snap = await _likes.where('fromUid', isEqualTo: uid).get();
+    final myId = _requireStudentId();
+    final snap = await _likes.where('fromId', isEqualTo: myId).get();
     return snap.docs
         .map((d) => RoommateRequest.fromDoc(d.data()))
-        .where((r) => r.toName.isNotEmpty)
+        .where((r) => r.toId.isNotEmpty)
         .toList();
   }
 
-  // 룸메이트 신청 보내기 또는 취소 (토글)
-  static Future<Set<String>> toggleLikedRoommate(String targetName) async {
+  // 룸메이트 신청 보내기 또는 취소 (토글). 내가 신청한 상대 학번 목록을 반환
+  static Future<Set<String>> toggleLikedRoommate({
+    required String targetId,
+    required String targetName,
+  }) async {
     await ensureNotMatched();
-    final uid = await _ensureSignedInUid();
+    final uid = _requireUid();
+    final myId = _requireStudentId();
+    if (targetId == myId) {
+      throw Exception('자기 자신에게는 신청할 수 없습니다.');
+    }
     final myProfile = await getMyProfile();
-    final docRef = _likes.doc('${uid}_$targetName');
+    final docRef = _likes.doc('${myId}_$targetId');
 
     final snap = await docRef.get();
     if (snap.exists) {
       await docRef.delete();
     } else {
       await docRef.set({
+        'fromId': myId,
         'fromUid': uid,
-        'fromName': myProfile?.name ?? '익명 사용자',
+        'fromName': myProfile?.name ?? '이름 없음',
+        'toId': targetId,
         'toName': targetName,
         'status': RequestStatus.pending,
         'createdAt': FieldValue.serverTimestamp(),
@@ -292,10 +418,8 @@ class UserStorageService {
 
   // 다른 학생이 나에게 보낸 신청 목록 (거절한 신청은 제외)
   static Future<List<RoommateRequest>> getReceivedRequests() async {
-    final profile = await getMyProfile();
-    if (profile == null || profile.name.isEmpty) return [];
-
-    final snap = await _likes.where('toName', isEqualTo: profile.name).get();
+    final myId = _requireStudentId();
+    final snap = await _likes.where('toId', isEqualTo: myId).get();
     return snap.docs
         .map((d) => RoommateRequest.fromDoc(d.data()))
         .where((r) => r.status != RequestStatus.rejected)
@@ -307,8 +431,8 @@ class UserStorageService {
     RoommateRequest request,
     bool accept,
   ) async {
-    await _ensureSignedInUid();
-    await _likes.doc('${request.fromUid}_${request.toName}').update({
+    _requireUid();
+    await _likes.doc('${request.fromId}_${request.toId}').update({
       'status': accept ? RequestStatus.accepted : RequestStatus.rejected,
       'respondedAt': FieldValue.serverTimestamp(),
     });
@@ -320,12 +444,12 @@ class UserStorageService {
 
   // 상대방과의 쪽지를 실시간으로 받아오기
   static Stream<List<ChatMessage>> watchChatMessages({
-    required String myName,
-    required String partnerName,
+    required String myId,
+    required String partnerId,
   }) {
     return _db
         .collection('chats')
-        .doc(_pairKey(myName, partnerName))
+        .doc(_pairKey(myId, partnerId))
         .collection('messages')
         .orderBy('createdAt')
         .snapshots()
@@ -333,7 +457,8 @@ class UserStorageService {
           (snap) => snap.docs.map((d) {
             final data = d.data();
             return ChatMessage(
-              sender: data['sender']?.toString() ?? '',
+              senderId: data['senderId']?.toString() ?? '',
+              senderName: data['senderName']?.toString() ?? '',
               text: data['text']?.toString() ?? '',
               createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
             );
@@ -341,24 +466,26 @@ class UserStorageService {
         );
   }
 
-  // 쪽지 보내기 (sender에 ChatMessage.systemSender를 넣으면 시스템 메시지)
+  // 쪽지 보내기 (system: true 이면 시스템 메시지로 보냄)
   static Future<void> sendChatMessage({
+    required String myId,
     required String myName,
-    required String partnerName,
-    required String sender,
+    required String partnerId,
     required String text,
+    bool system = false,
   }) async {
-    final uid = await _ensureSignedInUid();
-    final chatRef = _db.collection('chats').doc(_pairKey(myName, partnerName));
+    final uid = _requireUid();
+    final chatRef = _db.collection('chats').doc(_pairKey(myId, partnerId));
 
     await chatRef.set({
-      'members': [myName, partnerName],
+      'members': [myId, partnerId],
       'lastMessage': text,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 
     await chatRef.collection('messages').add({
-      'sender': sender,
+      'senderId': system ? ChatMessage.systemSender : myId,
+      'senderName': system ? ChatMessage.systemSender : myName,
       'senderUid': uid,
       'text': text,
       'createdAt': FieldValue.serverTimestamp(),
@@ -369,12 +496,17 @@ class UserStorageService {
   // 최종 매칭 확정 (matches)
   // ---------------------------------------------------------------------------
 
-  // 나와 확정된 룸메이트 이름 (없으면 null)
-  static Future<String?> getConfirmedPartner() async {
-    final profile = await getMyProfile();
-    if (profile == null || profile.name.isEmpty) return null;
-    final doc = await _matches.doc(profile.name).get();
-    return doc.data()?['partnerName']?.toString();
+  // 나와 확정된 룸메이트 (없으면 null)
+  static Future<StudentRef?> getConfirmedPartner() async {
+    final myId = currentStudentId;
+    if (!isSignedIn || myId == null) return null;
+    final data = (await _matches.doc(myId).get()).data();
+    final partnerId = data?['partnerId']?.toString();
+    if (partnerId == null || partnerId.isEmpty) return null;
+    return StudentRef(
+      id: partnerId,
+      name: data?['partnerName']?.toString() ?? partnerId,
+    );
   }
 
   // 이미 룸메이트가 확정된 학생이면 예외를 던진다 (추천·신청 기능 차단용)
@@ -382,7 +514,7 @@ class UserStorageService {
     final partner = await getConfirmedPartner();
     if (partner != null) {
       throw Exception(
-        '이미 $partner님과 최종 룸메이트로 확정되어 추천과 신청 기능을 이용할 수 없습니다.',
+        '이미 ${partner.name}님과 최종 룸메이트로 확정되어 추천과 신청 기능을 이용할 수 없습니다.',
       );
     }
   }
@@ -391,59 +523,67 @@ class UserStorageService {
   // - 두 사람 모두 matches 문서를 만들어 양쪽 앱에서 확정 상태가 보이게 한다.
   // - 트랜잭션으로 둘 중 한 명이라도 이미 다른 사람과 확정됐으면 실패시킨다.
   // - 프로필은 삭제하지 않고, 확정된 사람은 추천 후보(loadAllCandidates)에서 제외된다.
-  static Future<ConfirmMatchResult> confirmMatch(String partnerName) async {
-    final uid = await _ensureSignedInUid();
+  static Future<ConfirmMatchResult> confirmMatch({
+    required String partnerId,
+    required String partnerName,
+  }) async {
+    final uid = _requireUid();
     final profile = await getMyProfile();
     if (profile == null || profile.name.isEmpty) {
       return ConfirmMatchResult.noProfile;
     }
+    final myId = profile.studentId;
     final myName = profile.name;
 
     // 상대가 실제 가입한 사용자라면 uid를 함께 기록
     final partnerUserSnap = await _users
-        .where('name', isEqualTo: partnerName)
+        .where('student_id', isEqualTo: partnerId)
         .limit(1)
         .get();
     final partnerUid = partnerUserSnap.docs.isEmpty
         ? null
         : partnerUserSnap.docs.first.id;
 
-    final myRef = _matches.doc(myName);
-    final partnerRef = _matches.doc(partnerName);
+    final myRef = _matches.doc(myId);
+    final partnerRef = _matches.doc(partnerId);
 
     return _db.runTransaction<ConfirmMatchResult>((tx) async {
       final mine = await tx.get(myRef);
       final theirs = await tx.get(partnerRef);
 
-      final myPartner = mine.data()?['partnerName'];
-      final theirPartner = theirs.data()?['partnerName'];
+      final myPartner = mine.data()?['partnerId'];
+      final theirPartner = theirs.data()?['partnerId'];
 
-      if (myPartner != null && myPartner != partnerName) {
+      if (myPartner != null && myPartner != partnerId) {
         return ConfirmMatchResult.iAmAlreadyMatched;
       }
-      if (theirPartner != null && theirPartner != myName) {
+      if (theirPartner != null && theirPartner != myId) {
         return ConfirmMatchResult.partnerAlreadyMatched;
       }
 
       final now = FieldValue.serverTimestamp();
       tx.set(myRef, {
+        'studentId': myId,
         'name': myName,
         'uid': uid,
+        'partnerId': partnerId,
         'partnerName': partnerName,
         'partnerUid': partnerUid,
-        'confirmedBy': uid,
+        'confirmedBy': myId,
         'confirmedAt': now,
       });
       tx.set(partnerRef, {
+        'studentId': partnerId,
         'name': partnerName,
         'uid': partnerUid,
+        'partnerId': myId,
         'partnerName': myName,
         'partnerUid': uid,
-        'confirmedBy': uid,
+        'confirmedBy': myId,
         'confirmedAt': now,
       });
       tx.set(_users.doc(uid), {
-        'matchedWith': partnerName,
+        'matchedWith': partnerId,
       }, SetOptions(merge: true));
       return ConfirmMatchResult.success;
     });
@@ -453,11 +593,11 @@ class UserStorageService {
   // 추천 후보
   // ---------------------------------------------------------------------------
 
-  // JSON 파일과 Firestore에서 룸메이트 후보 불러오기 (이미 확정된 사람은 제외)
+  // JSON 파일과 Firestore에서 룸메이트 후보 불러오기 (학번 기준 중복 제거, 확정된 사람은 제외)
   static Future<List<Roommate>> loadAllCandidates({
     bool includeMatched = false,
   }) async {
-    await _ensureSignedInUid();
+    _requireUid();
 
     final raw = await rootBundle.loadString('assets/roommates.json');
     final decoded = jsonDecode(raw) as List<dynamic>;
@@ -466,7 +606,7 @@ class UserStorageService {
         .toList();
 
     final snap = await _users.get();
-    final existingNames = baseList.map((e) => e.name).toSet();
+    final existingIds = baseList.map((e) => e.studentId).toSet();
     final List<Roommate> merged = [...baseList];
 
     for (final doc in snap.docs) {
@@ -474,18 +614,19 @@ class UserStorageService {
       try {
         candidate = Roommate.fromJson(doc.data());
       } catch (_) {
-        continue; // 필드가 빠진 문서는 건너뜀
+        continue; // 학번 등 필드가 빠진 문서(예전 익명 사용자 포함)는 건너뜀
       }
-      if (candidate.name.isNotEmpty &&
-          !existingNames.contains(candidate.name)) {
+      if (candidate.studentId.isNotEmpty &&
+          candidate.name.isNotEmpty &&
+          !existingIds.contains(candidate.studentId)) {
         merged.add(candidate);
-        existingNames.add(candidate.name);
+        existingIds.add(candidate.studentId);
       }
     }
 
     if (includeMatched) return merged;
 
-    final matchedNames = (await _matches.get()).docs.map((d) => d.id).toSet();
-    return merged.where((r) => !matchedNames.contains(r.name)).toList();
+    final matchedIds = (await _matches.get()).docs.map((d) => d.id).toSet();
+    return merged.where((r) => !matchedIds.contains(r.studentId)).toList();
   }
 }

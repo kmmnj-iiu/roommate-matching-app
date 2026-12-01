@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'ai_matching_service.dart';
 import 'clean_ui.dart';
-import 'roommate.dart';
 import 'user_storage_service.dart';
 
 class ResultScreen extends StatefulWidget {
@@ -33,7 +32,7 @@ class ResultScreen extends StatefulWidget {
 }
 
 class _ResultScreenState extends State<ResultScreen> {
-  Set<String> _likedNames = {};
+  Set<String> _likedIds = {}; // 내가 신청한 상대 학번
 
   @override
   void initState() {
@@ -44,14 +43,17 @@ class _ResultScreenState extends State<ResultScreen> {
   Future<void> _loadLikes() async {
     final liked = await UserStorageService.getLikedRoommates();
     if (!mounted) return;
-    setState(() => _likedNames = liked);
+    setState(() => _likedIds = liked);
   }
 
-  Future<void> _toggleLike(String candidateName) async {
-    final wasLiked = _likedNames.contains(candidateName);
+  Future<void> _toggleLike(String candidateId, String candidateName) async {
+    final wasLiked = _likedIds.contains(candidateId);
     final Set<String> updated;
     try {
-      updated = await UserStorageService.toggleLikedRoommate(candidateName);
+      updated = await UserStorageService.toggleLikedRoommate(
+        targetId: candidateId,
+        targetName: candidateName,
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -62,7 +64,7 @@ class _ResultScreenState extends State<ResultScreen> {
       return;
     }
     if (!mounted) return;
-    setState(() => _likedNames = updated);
+    setState(() => _likedIds = updated);
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -114,7 +116,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
         ),
         actions: [
-          if (_likedNames.isNotEmpty)
+          if (_likedIds.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 16),
               child: Center(
@@ -135,7 +137,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '신청 ${_likedNames.length}명',
+                        '신청 ${_likedIds.length}명',
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -178,8 +180,11 @@ class _ResultScreenState extends State<ResultScreen> {
             _RankCard(
               rank: i + 1,
               item: list[i],
-              isLiked: _likedNames.contains(list[i].profile.name),
-              onToggleLike: () => _toggleLike(list[i].profile.name),
+              isLiked: _likedIds.contains(list[i].profile.studentId),
+              onToggleLike: () => _toggleLike(
+                list[i].profile.studentId,
+                list[i].profile.name,
+              ),
               onTap: () => _openDetail(context, list[i]),
             ),
             const SizedBox(height: 14),
@@ -200,7 +205,7 @@ class _ResultScreenState extends State<ResultScreen> {
       ),
       builder: (_) => StatefulBuilder(
         builder: (modalContext, setModalState) {
-          final isLiked = _likedNames.contains(p.name);
+          final isLiked = _likedIds.contains(p.studentId);
           return DraggableScrollableSheet(
             expand: false,
             initialChildSize: 0.85,
@@ -249,7 +254,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     _LikeActionButton(
                       isLiked: isLiked,
                       onPressed: () async {
-                        await _toggleLike(p.name);
+                        await _toggleLike(p.studentId, p.name);
                         setModalState(() {});
                       },
                     ),

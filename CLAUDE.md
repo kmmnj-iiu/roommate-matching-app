@@ -23,25 +23,27 @@ flutter test test/foo_test.dart --plain-name "name"   # run a single test
 
 ## Architecture
 
-**Data backend: Firebase (anonymous auth + Firestore).** `UserStorageService` (`lib/student/user_storage_service.dart`) is the only data-access layer. Every call first runs `_ensureSignedInUid()`, which signs in anonymously if needed. Firestore persistence is turned off in `main()`.
-- `users/{uid}`: the student's `RegisteredUserProfile` (snake_case JSON keys, plus `uid` and `updatedAt`).
-- `likes/{fromUid}_{toName}`: roommate requests, toggled by `toggleLikedRoommate`, with `status` set to `pending`, `accepted` or `rejected` (a missing status counts as pending). Requests are keyed by the target's **name**, not a uid. "Received requests" are the `likes` docs where `toName` equals my profile name.
-- `chats/{pairKey}/messages`: notes between two people. `pairKey` is the two names sorted and joined with `__`. `RoommateChatScreen` subscribes with `snapshots()`. System messages use `sender: 'SYSTEM'`.
-- `matches/{name}`: final roommate confirmation. `confirmMatch` writes **both** people's docs in one transaction, which rejects a confirmation if either person is already matched with someone else. Profiles are **not** deleted when a match is confirmed; instead, matched names are excluded from `loadAllCandidates` (pass `includeMatched: true` to keep them).
+**Data backend: Firebase (email/password auth + Firestore).** `UserStorageService` (`lib/student/user_storage_service.dart`) is the only data-access layer. Students log in with **학번 + password** on `StudentLoginScreen` (`lib/student/student_login_screen.dart`); the 학번 is mapped to a synthetic email `<학번>@student.roomfit.app`, so the Email/Password provider must be enabled in the Firebase console. `UserStorageService.currentStudentId` reads the 학번 back from the email. Calls that need a user go through `_requireUid()`/`_requireStudentId()`, which throw if not logged in (old anonymous sessions count as logged out). Firestore persistence is turned off in `main()`.
 
-**Candidate pool** = `assets/roommates.json` (75 seed profiles) merged with every Firestore `users` doc, deduplicated by `name` (`loadAllCandidates`). Names act as identifiers throughout the app.
+**The 학번 (`student_id`) is the identifier everywhere**; names are display-only. `StudentRef` pairs an id with a name.
+- `users/{uid}`: the student's `RegisteredUserProfile` (snake_case JSON keys including `student_id`, plus `uid` and `updatedAt`). `saveMyProfile` always overwrites `student_id` with the logged-in account's 학번.
+- `likes/{fromId}_{toId}`: roommate requests (`fromId`/`toId` are 학번; `fromName`/`toName` are for display), toggled by `toggleLikedRoommate`, with `status` set to `pending`, `accepted` or `rejected` (a missing status counts as pending). "Received requests" are the `likes` docs where `toId` equals my 학번.
+- `chats/{pairKey}/messages`: notes between two people. `pairKey` is the two 학번 sorted and joined with `__`. Messages store `senderId` and `senderName`. `RoommateChatScreen` subscribes with `snapshots()`. System messages use `senderId: 'SYSTEM'` (`sendChatMessage(system: true)`).
+- `matches/{학번}`: final roommate confirmation (`partnerId`, `partnerName`). `confirmMatch` writes **both** people's docs in one transaction, which rejects a confirmation if either person is already matched with someone else. Profiles are **not** deleted when a match is confirmed; instead, matched 학번 are excluded from `loadAllCandidates` (pass `includeMatched: true` to keep them).
+
+**Candidate pool** = `assets/roommates.json` (75 seed profiles with fake ids `seed-001`…`seed-075`) merged with every Firestore `users` doc, deduplicated by `student_id` (`loadAllCandidates`). `users` docs without a `student_id` (from the old anonymous-login era) are skipped.
 
 **Request flow** (`lib/student/roommate_status_screen.dart`): you can send a note to anyone you sent a request to. A received request must be accepted before notes and confirmation become available. The screen shows a "register your profile first" view if there is no profile. Once a student is matched, `EntryGate` routes them to `MatchedHomeScreen` (notes with the partner only) instead of the recommendation dashboard, and `UserStorageService.ensureNotMatched()` blocks `findTop5Matches` and `toggleLikedRoommate` on the service side.
 
 **Matching pipeline** (`AiMatchingService.findTop5Matches`):
-1. Hard filter (priority 1): the candidate must have the same `dorm` and `smoking` as the user, and the user is excluded by name.
+1. Hard filter (priority 1): the candidate must have the same `dorm` and `smoking` as the user, and the user is excluded by 학번. Candidates are sent to the model with their `id`, and results are mapped back by that `id`.
 2. All remaining candidates go into one Korean prompt to the Gemini REST API (`generativelanguage.googleapis.com/v1beta`), using raw `http`/`IOClient` rather than an SDK. The model returns `pattern_score` (sleep/wake/first class/stay in dorm), `habit_score` (six habits weighted by the user's `rank3Priorities` order), `total_score` = 70% pattern + 30% habit, `reason` and `warnings`.
 3. Models are discovered from the `/models` endpoint, filtered (gemini/gemma, text-only), sorted flash > pro > other, and cached in a static field. Each model is tried in turn until one succeeds; if all fail, the last error is thrown.
 4. Scores are clamped to 40–100, mutated onto the `Roommate` objects (`score` and `aiReason`), sorted, and the top 5 are returned.
 
 `Roommate` (`lib/student/roommate.dart`) holds the matching fields, grouped into priority tiers 1/2/3. `RegisteredUserProfile` is a superset of it (it adds `dailyFirstClasses` and `rank3Priorities`) and converts via `toRoommate()`. If you add a profile field, update `Roommate.fromJson`, `RegisteredUserProfile` (`toJson`/`fromJson`, which has defaults), the seed JSON and the AI prompt together.
 
-**Student UI flow** (`lib/main.dart`, a large single file): `EntryGate` loads the profile → `WelcomeScreen`/`ProfileRegisterScreen` → `RecommendationDashboardScreen` → `ResultScreen` (`lib/student/match_list_screen.dart`). Shared styling (`AppColors`, `WhitePanel`, `ChoiceTiles`, `InfoPill`) lives in `lib/student/clean_ui.dart`.
+**Student UI flow** (`lib/main.dart`, a large single file): `EntryGate` checks login (`StudentLoginScreen` if logged out) and loads the profile → `WelcomeScreen`/`ProfileRegisterScreen` → `RecommendationDashboardScreen` → `ResultScreen` (`lib/student/match_list_screen.dart`). Shared styling (`AppColors`, `WhitePanel`, `ChoiceTiles`, `InfoPill`) lives in `lib/student/clean_ui.dart`.
 
 **Teacher side** (`lib/teacher/`) is self-contained and not yet connected to Firestore. It uses hardcoded `StudentProfile` data and its own greedy pairing algorithm (`TeacherMatchingLogic`, scored on smoking and sleep-time difference), separate from the student AI matching. The login page has no real authentication.
 

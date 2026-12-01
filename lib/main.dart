@@ -8,6 +8,7 @@ import 'student/match_list_screen.dart';
 import 'student/user_storage_service.dart';
 import 'teacher/teacher_login_page.dart';
 import 'student/roommate_status_screen.dart'; // 룸메이트 신청 현황 및 쪽지함 화면 임포트
+import 'student/student_login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -235,7 +236,7 @@ class RoleSelectionScreen extends StatelessWidget {
   }
 }
 
-/// 학생 선택 시 내 정보 등록 여부를 판별하여 화면을 분기하는 게이트
+/// 학생 선택 시 로그인 여부 → 내 정보 등록 여부 → 매칭 확정 여부를 판별하여 화면을 분기하는 게이트
 class EntryGate extends StatefulWidget {
   const EntryGate({super.key});
 
@@ -244,8 +245,9 @@ class EntryGate extends StatefulWidget {
 }
 
 class _EntryGateState extends State<EntryGate> {
+  bool _signedIn = false;
   RegisteredUserProfile? _savedUser;
-  String? _confirmedPartner; // 최종 확정된 룸메이트 (있으면 추천 기능 차단)
+  StudentRef? _confirmedPartner; // 최종 확정된 룸메이트 (있으면 추천 기능 차단)
   bool _checking = true;
   String? _initError;
 
@@ -261,6 +263,16 @@ class _EntryGateState extends State<EntryGate> {
       _initError = null;
     });
 
+    if (!UserStorageService.isSignedIn) {
+      setState(() {
+        _signedIn = false;
+        _savedUser = null;
+        _confirmedPartner = null;
+        _checking = false;
+      });
+      return;
+    }
+
     try {
       final user = await UserStorageService.getMyProfile()
           .timeout(const Duration(seconds: 20));
@@ -270,6 +282,7 @@ class _EntryGateState extends State<EntryGate> {
               .timeout(const Duration(seconds: 20));
       if (!mounted) return;
       setState(() {
+        _signedIn = true;
         _savedUser = user;
         _confirmedPartner = partner;
         _checking = false;
@@ -334,20 +347,27 @@ class _EntryGateState extends State<EntryGate> {
       );
     }
 
+    if (!_signedIn) {
+      return StudentLoginScreen(onSignedIn: _checkRegistration);
+    }
+
     if (_savedUser == null) {
       return WelcomeScreen(
         onRegistered: (profile) {
           setState(() => _savedUser = profile);
         },
+        onSignedOut: _signOut,
       );
     }
 
     // 최종 룸메이트가 확정된 학생은 추천·신청 기능 대신 매칭 완료 화면을 본다
     if (_confirmedPartner != null) {
       return MatchedHomeScreen(
+        myId: _savedUser!.studentId,
         myName: _savedUser!.name,
-        partnerName: _confirmedPartner!,
+        partner: _confirmedPartner!,
         onReturnFromStatus: _checkRegistration,
+        onSignedOut: _signOut,
       );
     }
 
@@ -356,30 +376,55 @@ class _EntryGateState extends State<EntryGate> {
       onProfileUpdated: (updated) {
         setState(() => _savedUser = updated);
       },
-      onLoggedOut: () {
+      onProfileCleared: () {
         setState(() => _savedUser = null);
       },
+      onSignedOut: _signOut,
     );
+  }
+
+  Future<void> _signOut() async {
+    await UserStorageService.signOut();
+    await _checkRegistration();
   }
 }
 
 /// 최종 룸메이트가 확정된 학생의 홈 화면 (룸메 추천받기·신청 기능 사용 불가)
 class MatchedHomeScreen extends StatelessWidget {
+  final String myId;
   final String myName;
-  final String partnerName;
+  final StudentRef partner;
   final Future<void> Function() onReturnFromStatus;
+  final Future<void> Function() onSignedOut;
 
   const MatchedHomeScreen({
     super.key,
+    required this.myId,
     required this.myName,
-    required this.partnerName,
+    required this.partner,
     required this.onReturnFromStatus,
+    required this.onSignedOut,
   });
 
   @override
   Widget build(BuildContext context) {
+    final partnerName = partner.name;
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        actions: [
+          TextButton(
+            onPressed: onSignedOut,
+            child: const Text(
+              '로그아웃',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
@@ -428,7 +473,9 @@ class MatchedHomeScreen extends StatelessWidget {
                   await Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => RoommateChatScreen(
+                        myId: myId,
                         myName: myName,
+                        partnerId: partner.id,
                         partnerName: partnerName,
                       ),
                     ),
@@ -460,17 +507,35 @@ class MatchedHomeScreen extends StatelessWidget {
 /// 1. 미등록 학생 사용자를 위한 첫 화면
 class WelcomeScreen extends StatelessWidget {
   final ValueChanged<RegisteredUserProfile> onRegistered;
+  final Future<void> Function() onSignedOut;
 
-  const WelcomeScreen({super.key, required this.onRegistered});
+  const WelcomeScreen({
+    super.key,
+    required this.onRegistered,
+    required this.onSignedOut,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          '학생 모드',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        title: Text(
+          '학생 모드 · ${UserStorageService.currentStudentId ?? ''}',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
+        actions: [
+          TextButton(
+            onPressed: onSignedOut,
+            child: const Text(
+              '로그아웃',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: SafeArea(
         child: Padding(
@@ -762,6 +827,8 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
       }).join(', ');
 
       final profile = RegisteredUserProfile(
+        // 학번은 로그인 계정에서 가져오며 화면에서 수정할 수 없다
+        studentId: UserStorageService.currentStudentId ?? '',
         name: _name.text.trim(),
         dorm: _dorm,
         smoking: _smoking,
@@ -922,6 +989,8 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
           '이름과 기숙사 동, 흡연 여부는 1순위 필수 조건으로 저장됩니다.',
           style: TextStyle(fontSize: 14, color: AppColors.muted),
         ),
+        const SizedBox(height: 10),
+        InfoPill(text: '학번 ${UserStorageService.currentStudentId ?? '-'}'),
         const SizedBox(height: 20),
         WhitePanel(
           child: Column(
@@ -1491,13 +1560,15 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
 class RecommendationDashboardScreen extends StatefulWidget {
   final RegisteredUserProfile user;
   final ValueChanged<RegisteredUserProfile> onProfileUpdated;
-  final VoidCallback onLoggedOut;
+  final VoidCallback onProfileCleared;
+  final Future<void> Function() onSignedOut;
 
   const RecommendationDashboardScreen({
     super.key,
     required this.user,
     required this.onProfileUpdated,
-    required this.onLoggedOut,
+    required this.onProfileCleared,
+    required this.onSignedOut,
   });
 
   @override
@@ -1551,7 +1622,7 @@ class _RecommendationDashboardScreenState
 
     try {
       final response = await AiMatchingService.findTop5Matches(
-        myName: u.name,
+        myStudentId: u.studentId,
         myDorm: u.dorm,
         mySmoking: u.smoking,
         mySleep: u.sleep,
@@ -1640,10 +1711,20 @@ class _RecommendationDashboardScreenState
                 ? null
                 : () async {
               await UserStorageService.clearMyProfile();
-              widget.onLoggedOut();
+              widget.onProfileCleared();
             },
             child: const Text(
               '초기화',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _loading ? null : widget.onSignedOut,
+            child: const Text(
+              '로그아웃',
               style: TextStyle(
                 color: AppColors.muted,
                 fontWeight: FontWeight.w600,
@@ -1727,6 +1808,7 @@ class _RecommendationDashboardScreenState
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      InfoPill(text: '학번 ${u.studentId}'),
                       InfoPill(text: u.dorm),
                       InfoPill(text: '흡연 ${u.smoking}'),
                       InfoPill(text: '취침 ${u.sleep}'),
