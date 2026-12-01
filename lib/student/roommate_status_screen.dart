@@ -782,6 +782,9 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   req.status == RequestStatus.rejected;
                               final isAccepted =
                                   req.status == RequestStatus.accepted;
+                              // 둘 중 한 명이 다른 학생과 확정되어 자동 종료된 신청
+                              final isClosedRequest =
+                                  req.status == RequestStatus.closed;
                               // 상대가 수락한 신청만 최종 확정할 수 있음
                               final canConfirm =
                                   isAccepted && !_isMatched && !_closed;
@@ -791,12 +794,17 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   ? '룸메 확정'
                                   : (!isAccepted &&
                                         !isRejected &&
+                                        !isClosedRequest &&
                                         !_isMatched &&
                                         !_closed)
                                   ? '수락 대기'
                                   : '확정 불가';
                               final statusText = isThisPartnerConfirmed
                                   ? '최종 룸메이트 확정 완료'
+                                  : isClosedRequest
+                                  ? (_isMatched
+                                        ? '내 룸메이트가 확정되어 종료된 신청이에요'
+                                        : '상대방이 다른 학생과 룸메이트가 확정됐어요')
                                   : isRejected
                                   ? '상대방이 신청을 거절했습니다'
                                   : isAccepted
@@ -852,7 +860,8 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                   fontSize: 12,
                                                   color: isThisPartnerConfirmed
                                                       ? AppColors.blue
-                                                      : isRejected
+                                                      : (isRejected ||
+                                                            isClosedRequest)
                                                       ? const Color(0xFFE53935)
                                                       : AppColors.muted,
                                                   fontWeight: FontWeight.w600,
@@ -1019,9 +1028,7 @@ Future<bool> confirmRoommateMatch({
       return false;
     case ConfirmMatchResult.notAccepted:
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('$partnerName님이 룸메이트 신청을 수락해야 최종 확정할 수 있어요.'),
-        ),
+        SnackBar(content: Text('$partnerName님이 룸메이트 신청을 수락해야 최종 확정할 수 있어요.')),
       );
       return false;
     case ConfirmMatchResult.noProfile:
@@ -1058,6 +1065,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
   StudentRef? _confirmedPartner;
   ApplicationPeriod? _period;
   bool _accepted = false; // 두 사람 사이의 신청이 수락됐는지 (확정 가능 여부)
+  bool _partnerMatchedElsewhere = false; // 상대가 다른 학생과 이미 확정됐는지
 
   bool get _matched => _confirmedPartner != null;
   bool get _closed => _period != null && !_period!.isOpen;
@@ -1078,11 +1086,16 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
     final accepted = await UserStorageService.isRequestAccepted(
       widget.partnerId,
     );
+    final partnerMatched = await UserStorageService.isStudentMatched(
+      widget.partnerId,
+    );
     if (!mounted) return;
     setState(() {
       _confirmedPartner = confirmed;
       _period = period;
       _accepted = accepted;
+      _partnerMatchedElsewhere =
+          partnerMatched && confirmed?.id != widget.partnerId;
     });
   }
 
@@ -1164,11 +1177,14 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: (_matched || _closed || !_accepted)
+            child:
+                (_matched || _partnerMatchedElsewhere || _closed || !_accepted)
                 ? Chip(
                     label: Text(
                       _matched
                           ? (isThisPartnerConfirmed ? '매칭 확정됨' : '다른 룸메 확정됨')
+                          : _partnerMatchedElsewhere
+                          ? '상대 확정됨'
                           : _closed
                           ? '신청 마감'
                           : '수락 대기',
@@ -1213,6 +1229,8 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                   ? (isThisPartnerConfirmed
                         ? '✅ ${widget.partnerName}님과 최종 룸메이트로 확정되었습니다.'
                         : '🔒 이미 ${_confirmedPartner?.name}님과 룸메이트가 확정되어 추가 확정은 불가합니다.')
+                  : _partnerMatchedElsewhere
+                  ? '🔒 ${widget.partnerName}님은 이미 다른 학생과 룸메이트가 확정됐어요. 이전 쪽지는 계속 볼 수 있어요.'
                   : _closed
                   ? '⏰ 신청 기간이 끝나 룸메이트 확정은 할 수 없어요. 쪽지는 계속 주고받을 수 있어요.'
                   : !_accepted

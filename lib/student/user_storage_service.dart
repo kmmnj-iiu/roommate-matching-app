@@ -116,6 +116,8 @@ class RequestStatus {
   static const pending = 'pending';
   static const accepted = 'accepted';
   static const rejected = 'rejected';
+  // 둘 중 한 명이 다른 학생과 확정되어 자동으로 종료된 신청
+  static const closed = 'closed';
 }
 
 /// 보낸/받은 룸메이트 신청 한 건
@@ -223,9 +225,11 @@ class ApplicationPeriod {
     if (d == null) return '';
     if (!isOpen) return '마감';
     final now = DateTime.now();
-    final days = DateTime(d.year, d.month, d.day)
-        .difference(DateTime(now.year, now.month, now.day))
-        .inDays;
+    final days = DateTime(
+      d.year,
+      d.month,
+      d.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
     return days == 0 ? 'D-DAY' : 'D-$days';
   }
 }
@@ -403,7 +407,8 @@ class UserStorageService {
   static Future<void> saveMyProfile(RegisteredUserProfile profile) async {
     final uid = _requireUid();
     final data = profile.toJson()
-      ..['student_id'] = _requireStudentId() // 학번은 화면 입력값이 아니라 계정에서 가져옴
+      ..['student_id'] =
+          _requireStudentId() // 학번은 화면 입력값이 아니라 계정에서 가져옴
       ..['uid'] = uid
       ..['updatedAt'] = FieldValue.serverTimestamp();
     await _users.doc(uid).set(data, SetOptions(merge: true));
@@ -536,6 +541,9 @@ class UserStorageService {
     if (snap.exists) {
       await docRef.delete();
     } else {
+      if (await isStudentMatched(targetId)) {
+        throw Exception('$targetName님은 이미 다른 학생과 룸메이트가 확정되어 신청할 수 없어요.');
+      }
       await docRef.set({
         'fromId': myId,
         'fromUid': uid,
@@ -549,13 +557,17 @@ class UserStorageService {
     return getLikedRoommates();
   }
 
-  // 다른 학생이 나에게 보낸 신청 목록 (거절한 신청은 제외)
+  // 다른 학생이 나에게 보낸 신청 목록 (거절했거나 자동 종료된 신청은 제외)
   static Future<List<RoommateRequest>> getReceivedRequests() async {
     final myId = _requireStudentId();
     final snap = await _likes.where('toId', isEqualTo: myId).get();
     return snap.docs
         .map((d) => RoommateRequest.fromDoc(d.data()))
-        .where((r) => r.status != RequestStatus.rejected)
+        .where(
+          (r) =>
+              r.status != RequestStatus.rejected &&
+              r.status != RequestStatus.closed,
+        )
         .toList();
   }
 
@@ -565,7 +577,14 @@ class UserStorageService {
     bool accept,
   ) async {
     _requireUid();
-    if (accept) await ensureApplicationOpen();
+    if (accept) {
+      await ensureApplicationOpen();
+      if (await isStudentMatched(request.fromId)) {
+        throw Exception(
+          '${request.fromName}님은 이미 다른 학생과 룸메이트가 확정되어 수락할 수 없어요.',
+        );
+      }
+    }
     await _likes.doc('${request.fromId}_${request.toId}').update({
       'status': accept ? RequestStatus.accepted : RequestStatus.rejected,
       'respondedAt': FieldValue.serverTimestamp(),
@@ -660,6 +679,42 @@ class UserStorageService {
     );
   }
 
+  // 해당 학번의 학생이 이미 누군가와 확정됐는지
+  static Future<bool> isStudentMatched(String studentId) async {
+    _requireUid();
+    return (await _matches.doc(studentId).get()).exists;
+  }
+
+  // 확정된 두 사람이 얽힌 나머지 신청을 모두 'closed'로 바꾼다
+  // (두 사람끼리의 신청은 그대로 둠). 쿼리는 트랜잭션 안에서 쓸 수 없어서
+  // 확정 트랜잭션이 끝난 뒤 따로 실행한다.
+  static Future<void> _closeOtherRequests(String idA, String idB) async {
+    final pairDocIds = {'${idA}_$idB', '${idB}_$idA'};
+    final snaps = await Future.wait([
+      _likes.where('fromId', isEqualTo: idA).get(),
+      _likes.where('toId', isEqualTo: idA).get(),
+      _likes.where('fromId', isEqualTo: idB).get(),
+      _likes.where('toId', isEqualTo: idB).get(),
+    ]);
+
+    final batch = _db.batch();
+    final seen = <String>{};
+    var updates = 0;
+    for (final snap in snaps) {
+      for (final doc in snap.docs) {
+        if (pairDocIds.contains(doc.id) || !seen.add(doc.id)) continue;
+        if (doc.data()['status'] == RequestStatus.closed) continue;
+        batch.update(doc.reference, {
+          'status': RequestStatus.closed,
+          'closedReason': 'matched',
+          'closedAt': FieldValue.serverTimestamp(),
+        });
+        updates++;
+      }
+    }
+    if (updates > 0) await batch.commit();
+  }
+
   // 이미 룸메이트가 확정된 학생이면 예외를 던진다 (추천·신청 기능 차단용)
   static Future<void> ensureNotMatched() async {
     final partner = await getConfirmedPartner();
@@ -706,7 +761,7 @@ class UserStorageService {
     final myLikeRef = _likes.doc('${myId}_$partnerId');
     final theirLikeRef = _likes.doc('${partnerId}_$myId');
 
-    return _db.runTransaction<ConfirmMatchResult>((tx) async {
+    final result = await _db.runTransaction<ConfirmMatchResult>((tx) async {
       final mine = await tx.get(myRef);
       final theirs = await tx.get(partnerRef);
       final myLike = await tx.get(myLikeRef);
@@ -752,6 +807,15 @@ class UserStorageService {
       }, SetOptions(merge: true));
       return ConfirmMatchResult.success;
     });
+
+    if (result == ConfirmMatchResult.success) {
+      // 확정 자체는 이미 끝났으므로 정리에 실패해도 확정 실패로 보지 않는다.
+      // (남은 신청은 수락·확정 단계의 isStudentMatched/트랜잭션 검사로 계속 막힘)
+      try {
+        await _closeOtherRequests(myId, partnerId);
+      } catch (_) {}
+    }
+    return result;
   }
 
   // ---------------------------------------------------------------------------
