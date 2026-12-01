@@ -9,6 +9,7 @@ import 'student/user_storage_service.dart';
 import 'teacher/teacher_login_page.dart';
 import 'student/roommate_status_screen.dart'; // 룸메이트 신청 현황 및 쪽지함 화면 임포트
 import 'student/student_login_screen.dart';
+import 'student/friend_request_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1928,6 +1929,35 @@ class _RecommendationDashboardScreenState
               const SizedBox(height: 14),
             ],
             _buildMatchingStatusPanel(),
+            const SizedBox(height: 14),
+            // 원하는 친구가 있는 학생은 학번/이름으로 찾아 바로 신청
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppColors.text,
+                side: const BorderSide(color: AppColors.border, width: 1.3),
+                minimumSize: const Size.fromHeight(54),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: _loading
+                  ? null
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => FriendRequestScreen(me: u),
+                      ),
+                    ),
+              icon: const Icon(
+                Icons.person_search_rounded,
+                color: AppColors.blue,
+              ),
+              label: const Text('원하는 친구가 있어요 · 학번/이름으로 신청'),
+            ),
             const SizedBox(height: 14),
             WhitePanel(
               child: Column(

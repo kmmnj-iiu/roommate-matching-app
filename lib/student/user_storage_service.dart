@@ -544,6 +544,17 @@ class UserStorageService {
       if (await isStudentMatched(targetId)) {
         throw Exception('$targetName님은 이미 다른 학생과 룸메이트가 확정되어 신청할 수 없어요.');
       }
+      final target = await findStudentById(targetId);
+      if (target == null) {
+        throw Exception('프로필을 등록한 학생에게만 신청할 수 있어요.');
+      }
+      // 같은 방을 쓰려면 같은 동이어야 함 (흡연 여부가 다른 건 화면에서 경고만 함)
+      if (myProfile != null && myProfile.dorm != target.dorm) {
+        throw Exception(
+          '$targetName님의 희망 동(${target.dorm})이 내 희망 동(${myProfile.dorm})과 달라요. '
+          '같은 동이어야 룸메이트가 될 수 있어요.',
+        );
+      }
       await docRef.set({
         'fromId': myId,
         'fromUid': uid,
@@ -555,6 +566,46 @@ class UserStorageService {
       });
     }
     return getLikedRoommates();
+  }
+
+  // 학번으로 프로필을 등록한 학생 한 명 찾기 (없으면 null)
+  static Future<Roommate?> findStudentById(String studentId) async {
+    _requireUid();
+    final snap = await _users
+        .where('student_id', isEqualTo: studentId)
+        .limit(1)
+        .get();
+    if (snap.docs.isEmpty) return null;
+    try {
+      return Roommate.fromJson(snap.docs.first.data());
+    } catch (_) {
+      return null; // 필드가 빠진 문서
+    }
+  }
+
+  // 친구 직접 신청용 검색: 숫자만 입력하면 학번, 아니면 이름(정확히 일치)으로 찾는다.
+  // 나 자신은 결과에서 뺀다. 샘플 학생은 Firestore에 없으므로 나오지 않는다.
+  static Future<List<Roommate>> searchStudents(String query) async {
+    final myId = _requireStudentId();
+    final q = query.trim();
+    if (q.isEmpty) return [];
+
+    final isIdQuery = RegExp(r'^\d+$').hasMatch(q);
+    final snap = await _users
+        .where(isIdQuery ? 'student_id' : 'name', isEqualTo: q)
+        .limit(20)
+        .get();
+
+    final results = <Roommate>[];
+    for (final doc in snap.docs) {
+      try {
+        final r = Roommate.fromJson(doc.data());
+        if (r.studentId != myId) results.add(r);
+      } catch (_) {
+        // 학번 등 필드가 빠진 문서는 건너뜀
+      }
+    }
+    return results;
   }
 
   // 다른 학생이 나에게 보낸 신청 목록 (거절했거나 자동 종료된 신청은 제외)
