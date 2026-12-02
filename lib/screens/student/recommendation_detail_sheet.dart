@@ -189,10 +189,7 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
-          if (p.isSample)
-            const InfoPill(text: '샘플 학생')
-          else
-            _LikeButton(liked: liked, busy: busy, onPressed: onToggleLike),
+          _LikeButton(liked: liked, busy: busy, onPressed: onToggleLike),
         ],
       ),
     );

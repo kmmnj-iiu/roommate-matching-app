@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/services.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
@@ -29,13 +27,6 @@ class UserStorageService {
 
   static const _emailDomain = 'student.roomfit.app';
 
-  /// 테스트 모드: `flutter run --dart-define=USE_SEED_DATA=true` 로 실행하면
-  /// assets/roommates.json 의 샘플 학생 60명을 추천 후보에 포함한다.
-  /// 기본값(false)에서는 실제 가입한 학생만 후보가 된다.
-  static const bool useSeedData = bool.fromEnvironment('USE_SEED_DATA');
-
-  static bool _isSampleId(String studentId) =>
-      Roommate.isSampleId(studentId);
 
   static CollectionReference<Map<String, dynamic>> get _users =>
       _db.collection('users');
@@ -295,9 +286,6 @@ class UserStorageService {
     if (targetId == myId) {
       throw Exception('자기 자신에게는 신청할 수 없습니다.');
     }
-    if (_isSampleId(targetId)) {
-      throw Exception('샘플 학생에게는 룸메이트 신청을 보낼 수 없어요. (테스트 모드 전용 데이터)');
-    }
     final myProfile = await getMyProfile();
     final docRef = _likes.doc('${myId}_$targetId');
 
@@ -493,9 +481,6 @@ class UserStorageService {
   static Future<ConfirmRequestResult> requestConfirm({
     required String partnerId,
   }) async {
-    if (_isSampleId(partnerId)) {
-      throw Exception('샘플 학생과는 룸메이트를 확정할 수 없어요. (테스트 모드 전용 데이터)');
-    }
     await ensureApplicationOpen();
     final myId = _requireStudentId();
     final myLikeRef = _likes.doc('${myId}_$partnerId');
@@ -729,9 +714,6 @@ class UserStorageService {
     required String partnerName,
   }) async {
     final uid = _requireUid();
-    if (_isSampleId(partnerId)) {
-      throw Exception('샘플 학생과는 룸메이트를 확정할 수 없어요. (테스트 모드 전용 데이터)');
-    }
     await ensureApplicationOpen();
     final profile = await getMyProfile();
     if (profile == null || profile.name.isEmpty) {
@@ -817,31 +799,12 @@ class UserStorageService {
   // 추천 후보
   // ---------------------------------------------------------------------------
 
-  // 테스트 모드용 샘플 학생 (assets/roommates.json). 학생 추천과 선생님 일괄 매칭이 함께 쓴다
-  static const seedAsset = 'assets/roommates.json';
-
-  static Future<List<Roommate>> loadSeedStudents() async {
-    final raw = await rootBundle.loadString(seedAsset);
-    return [
-      for (final e in jsonDecode(raw) as List<dynamic>)
-        Roommate.fromJson(Map<String, dynamic>.from(e as Map)),
-    ];
-  }
-
-  // 룸메이트 후보 불러오기 (학번 기준 중복 제거, 확정된 사람은 제외)
-  // - 기본: Firestore에 가입한 실제 학생만
-  // - 테스트 모드(useSeedData): assets/roommates.json 샘플 학생도 포함
+  // 룸메이트 후보 불러오기: Firestore에 가입한 학생 전부 (학번 기준 중복 제거, 확정된 사람은 제외)
   static Future<List<Roommate>> loadAllCandidates() async {
     _requireUid();
 
-    final List<Roommate> baseList = [
-      if (useSeedData) ...await loadSeedStudents(),
-    ];
-
     final snap = await _users.get();
-    final existingIds = baseList.map((e) => e.studentId).toSet();
-    final List<Roommate> merged = [...baseList];
-
+    final byId = <String, Roommate>{}; // 같은 학번이 여러 번 있으면 처음 것만
     for (final doc in snap.docs) {
       final Roommate candidate;
       try {
@@ -849,16 +812,15 @@ class UserStorageService {
       } catch (_) {
         continue; // 학번 등 필드가 빠진 문서(예전 익명 사용자 포함)는 건너뜀
       }
-      if (candidate.studentId.isNotEmpty &&
-          candidate.name.isNotEmpty &&
-          !existingIds.contains(candidate.studentId)) {
-        merged.add(candidate);
-        existingIds.add(candidate.studentId);
+      if (candidate.studentId.isNotEmpty && candidate.name.isNotEmpty) {
+        byId.putIfAbsent(candidate.studentId, () => candidate);
       }
     }
 
     // 이미 AI가 분석해 둔 GPS 기숙사 체류 결과를 붙인다 (여기서는 AI를 새로 부르지 않음)
-    final withStay = await DormStayService.withCachedStay(merged);
+    final withStay = await DormStayService.withCachedStay(
+      byId.values.toList(),
+    );
 
     final matchedIds = (await _matches.get()).docs.map((d) => d.id).toSet();
     return withStay.where((r) => !matchedIds.contains(r.studentId)).toList();

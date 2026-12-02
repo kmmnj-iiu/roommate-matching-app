@@ -92,7 +92,7 @@ class AiMatchingService {
     // ★ 신청 기간이 끝나면 추천도 받을 수 없음 (남은 학생은 기숙사에서 일괄 매칭)
     await UserStorageService.ensureApplicationOpen();
 
-    // ★ 가입한 학생 (+ 테스트 모드에서는 샘플 60명) 통합 로드
+    // ★ 가입한 학생 전부 (시연용 학생 60명 포함)
     final allCandidates = await UserStorageService.loadAllCandidates();
 
     // ★ 1순위 조건 필터링 + 본인(학번) 제외

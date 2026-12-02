@@ -1,13 +1,6 @@
 
 class Roommate {
-  /// 샘플(시드) 학생의 학번 접두사. 실제 학번은 숫자만 허용하므로 겹치지 않는다.
-  /// STU_: GPS 가상 데이터(dorm_geofence_101_60students_2026_1sem.csv)의 학생 60명
-  /// seed-: 예전 샘플 학번 (예전 테스트 배정 기록을 지울 때 쓰려고 남겨 둠)
-  static const seedIdPrefixes = ['STU_', 'seed-'];
-
-  static bool isSampleId(String id) => seedIdPrefixes.any(id.startsWith);
-
-  /// 운영 중인 기숙사 동. 지금은 101동 하나뿐이다 (샘플 학생·GPS 데이터 모두 101동).
+  /// 운영 중인 기숙사 동. 지금은 101동 하나뿐이다 (시연 학생·GPS 데이터 모두 101동).
   /// 동을 늘리려면 여기에 추가하면 프로필 화면에 선택지가 생긴다.
   static const dorms = ['101동'];
 
@@ -55,9 +48,6 @@ class Roommate {
   /// 화면·프롬프트용 체류 표시: '많음 (62%)'
   String get stayLabel =>
       stayRatio == null ? stayInDorm : '$stayInDorm (${stayRatio!.round()}%)';
-
-  /// assets/roommates.json 의 샘플 학생인지 (테스트 모드에서만 후보에 나옴)
-  bool get isSample => isSampleId(studentId);
 
   Roommate({
     required this.studentId,

@@ -16,13 +16,13 @@ import 'package:dorm_mate/models/profile_constants.dart';
 
 /// 선생님 화면에서 다루는 학생 한 명 (프로필 + 매칭 방식 + 습관 우선순위)
 class TeacherStudent {
-  /// 우선순위를 등록하지 않은 학생(샘플 등)에게 쓰는 기본 순서
+  /// 우선순위를 등록하지 않은 학생에게 쓰는 기본 순서
   static const defaultPriorities = habitItems;
 
   final Roommate profile;
   final String preference; // MatchingPreference.choose / auto
   final List<String> priorities; // 생활습관 중요도 순서 (앞일수록 중요)
-  final String? uid; // users 문서 id (샘플 학생은 null)
+  final String? uid; // users 문서 id
 
   TeacherStudent({
     required this.profile,
@@ -159,7 +159,7 @@ class TeacherMatchingService {
   static const demoAdminCode = 'roomfit-admin';
 
   /// AI 요청 한 번에 넣을 쌍의 수. 무료 키는 분당 요청 수 제한(429)이 빡빡해서
-  /// 요청 수를 줄이려고 크게 잡는다 (샘플 60명 ≈ 270쌍 → 2번 요청)
+  /// 요청 수를 줄이려고 크게 잡는다 (시연 학생 60명 ≈ 880쌍 → 6번 요청)
   static const aiPairsPerRequest = 150;
 
   /// AI 요청 한 번의 최대 대기 시간 (429 재시도 대기와 모델 여러 개를 시도하는 시간 포함)
@@ -251,19 +251,6 @@ class TeacherMatchingService {
         );
       } catch (_) {
         // 학번 등 필드가 빠진 문서(예전 익명 사용자)는 건너뜀
-      }
-    }
-
-    // 테스트 모드: 샘플 학생 60명도 배정 대상에 포함 (모두 '미신청'으로 취급)
-    if (UserStorageService.useSeedData) {
-      for (final profile in await UserStorageService.loadSeedStudents()) {
-        students.putIfAbsent(
-          profile.studentId,
-          () => TeacherStudent(
-            profile: profile,
-            preference: MatchingPreference.choose,
-          ),
-        );
       }
     }
 
@@ -675,20 +662,6 @@ class TeacherMatchingService {
     );
   }
 
-  /// 테스트 모드용: 샘플 학생의 배정 기록(matches)을 지워 다시 시연할 수 있게 한다
-  static Future<int> clearSampleMatches() async {
-    final snap = await _db.collection('matches').get();
-    final batch = _db.batch();
-    var count = 0;
-    for (final doc in snap.docs) {
-      if (Roommate.isSampleId(doc.id)) {
-        batch.delete(doc.reference);
-        count++;
-      }
-    }
-    if (count > 0) await batch.commit();
-    return count;
-  }
 }
 
 class _PairScore {

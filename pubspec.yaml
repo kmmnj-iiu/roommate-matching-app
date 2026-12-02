@@ -56,7 +56,6 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
   assets:
-    - assets/roommates.json
     # 지난 학기 101동 60명 GPS 지오펜싱 가상 데이터 (진입/이탈 로그)
     - assets/virtual/dorm_geofence_101_60students_2026_1sem.csv
 

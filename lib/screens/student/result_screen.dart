@@ -56,9 +56,7 @@ class _ResultScreenState extends State<ResultScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(friendlyError(e))),
-        );
+        ..showSnackBar(SnackBar(content: Text(friendlyError(e))));
       return;
     }
     if (!mounted || updated == null) return;
@@ -70,8 +68,9 @@ class _ResultScreenState extends State<ResultScreen> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           backgroundColor: wasLiked ? AppColors.text : AppColors.blue,
           content: Row(
             children: [
@@ -119,8 +118,10 @@ class _ResultScreenState extends State<ResultScreen> {
               padding: const EdgeInsets.only(right: 16),
               child: Center(
                 child: Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.dangerLight,
                     borderRadius: BorderRadius.circular(99),
@@ -165,15 +166,6 @@ class _ResultScreenState extends State<ResultScreen> {
             '카드를 누르면 추천 이유와 상세 비교를 볼 수 있어요.',
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
-          if (UserStorageService.useSeedData) ...[
-            const SizedBox(height: 10),
-            const WarningBanner(
-              '테스트 모드',
-              fontSize: 12.5,
-              padding: 12,
-              radius: 12,
-            ),
-          ],
           const SizedBox(height: 14),
           if (list.isEmpty)
             const WhitePanel(
@@ -187,10 +179,8 @@ class _ResultScreenState extends State<ResultScreen> {
               rank: i + 1,
               item: list[i],
               isLiked: _likedIds.contains(list[i].profile.studentId),
-              onToggleLike: () => _toggleLike(
-                list[i].profile.studentId,
-                list[i].profile.name,
-              ),
+              onToggleLike: () =>
+                  _toggleLike(list[i].profile.studentId, list[i].profile.name),
               onTap: () => _openDetail(list[i], i + 1),
             ),
             const SizedBox(height: 10),
@@ -317,29 +307,16 @@ class _RankCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (p.isSample)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    '샘플',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                )
-              else
-                IconButton(
-                  tooltip: isLiked ? '신청 취소' : '룸메 신청',
-                  onPressed: onToggleLike,
-                  icon: Icon(
-                    isLiked
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    color: isLiked ? AppColors.danger : AppColors.muted,
-                  ),
+              IconButton(
+                tooltip: isLiked ? '신청 취소' : '룸메 신청',
+                onPressed: onToggleLike,
+                icon: Icon(
+                  isLiked
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  color: isLiked ? AppColors.danger : AppColors.muted,
                 ),
+              ),
             ],
           ),
         ),

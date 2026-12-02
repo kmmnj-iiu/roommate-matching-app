@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/screens/teacher/teacher_result_page.dart';
 import 'package:dorm_mate/services/teacher_matching_service.dart';
-import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 생활관 관리자 대시보드: 남은 학생 현황 → AI 최적 매칭 실행
@@ -155,23 +154,6 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
-  Future<void> _clearSampleMatches() async {
-    final int count;
-    try {
-      count = await TeacherMatchingService.clearSampleMatches();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(TeacherMatchingService.friendlyError(e))),
-      );
-      return;
-    }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('샘플 학생 배정 기록 $count건을 지웠어요.')));
-    await _load();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -312,33 +294,6 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
               ],
             ),
           ),
-          if (UserStorageService.useSeedData) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-              decoration: BoxDecoration(
-                color: AppColors.warning,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      '테스트 모드: 샘플 학생 60명(101동)이 배정 대상에 포함돼요.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _matching ? null : _clearSampleMatches,
-                    child: const Text('샘플 배정 기록 지우기'),
-                  ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 20),
           Text(
             '배정 대상 학생 (${groups.length}개 그룹)',
@@ -440,9 +395,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
   }
 
   Widget _preferenceChip(TeacherStudent s) {
-    final label = s.profile.isSample
-        ? '샘플'
-        : (s.wantsAuto ? '자동 매칭 희망' : '미신청');
+    final label = s.wantsAuto ? '자동 매칭 희망' : '미신청';
     final color = s.wantsAuto ? AppColors.blue : AppColors.muted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
