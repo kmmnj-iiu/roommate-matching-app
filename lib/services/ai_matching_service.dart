@@ -142,69 +142,93 @@ class AiMatchingService {
         .toList();
 
     final weightText = weightsText(priorityWeights(rank3Priorities));
+    final myInfo =
+        '취침 $mySleep, 기상 $myWake, 첫수업 $myFirstClass, 체류 $myStay$myStayPattern, '
+        '음주 $myDrinking, 청소 $myCleaning, 식사 $myEatInRoom, 통화 $myCallInRoom, '
+        '잠귀예민 $myLightSleeper, 코골이 $mySnoring';
 
-    final prompt =
+    // 1단계: 후보 전원의 점수만 받는다 (이유까지 쓰게 하면 응답이 길어져 몇 분씩 걸림)
+    final scorePrompt =
         '''
-기숙사 룸메이트 매칭 평가관으로서 기준 사용자와 후보자들을 비교해 점수와 추천 사유를 산출하라.
-- pattern_score(40~100): 취침($mySleep), 기상($myWake), 첫수업($myFirstClass), 기숙사 체류($myStay) 조화도. 체류는 지난 학기 GPS 지오펜싱 기록을 AI가 분석한 08~24시 기숙사 체류 수준(비율)이며, 한쪽이라도 'GPS 데이터 없음'이면 체류는 비교하지 않는다
-- habit_score(40~100): 음주($myDrinking회), 청소($myCleaning회), 식사($myEatInRoom), 통화($myCallInRoom), 잠귀예민($myLightSleeper), 코골이($mySnoring)을 항목마다 40~100점으로 매긴 뒤, 기준 사용자의 중요도 순위로 정한 가중치로 가중평균한다. 가중치: $weightText (합 100%). '상관없음'은 감점 없음
-- total_score: pattern_score 70% + habit_score 30% (소수점 1자리)
-- warnings: 잠귀예민 O인데 상대 코골이 O이거나 생활 차이가 큰 경우 주의사항 1줄(없으면 [])
+기숙사 룸메이트 매칭 평가관으로서 기준 사용자와 후보자 각각의 궁합 점수를 매겨라.
+- p (생활패턴 점수 40~100): 취침, 기상, 요일별 첫수업, 기숙사 체류의 조화도. 체류는 지난 학기 GPS 지오펜싱 기록을 AI가 분석한 08~24시 기숙사 체류 수준(비율)이며, 한쪽이라도 'GPS 데이터 없음'이면 체류는 비교하지 않는다
+- h (생활습관 점수 40~100): 음주, 청소, 식사, 통화, 잠귀예민, 코골이를 항목마다 40~100점으로 매긴 뒤, 기준 사용자의 중요도 가중치로 가중평균한다. 가중치: $weightText (합 100%). '상관없음'은 감점 없음
 
-기준 사용자: 취침 $mySleep, 기상 $myWake, 첫수업 $myFirstClass, 체류 $myStay$myStayPattern, 음주 $myDrinking, 청소 $myCleaning, 식사 $myEatInRoom, 통화 $myCallInRoom, 잠귀예민 $myLightSleeper, 코골이 $mySnoring
+기준 사용자: $myInfo
 후보자: ${jsonEncode(candidatesJson)}
 
-다른 설명 없이 순수 JSON 배열만 출력:
-[{"id":"후보자 id 그대로","total_score":91.5,"pattern_score":93.0,"habit_score":88.0,"reason":"핵심 평가 2문장","warnings":[]}]
+다른 설명 없이 순수 JSON 배열만 출력. 후보자 전원을 빠짐없이:
+[{"id":"후보자 id 그대로","p":93.0,"h":88.0}]
 ''';
 
-    return GeminiClient.generateJson(prompt, (json) {
-      final resultList = json as List<dynamic>;
-      final resultMap = {
-        for (var item in resultList) item['id'].toString(): item,
+    final scored = await GeminiClient.generateJson(scorePrompt, (json) {
+      final byId = {
+        for (final item in json as List<dynamic>) item['id'].toString(): item,
       };
-
-      final List<AiRecommendation> recs = [];
-      for (var r in filtered) {
-        final info = resultMap[r.studentId];
-        if (info != null) {
-          final total = (info['total_score'] as num).toDouble().clamp(
-            40.0,
-            100.0,
-          );
-          final pattern = (info['pattern_score'] as num).toDouble().clamp(
-            40.0,
-            100.0,
-          );
-          final habit = (info['habit_score'] as num).toDouble().clamp(
-            40.0,
-            100.0,
-          );
-          final reason = info['reason']?.toString() ?? '';
-          final warns =
-              (info['warnings'] as List?)
-                  ?.map((w) => w.toString())
-                  .where((w) => w.isNotEmpty)
-                  .toList() ??
-              [];
-
-          recs.add(
-            AiRecommendation(
+      final list = [
+        for (final r in filtered)
+          if (byId[r.studentId] case final info?)
+            (
               profile: r,
-              totalScore: total,
-              patternScore: pattern,
-              habitScore: habit,
-              reason: reason,
-              warnings: warns,
+              pattern: (info['p'] as num).toDouble().clamp(40.0, 100.0),
+              habit: (info['h'] as num).toDouble().clamp(40.0, 100.0),
             ),
-          );
-        }
-      }
+      ];
+      if (list.isEmpty) throw const FormatException('점수가 비어 있음');
+      return list;
+    }, timeout: const Duration(seconds: 60));
 
-      recs.sort((a, b) => b.totalScore.compareTo(a.totalScore));
+    // 종합 점수 = 생활패턴 70% + 생활습관 30% (점수 자체는 모두 AI가 매긴 값)
+    double total(({Roommate profile, double pattern, double habit}) s) =>
+        ((s.pattern * 0.7 + s.habit * 0.3) * 10).roundToDouble() / 10;
+    scored.sort((a, b) => total(b).compareTo(total(a)));
+    final top = scored.take(5).toList();
+
+    // 2단계: 화면에 보이는 TOP 5만 추천 이유와 주의사항을 받는다
+    final topJson = [
+      for (final s in top)
+        {
+          ...candidatesJson.firstWhere((c) => c['id'] == s.profile.studentId),
+          'pattern_score': s.pattern,
+          'habit_score': s.habit,
+          'total_score': total(s),
+        },
+    ];
+    final reasonPrompt =
+        '''
+기숙사 룸메이트 추천 결과의 설명을 써라. 아래 후보 5명은 AI가 이미 점수를 매겼다(pattern_score 생활패턴, habit_score 생활습관, total_score 종합).
+- reason: 점수의 근거가 되는 핵심 2문장. 기준 사용자가 중요하게 여기는 항목(가중치: $weightText)을 우선 언급
+- warnings: 잠귀예민 O인데 상대 코골이 O이거나 생활 차이가 큰 경우 주의사항 1줄(없으면 [])
+
+기준 사용자: $myInfo
+후보자: ${jsonEncode(topJson)}
+
+다른 설명 없이 순수 JSON 배열만 출력:
+[{"id":"후보자 id 그대로","reason":"핵심 평가 2문장","warnings":[]}]
+''';
+
+    return GeminiClient.generateJson(reasonPrompt, (json) {
+      final byId = {
+        for (final item in json as List<dynamic>) item['id'].toString(): item,
+      };
       return AiMatchResponse(
-        recommendations: recs.take(5).toList(),
         myStayLabel: myStay,
+        recommendations: [
+          for (final s in top)
+            AiRecommendation(
+              profile: s.profile,
+              totalScore: total(s),
+              patternScore: s.pattern,
+              habitScore: s.habit,
+              reason: byId[s.profile.studentId]?['reason']?.toString() ?? '',
+              warnings: [
+                for (final w
+                    in (byId[s.profile.studentId]?['warnings'] as List?) ??
+                        const [])
+                  if (w.toString().isNotEmpty) w.toString(),
+              ],
+            ),
+        ],
       );
     });
   }
