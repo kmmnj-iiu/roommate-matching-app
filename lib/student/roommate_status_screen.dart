@@ -32,6 +32,18 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
   bool get _isMatched => _confirmedPartner != null;
   bool get _closed => _period != null && !_period!.isOpen;
 
+  // 서로 신청한 경우(A→B, B→A)는 '받은 신청' 카드 하나로 합쳐 보여준다
+  Map<String, RoommateRequest> get _sentById => {
+    for (final r in _sentRequests) r.toId: r,
+  };
+  Set<String> get _receivedFromIds => {
+    for (final r in _receivedRequests) r.fromId,
+  };
+  // 받은 신청에 합쳐지지 않은 보낸 신청만 '보낸 신청' 목록에 보여준다
+  List<RoommateRequest> get _visibleSent => _sentRequests
+      .where((r) => !_receivedFromIds.contains(r.toId))
+      .toList();
+
   @override
   void initState() {
     super.initState();
@@ -535,9 +547,15 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               final sender = req.fromName.isNotEmpty
                                   ? req.fromName
                                   : '알 수 없음';
-                              final status = req.status;
+                              // 나도 이 학생에게 신청했으면 두 신청을 합쳐서 판단한다
+                              final mySent = _sentById[senderId];
+                              final isMutual = mySent != null;
                               final isAccepted =
-                                  status == RequestStatus.accepted;
+                                  req.status == RequestStatus.accepted ||
+                                  mySent?.status == RequestStatus.accepted;
+                              final requestedBy =
+                                  req.confirmRequestedBy ??
+                                  mySent?.confirmRequestedBy;
                               final isThisPartnerConfirmed =
                                   _confirmedPartner?.id == senderId;
 
@@ -580,7 +598,9 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                             ),
                                             const SizedBox(width: 8),
                                             Text(
-                                              '$sender님의 신청',
+                                              isMutual
+                                                  ? '$sender님과 서로 신청'
+                                                  : '$sender님의 신청',
                                               style: const TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w800,
@@ -597,8 +617,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                           decoration: BoxDecoration(
                                             color: isThisPartnerConfirmed
                                                 ? AppColors.lightBlue
-                                                : (status ==
-                                                          RequestStatus.accepted
+                                                : (isAccepted
                                                       ? AppColors.lightBlue
                                                       : const Color(
                                                           0xFFFFF8E1,
@@ -610,12 +629,10 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                           child: Text(
                                             isThisPartnerConfirmed
                                                 ? '매칭 확정됨'
-                                                : (status ==
-                                                          RequestStatus.accepted
+                                                : (isAccepted
                                                       ? confirmStatusBadge(
                                                           myId: _myId,
-                                                          requestedBy: req
-                                                              .confirmRequestedBy,
+                                                          requestedBy: requestedBy,
                                                         )
                                                       : '확인 대기'),
                                             style: TextStyle(
@@ -623,9 +640,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                               fontWeight: FontWeight.w700,
                                               color: isThisPartnerConfirmed
                                                   ? AppColors.blue
-                                                  : (status ==
-                                                            RequestStatus
-                                                                .accepted
+                                                  : (isAccepted
                                                         ? AppColors.blue
                                                         : const Color(
                                                             0xFFF57C00,
@@ -636,6 +651,17 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                       ],
                                     ),
                                     _buildCandidateDetailSection(senderId),
+                                    if (isMutual && !_isMatched && !_closed)
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton(
+                                          onPressed: () => _cancelSentRequest(
+                                            senderId,
+                                            sender,
+                                          ),
+                                          child: const Text('내가 보낸 신청 취소'),
+                                        ),
+                                      ),
                                     const SizedBox(height: 12),
                                     // 대기 중인 신청: 거절 / 수락
                                     if (!isAccepted)
@@ -709,14 +735,14 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                               onPressed:
                                                   (_isMatched ||
                                                       (_closed &&
-                                                          req.confirmRequestedBy ==
+                                                          requestedBy ==
                                                               null))
                                                   ? null
                                                   : () =>
                                                         _confirmPartnerDirectly(
                                                           senderId,
                                                           sender,
-                                                          req.confirmRequestedBy,
+                                                          requestedBy,
                                                         ),
                                               icon: const Icon(
                                                 Icons.handshake_rounded,
@@ -727,13 +753,13 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                     ? '확정 완료'
                                                     : (_isMatched ||
                                                           (_closed &&
-                                                              req.confirmRequestedBy ==
+                                                              requestedBy ==
                                                                   null))
                                                     ? '확정 불가'
                                                     : confirmButtonLabel(
                                                         myId: _myId,
                                                         requestedBy:
-                                                            req.confirmRequestedBy,
+                                                            requestedBy,
                                                       ),
                                               ),
                                             ),
@@ -761,7 +787,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '내가 신청한 룸메이트 현황 (${_sentRequests.length}명)',
+                                '내가 신청한 룸메이트 현황 (${_visibleSent.length}명)',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -779,7 +805,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          if (_sentRequests.isEmpty)
+                          if (_visibleSent.isEmpty)
                             Container(
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 20),
@@ -787,8 +813,10 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                 color: AppColors.background,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Text(
-                                '아직 룸메이트 신청을 보낸 상대가 없습니다.\n학생 추천 화면에서 마음에 드는 후보에게 신청해보세요!',
+                              child: Text(
+                                _sentRequests.isEmpty
+                                    ? '아직 룸메이트 신청을 보낸 상대가 없습니다.\n학생 추천 화면에서 마음에 드는 후보에게 신청해보세요!'
+                                    : '보낸 신청은 모두 서로 신청한 경우라 위의 받은 신청에 함께 표시돼요.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13.5,
@@ -798,7 +826,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               ),
                             )
                           else
-                            ..._sentRequests.map((req) {
+                            ..._visibleSent.map((req) {
                               final targetId = req.toId;
                               final name = req.toName.isNotEmpty
                                   ? req.toName
