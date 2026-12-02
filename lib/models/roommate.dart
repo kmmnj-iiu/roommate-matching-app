@@ -29,10 +29,10 @@ class Roommate {
   final String wake; // 기상 시간
   final String firstClass; // 첫 수업 시간 (시간표 기준)
   // 기숙사 체류 수준 (거의 없음/중간/많음). 학생이 입력하지 않고,
-  // 지난 학기 GPS 지오펜싱 기록을 AI가 분석해서 채운다 (DormStayService)
-  String stayInDorm;
-  double? stayRatio; // 08~24시 중 기숙사에 있던 비율(%), AI 분석 결과
-  String staySummary; // AI가 요약한 체류 패턴 한 문장
+  // 지난 학기 GPS 지오펜싱 기록을 AI가 분석한 결과를 담은 복사본(withStay)으로 채운다
+  final String stayInDorm;
+  final double? stayRatio; // 08~24시 중 기숙사에 있던 비율(%), AI 분석 결과
+  final String staySummary; // AI가 요약한 체류 패턴 한 문장
 
   // 3순위 (6가지 세부 생활 습관)
   final int drinkingPerWeek; // 주당 음주 빈도
@@ -52,10 +52,6 @@ class Roommate {
   /// assets/roommates.json 의 샘플 학생인지 (테스트 모드에서만 후보에 나옴)
   bool get isSample => isSampleId(studentId);
 
-  // AI 분석 결과
-  int score;
-  String aiReason;
-
   Roommate({
     required this.studentId,
     required this.name,
@@ -73,9 +69,31 @@ class Roommate {
     required this.callInRoom,
     required this.lightSleeper,
     required this.snoring,
-    this.score = 0,
-    this.aiReason = '',
   });
+
+  /// 기숙사 체류 분석 결과를 담은 복사본. Roommate 자체는 바꾸지 않는다
+  Roommate withStay({
+    required String level,
+    double? ratio,
+    String summary = '',
+  }) => Roommate(
+    studentId: studentId,
+    name: name,
+    dorm: dorm,
+    smoking: smoking,
+    sleep: sleep,
+    wake: wake,
+    firstClass: firstClass,
+    stayInDorm: level,
+    stayRatio: ratio,
+    staySummary: summary,
+    drinkingPerWeek: drinkingPerWeek,
+    cleaningPerWeek: cleaningPerWeek,
+    eatInRoom: eatInRoom,
+    callInRoom: callInRoom,
+    lightSleeper: lightSleeper,
+    snoring: snoring,
+  );
 
   factory Roommate.fromJson(Map<String, dynamic> json) {
     return Roommate(

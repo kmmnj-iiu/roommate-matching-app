@@ -6,6 +6,7 @@ import 'package:dorm_mate/services/dorm_stay_service.dart';
 import 'package:dorm_mate/services/gemini_client.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/models/profile_constants.dart';
+import 'package:dorm_mate/models/student_models.dart';
 
 class AiRecommendation {
   final Roommate profile;
@@ -69,21 +70,25 @@ class AiMatchingService {
   static String _fmt(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
-  static Future<AiMatchResponse> findTop5Matches({
-    required String myStudentId,
-    required String myDorm,
-    required String mySmoking,
-    required String mySleep,
-    required String myWake,
-    required String myFirstClass,
-    required int myDrinking,
-    required int myCleaning,
-    required String myEatInRoom,
-    required String myCallInRoom,
-    required String myLightSleeper,
-    required String mySnoring,
-    required List<String> rank3Priorities,
-  }) async {
+  /// 내 프로필 [myProfile]과 같은 동·같은 흡연 여부인 후보 중 AI 점수 TOP 5를 구한다
+  static Future<AiMatchResponse> findTop5Matches(
+    RegisteredUserProfile myProfile,
+  ) async {
+    // 프롬프트에 넣을 내 정보
+    final myStudentId = myProfile.studentId;
+    final myDorm = myProfile.dorm;
+    final mySmoking = myProfile.smoking;
+    final mySleep = myProfile.sleep;
+    final myWake = myProfile.wake;
+    final myFirstClass = myProfile.firstClass;
+    final myDrinking = myProfile.drinkingPerWeek;
+    final myCleaning = myProfile.cleaningPerWeek;
+    final myEatInRoom = myProfile.eatInRoom;
+    final myCallInRoom = myProfile.callInRoom;
+    final myLightSleeper = myProfile.lightSleeper;
+    final mySnoring = myProfile.snoring;
+    final rank3Priorities = myProfile.rank3Priorities;
+
     // ★ 룸메이트가 이미 확정된 학생은 추천을 받을 수 없음
     await UserStorageService.ensureNotMatched();
     // ★ 신청 기간이 끝나면 추천도 받을 수 없음 (남은 학생은 기숙사에서 일괄 매칭)
@@ -93,7 +98,7 @@ class AiMatchingService {
     final allCandidates = await UserStorageService.loadAllCandidates();
 
     // ★ 1순위 조건 필터링 + 본인(학번) 제외
-    final filtered = allCandidates
+    final candidates = allCandidates
         .where(
           (r) =>
               r.dorm == myDorm &&
@@ -102,27 +107,17 @@ class AiMatchingService {
         )
         .toList();
 
-    if (filtered.isEmpty) {
+    if (candidates.isEmpty) {
       return AiMatchResponse(eligibleCount: 0, recommendations: []);
     }
 
     // ★ 기숙사 체류는 학생이 입력하지 않는다: 지난 학기 GPS 기록을 AI가 먼저 분석해서 채운다
-    final me = Roommate(
-      studentId: myStudentId,
-      name: '',
-      dorm: myDorm,
-      smoking: mySmoking,
-      sleep: mySleep,
-      wake: myWake,
-      firstClass: myFirstClass,
-      drinkingPerWeek: myDrinking,
-      cleaningPerWeek: myCleaning,
-      eatInRoom: myEatInRoom,
-      callInRoom: myCallInRoom,
-      lightSleeper: myLightSleeper,
-      snoring: mySnoring,
-    );
-    await DormStayService.analyzeAndApply([me, ...filtered]);
+    final analyzed = await DormStayService.analyze([
+      myProfile.toRoommate(),
+      ...candidates,
+    ]);
+    final me = analyzed.first;
+    final filtered = analyzed.sublist(1);
     final myStay = me.stayLabel;
     final myStayPattern = me.staySummary.isEmpty
         ? ''
@@ -194,9 +189,6 @@ class AiMatchingService {
                   .where((w) => w.isNotEmpty)
                   .toList() ??
               [];
-
-          r.score = total.round();
-          r.aiReason = reason;
 
           recs.add(
             AiRecommendation(

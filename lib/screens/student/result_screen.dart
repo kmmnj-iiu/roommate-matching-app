@@ -6,30 +6,15 @@ import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 import 'package:dorm_mate/models/profile_constants.dart';
+import 'package:dorm_mate/models/student_models.dart';
 
 class ResultScreen extends StatefulWidget {
   final AiMatchResponse response;
-  final String myDorm;
-  final bool mySmoking;
-  final int myBed;
-  final List<int> myWake;
-  final List<int?> myFirstClass;
-  final String myStayLabel;
-  final Map<String, int> myHabits;
-  final List<String> myPriorityKeys;
 
-  const ResultScreen({
-    super.key,
-    required this.response,
-    required this.myDorm,
-    required this.mySmoking,
-    required this.myBed,
-    required this.myWake,
-    required this.myFirstClass,
-    required this.myStayLabel,
-    required this.myHabits,
-    required this.myPriorityKeys,
-  });
+  /// 내 프로필 (상세 비교의 '나' 쪽)
+  final RegisteredUserProfile me;
+
+  const ResultScreen({super.key, required this.response, required this.me});
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -168,7 +153,7 @@ class _ResultScreenState extends State<ResultScreen> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
           Text(
-            '${widget.myDorm} · ${widget.mySmoking ? '흡연' : '비흡연'} 기준\nAI 룸메이트 추천 TOP ${list.length}',
+            '${widget.me.dorm} · ${widget.me.smoking == 'O' ? '흡연' : '비흡연'} 기준\nAI 룸메이트 추천 TOP ${list.length}',
             style: const TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
@@ -218,6 +203,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   void _openDetail(BuildContext context, AiRecommendation item) {
     final p = item.profile;
+    final me = widget.me;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -347,47 +333,47 @@ class _ResultScreenState extends State<ResultScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _compareRow('취침 시간', formatMinutes(widget.myBed), p.sleep),
-                _compareRow(
-                  '기상 시간',
-                  _formatWakeList(widget.myWake),
-                  p.wake,
-                ),
+                _compareRow('취침 시간', me.sleep, p.sleep),
+                _compareRow('기상 시간', me.wake, p.wake),
                 _compareRow(
                   '첫 수업 시간',
-                  _formatFirstClassList(widget.myFirstClass),
+                  _firstClassText(me.dailyFirstClasses),
                   // 실제 가입 학생은 '수업 없음', 샘플은 '없음'으로 저장돼 있어 표기를 맞춘다
                   p.firstClass.replaceAll(noClassText, '없음'),
                 ),
-                _compareRow('기숙사 체류', widget.myStayLabel, p.stayLabel),
+                _compareRow(
+                  '기숙사 체류',
+                  widget.response.myStayLabel,
+                  p.stayLabel,
+                ),
                 _compareRow(
                   '주간 음주',
-                  '주 ${widget.myHabits['drink']}회',
+                  '주 ${me.drinkingPerWeek}회',
                   '주 ${p.drinkingPerWeek}회',
                 ),
                 _compareRow(
                   '주간 청소',
-                  '주 ${widget.myHabits['clean']}회',
+                  '주 ${me.cleaningPerWeek}회',
                   '주 ${p.cleaningPerWeek}회',
                 ),
                 _compareRow(
                   '방 안 식사',
-                  _triLabel(widget.myHabits['meal']!),
+                  _roomOptionLabel(me.eatInRoom),
                   _roomOptionLabel(p.eatInRoom),
                 ),
                 _compareRow(
                   '방 안 통화',
-                  _triLabel(widget.myHabits['call']!),
+                  _roomOptionLabel(me.callInRoom),
                   _roomOptionLabel(p.callInRoom),
                 ),
                 _compareRow(
                   '잠귀 예민',
-                  widget.myHabits['sensitive'] == 1 ? '예민함' : '무던함',
+                  me.lightSleeper == 'O' ? '예민함' : '무던함',
                   p.lightSleeper == 'O' ? '예민함' : '무던함',
                 ),
                 _compareRow(
                   '코골이',
-                  widget.myHabits['snore'] == 1 ? '있음' : '없음',
+                  me.snoring == 'O' ? '있음' : '없음',
                   p.snoring == 'O' ? '있음' : '없음',
                 ),
               ],
@@ -398,40 +384,18 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
-  // 방 안 식사·통화 표기 (나와 상대를 같은 말로 보여준다)
-  // 내 값은 0(X)·1(O)·2(상관없음) 숫자로, 상대 값은 'X'·'O'·'상관없음' 문자로 들어온다
-  static const _allowed = '허용';
-  static const _notAllowed = '비허용';
-  static const _dontCare = '상관없음';
-
-  String _triLabel(int v) {
-    if (v == 0) return _notAllowed;
-    if (v == 1) return _allowed;
-    return _dontCare;
-  }
-
+  // 방 안 식사·통화 표기: 'X'·'O'·'상관없음' → 비허용·허용·상관없음 (나와 상대 모두 같은 말로)
   String _roomOptionLabel(String v) {
-    if (v == 'X') return _notAllowed;
-    if (v == 'O') return _allowed;
-    return _dontCare;
+    if (v == 'X') return '비허용';
+    if (v == 'O') return '허용';
+    return '상관없음';
   }
 
-  String _formatWakeList(List<int> list) {
-    final unique = list.map(formatMinutes).toSet();
-    if (unique.length == 1) return unique.first;
-    return List.generate(
-      5,
-      (i) => '${weekdayShort[i]} ${formatMinutes(list[i])}',
-    )
-        .join(', ');
-  }
-
-  String _formatFirstClassList(List<int?> list) {
-    return List.generate(
-      5,
-          (i) => '${weekdayShort[i]} ${list[i] == null ? '없음' : formatMinutes(list[i]!)}',
-    ).join(', ');
-  }
+  // 요일별 첫 수업: "월 09:00, 화 없음, ..."
+  String _firstClassText(List<String> daily) => [
+    for (var i = 0; i < daily.length && i < 5; i++)
+      '${weekdayShort[i]} ${isNoClass(daily[i]) ? '없음' : daily[i]}',
+  ].join(', ');
 
   Widget _compareRow(String label, String mine, String theirs) {
     return Padding(

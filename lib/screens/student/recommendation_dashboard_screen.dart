@@ -9,7 +9,6 @@ import 'package:dorm_mate/services/ai_matching_service.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
-import 'package:dorm_mate/models/profile_constants.dart';
 
 /// 3. 등록 완료 학생 사용자가 바로 만나는 AI 룸메이트 추천 홈 화면
 class RecommendationDashboardScreen extends StatefulWidget {
@@ -155,34 +154,6 @@ class _RecommendationDashboardScreenState
     }
   }
 
-  // 상세 비교 화면에 넘길 시각 (형식이 틀린 값은 0으로)
-  int _hhmmToMinutes(String hhmm) => minutesFromNoon(hhmm) ?? 0;
-
-  String _priorityNameToKey(String label) {
-    switch (label) {
-      case '음주 빈도':
-        return 'drink';
-      case '청소 빈도':
-        return 'clean';
-      case '방 안 식사':
-        return 'meal';
-      case '방 안 통화':
-        return 'call';
-      case '잠귀 예민도':
-        return 'sensitive';
-      case '코골이 여부':
-        return 'snore';
-      default:
-        return 'sensitive';
-    }
-  }
-
-  int _roomOptionToInt(String opt) {
-    if (opt == 'X') return 0;
-    if (opt == 'O') return 1;
-    return 2;
-  }
-
   Future<void> _runAiMatching() async {
     final u = widget.user;
     setState(() {
@@ -191,21 +162,7 @@ class _RecommendationDashboardScreenState
     });
 
     try {
-      final response = await AiMatchingService.findTop5Matches(
-        myStudentId: u.studentId,
-        myDorm: u.dorm,
-        mySmoking: u.smoking,
-        mySleep: u.sleep,
-        myWake: u.wake,
-        myFirstClass: u.firstClass,
-        myDrinking: u.drinkingPerWeek,
-        myCleaning: u.cleaningPerWeek,
-        myEatInRoom: u.eatInRoom,
-        myCallInRoom: u.callInRoom,
-        myLightSleeper: u.lightSleeper,
-        mySnoring: u.snoring,
-        rank3Priorities: u.rank3Priorities,
-      );
+      final response = await AiMatchingService.findTop5Matches(u);
 
       if (!mounted) return;
 
@@ -218,32 +175,9 @@ class _RecommendationDashboardScreenState
         return;
       }
 
-      final wakeMin = _hhmmToMinutes(u.wake);
-      final List<int?> dailyFirstClassMins = u.dailyFirstClasses.map((str) {
-        if (isNoClass(str)) return null;
-        return _hhmmToMinutes(str);
-      }).toList();
-
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => ResultScreen(
-            response: response,
-            myDorm: u.dorm,
-            mySmoking: u.smoking == 'O',
-            myBed: _hhmmToMinutes(u.sleep),
-            myWake: List<int>.filled(5, wakeMin),
-            myFirstClass: dailyFirstClassMins,
-            myStayLabel: response.myStayLabel,
-            myHabits: {
-              'drink': u.drinkingPerWeek,
-              'clean': u.cleaningPerWeek,
-              'meal': _roomOptionToInt(u.eatInRoom),
-              'call': _roomOptionToInt(u.callInRoom),
-              'sensitive': u.lightSleeper == 'O' ? 1 : 0,
-              'snore': u.snoring == 'O' ? 1 : 0,
-            },
-            myPriorityKeys: u.rank3Priorities.map(_priorityNameToKey).toList(),
-          ),
+          builder: (_) => ResultScreen(response: response, me: u),
         ),
       );
     } catch (e) {

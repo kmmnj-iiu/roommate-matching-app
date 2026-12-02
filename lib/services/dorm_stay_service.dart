@@ -150,34 +150,32 @@ class DormStayService {
     return e is Exception ? e : Exception(e.toString());
   }
 
-  /// 이미 분석해 둔 결과만 붙인다 (AI 호출 없음). 화면 표시용이라 읽기에 실패해도 조용히 넘어간다.
-  static Future<void> applyCached(Iterable<Roommate> people) async {
+  /// 이미 분석해 둔 결과만 붙인 복사본을 같은 순서로 돌려준다 (AI 호출 없음).
+  /// 화면 표시용이라 읽기에 실패하면 받은 목록을 그대로 돌려준다.
+  static Future<List<Roommate>> withCachedStay(List<Roommate> people) async {
     final Map<String, StayAnalysis> cache;
     try {
       cache = await _loadCache();
     } catch (e) {
       debugPrint('체류 분석 결과 읽기 실패: $e');
-      return;
+      return people;
     }
-    for (final r in people) {
-      final a = cache[r.studentId];
-      if (a != null) _apply(r, a);
-    }
+    return [
+      for (final r in people)
+        cache[r.studentId] == null ? r : _withAnalysis(r, cache[r.studentId]!),
+    ];
   }
 
-  static void _apply(Roommate r, StayAnalysis a) {
-    r.stayInDorm = a.level;
-    r.stayRatio = a.ratio;
-    r.staySummary = a.summary;
-  }
+  static Roommate _withAnalysis(Roommate r, StayAnalysis a) =>
+      r.withStay(level: a.level, ratio: a.ratio, summary: a.summary);
 
-  /// 주어진 학생들의 체류를 분석해서 Roommate에 채운다.
+  /// 주어진 학생들의 체류를 분석한 복사본을 같은 순서로 돌려준다.
   /// 아직 분석하지 않은 학생만 AI에게 보내고, GPS 기록이 없는 학생은 'GPS 데이터 없음'으로 둔다.
-  static Future<void> analyzeAndApply(
-    Iterable<Roommate> people, {
+  static Future<List<Roommate>> analyze(
+    List<Roommate> people, {
     void Function(String message)? onProgress,
   }) async {
-    final list = people.toList();
+    final list = people;
     final daily = await _loadDailyHours();
     final Map<String, StayAnalysis> cache;
     try {
@@ -230,16 +228,15 @@ class DormStayService {
       cache.addAll(fresh);
     }
 
-    for (final r in list) {
-      final a = cache[r.studentId];
-      if (a != null) {
-        _apply(r, a);
-      } else if (!daily.containsKey(r.studentId)) {
-        r.stayInDorm = Roommate.noGpsStay;
-        r.stayRatio = null;
-        r.staySummary = '';
-      }
-    }
+    return [
+      for (final r in list)
+        if (cache[r.studentId] != null)
+          _withAnalysis(r, cache[r.studentId]!)
+        else if (!daily.containsKey(r.studentId))
+          r.withStay(level: Roommate.noGpsStay)
+        else
+          r,
+    ];
   }
 
   static Future<Map<String, StayAnalysis>> _requestAnalysis(

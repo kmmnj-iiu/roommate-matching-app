@@ -31,6 +31,14 @@ class TeacherStudent {
     this.uid,
   });
 
+  /// 프로필만 바꾼 복사본 (체류 분석 결과를 붙일 때)
+  TeacherStudent withProfile(Roommate p) => TeacherStudent(
+    profile: p,
+    preference: preference,
+    priorities: priorities,
+    uid: uid,
+  );
+
   String get id => profile.studentId;
   String get name => profile.name;
   bool get wantsAuto => preference == MatchingPreference.auto;
@@ -259,9 +267,12 @@ class TeacherMatchingService {
       }
     }
 
-    final all = students.values.toList();
+    final raw = students.values.toList();
     // 이미 분석해 둔 GPS 체류 결과만 붙인다 (분석은 AI 매칭을 시작할 때 함)
-    await DormStayService.applyCached(all.map((s) => s.profile));
+    final profiles = await DormStayService.withCachedStay([
+      for (final s in raw) s.profile,
+    ]);
+    final all = [for (var i = 0; i < raw.length; i++) raw[i].withProfile(profiles[i])];
     final unmatched = all.where((s) => !matchedIds.contains(s.id)).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 
@@ -293,17 +304,20 @@ class TeacherMatchingService {
     List<TeacherStudent> students, {
     void Function(String message)? onProgress,
   }) async {
+    // 0) 기숙사 체류: 학생이 입력하지 않고, 지난 학기 GPS 기록을 AI가 먼저 분석한다
+    final analyzed = await DormStayService.analyze([
+      for (final s in students) s.profile,
+    ], onProgress: onProgress);
+    final withStay = [
+      for (var i = 0; i < students.length; i++)
+        students[i].withProfile(analyzed[i]),
+    ];
+
     final groups = <String, List<TeacherStudent>>{};
-    for (final s in students) {
+    for (final s in withStay) {
       groups.putIfAbsent(s.groupKey, () => []).add(s);
     }
     final keys = groups.keys.toList()..sort();
-
-    // 0) 기숙사 체류: 학생이 입력하지 않고, 지난 학기 GPS 기록을 AI가 먼저 분석한다
-    await DormStayService.analyzeAndApply(
-      students.map((s) => s.profile),
-      onProgress: onProgress,
-    );
 
     // 1) 그룹 안의 모든 쌍을 AI로 채점
     final groupPairs = <List<TeacherStudent>>[

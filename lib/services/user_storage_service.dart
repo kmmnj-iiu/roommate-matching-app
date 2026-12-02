@@ -839,11 +839,11 @@ class UserStorageService {
     }
 
     // 이미 AI가 분석해 둔 GPS 기숙사 체류 결과를 붙인다 (여기서는 AI를 새로 부르지 않음)
-    await DormStayService.applyCached(merged);
+    final withStay = await DormStayService.withCachedStay(merged);
 
-    if (includeMatched) return merged;
+    if (includeMatched) return withStay;
 
     final matchedIds = (await _matches.get()).docs.map((d) => d.id).toSet();
-    return merged.where((r) => !matchedIds.contains(r.studentId)).toList();
+    return withStay.where((r) => !matchedIds.contains(r.studentId)).toList();
   }
 }
