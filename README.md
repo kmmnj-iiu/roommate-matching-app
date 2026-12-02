@@ -1,17 +1,60 @@
-# dorm_mate
+# 룸핏 (dorm_mate)
 
-A new Flutter project.
+기숙사 룸메이트 매칭 앱입니다. 생활패턴과 생활습관을 바탕으로 AI(Gemini)가 룸메이트 궁합을 평가합니다.
 
-## Getting Started
+- **1단계 (학생):** 원하는 친구에게 직접 신청하거나 AI 추천을 보고 신청합니다. 서로 수락한 뒤 한 명이 확정을 요청하고 상대가 승인하면 룸메이트가 확정됩니다.
+- **2단계 (생활관 선생님):** 마감 후 남은 학생을 AI 점수 합이 가장 큰 조합으로 자동 배정합니다.
 
-This project is a starting point for a Flutter application.
+기말 팀 프로젝트용 데모 앱이며 배포하지 않습니다.
 
-A few resources to get you started if this is your first Flutter project:
+## 실행 준비
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+1. **패키지 설치**
+   ```bash
+   flutter pub get
+   ```
+2. **Gemini API 키**: `lib/student/config.dart` 파일을 만들고 키를 넣습니다. 이 파일은 git에 올라가지 않습니다.
+   ```dart
+   const String apiKey = '여기에_Gemini_API_키';
+   ```
+   무료 키는 모델당 하루 약 20번만 요청할 수 있어서, 시연 때는 따로 키를 쓰는 것을 권장합니다.
+3. **Firebase 콘솔 설정** (`lib/config/firebase_config.dart`의 프로젝트)
+   - Authentication → 로그인 방법: **이메일/비밀번호**(학생 학번 로그인)와 **익명**(선생님 로그인)을 켭니다.
+   - Firestore Database → 규칙: 저장소의 `firestore.rules` 내용을 붙여 넣고 **게시**합니다.
+   - (선택) 신청 마감일: `settings` 컬렉션 → `application` 문서 → `deadline` 필드(타임스탬프). 없으면 마감 없음입니다.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 실행
+
+```bash
+flutter run                                      # 실제 가입한 학생만 후보
+flutter run --dart-define=USE_SEED_DATA=true     # 테스트 모드: 샘플 학생 60명(101동) 포함
+flutter analyze                                  # 코드 검사
+```
+
+- **학생:** 첫 화면 → 학생으로 시작하기 → 학번(숫자 6~12자리)과 비밀번호로 가입·로그인
+- **선생님:** 첫 화면 → 선생님으로 시작하기 → 관리자 코드 `roomfit-admin` (데모용)
+- 테스트 모드의 샘플 학생에게는 신청할 수 없고, 선생님 화면의 "샘플 배정 기록 지우기"로 시연을 반복할 수 있습니다.
+
+## 점수와 데이터
+
+- **궁합 점수:** 생활패턴 70% + 생활습관 30%. 모든 점수는 AI가 계산하고, 앱이 따로 점수를 계산하지 않습니다. 생활습관은 학생이 정한 중요도 순위의 가중치(1~6위: 30/25/20/12/8/5%)로 반영합니다.
+- **기숙사 체류 시간:** 학생이 입력하지 않습니다. `assets/virtual/dorm_geofence_101_60students_2026_1sem.csv`(2026년 1학기 16주, 101동 60명의 지오펜싱 진입·이탈 기록, 가상 데이터)를 AI가 분석해 체류 비율과 수준을 정합니다.
+  - 이 기록은 학교 앱이 모은 기숙사 출입 기록을 학생 동의를 받아 연동한다고 가정합니다.
+  - 분석 결과는 Firestore `stay_analysis`에 한 번만 저장되고 모든 기기가 같이 씁니다.
+- **선생님 자동 배정:** 같은 동·같은 흡연 여부끼리 묶어, 그룹 안 AI 점수의 합이 최대가 되는 짝을 정확히 찾습니다(최대 가중치 매칭, Blossom 알고리즘).
+
+## 폴더 구조
+
+```
+lib/
+  main.dart            앱 시작과 테마
+  models/              데이터 클래스, 공통 상수 (습관 항목, 요일, 시간 변환)
+  services/            Firebase·Gemini 통신, AI 추천, GPS 체류 분석, 선생님 매칭
+  ui/                  공통 색상과 위젯
+  screens/student/     학생 화면 (로그인, 프로필, 추천, 친구 신청, 신청 현황, 쪽지, 확정)
+  screens/teacher/     선생님 화면 (로그인, 대시보드, 매칭 결과)
+assets/                샘플 학생(roommates.json), GPS 가상 데이터
+firestore.rules        Firestore 보안 규칙
+```
+
+더 자세한 구조와 규칙은 `CLAUDE.md`에 정리되어 있습니다.

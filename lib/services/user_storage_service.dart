@@ -14,10 +14,15 @@ import 'package:dorm_mate/services/dorm_stay_service.dart';
 ///         학번을 `<학번>@student.roomfit.app` 형태의 내부용 이메일로 바꿔서 사용)
 ///
 /// 컬렉션 구조 (모든 연결은 이름이 아니라 학번으로 한다)
-/// - users/{uid}                 : 학생 프로필 (student_id, 매칭 방식 등)
-/// - likes/{fromId}_{toId}       : 룸메이트 신청 (status: pending / accepted / rejected)
+/// - users/{uid}                 : 학생 프로필 (student_id, matching_preference 등)
+/// - likes/{fromId}_{toId}       : 룸메이트 신청
+///     status: pending / accepted / rejected / closed(둘 중 한 명이 다른 학생과 확정되어 자동 종료)
+///     confirmRequestedBy: 최종 확정을 요청한 학번 (2단계 확정의 1단계, 없으면 요청 전)
 /// - chats/{pairKey}/messages    : 두 사람 사이의 쪽지 (pairKey = 학번 2개를 정렬해 '__'로 연결)
 /// - matches/{학번}               : 최종 확정 정보. 확정 시 두 사람 모두에게 문서가 생김
+///                                 (requestedBy·confirmedBy, 선생님 배정은 confirmedBy: 'TEACHER')
+/// - settings/application        : 신청 마감일(deadline). Firebase 콘솔에서 설정, 학생은 읽기만
+/// - stay_analysis/{학번}         : GPS 기숙사 체류 AI 분석 결과 (DormStayService)
 class UserStorageService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
