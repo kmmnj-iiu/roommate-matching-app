@@ -83,66 +83,77 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
       if (goOn != true) return;
     }
 
-    setState(() {
-      _matching = true;
-      _progress = '매칭 준비 중...';
-    });
-    try {
-      final result = await TeacherMatchingService.generateMatches(
-        overview.unmatched,
-        onProgress: (msg) {
-          if (mounted) setState(() => _progress = msg);
-        },
-      );
+    // AI 분석이 실패하면 사용자가 '다시 시도'를 고르는 동안 반복한다
+    // (예전에는 이 함수가 자기 자신을 다시 불러서, 미리 보기 확인 창도 매번 다시 떴다)
+    while (mounted) {
+      final TeacherMatchResult result;
+      setState(() {
+        _matching = true;
+        _progress = '매칭 준비 중...';
+      });
+      try {
+        result = await TeacherMatchingService.generateMatches(
+          overview.unmatched,
+          onProgress: (msg) {
+            if (mounted) setState(() => _progress = msg);
+          },
+        );
+      } catch (e) {
+        if (!mounted) return;
+        _stopMatching();
+        // 점수는 AI로만 매기므로, 실패하면 결과를 만들지 않고 다시 시도할지 묻는다
+        final retry = await _askRetry(e);
+        if (retry) continue;
+        return;
+      }
+
       if (!mounted) return;
+      _stopMatching();
       final confirmed = await Navigator.of(context).push<bool>(
         MaterialPageRoute(builder: (_) => TeacherResultPage(result: result)),
       );
       if (confirmed == true) await _load();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _matching = false;
-        _progress = null;
-      });
-      // 점수는 AI로만 매기므로, 실패하면 결과를 만들지 않고 다시 시도하게 한다
-      final retry = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text(
-            'AI 분석에 실패했어요',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          content: Text(
-            '${TeacherMatchingService.friendlyError(e)}\n\n'
-            '매칭 점수는 AI로만 계산하기 때문에, AI 분석이 끝나야 결과를 볼 수 있어요.',
-            style: const TextStyle(height: 1.45),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('닫기'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.blue,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('다시 시도'),
-            ),
-          ],
-        ),
-      );
-      if (retry == true) await _runMatching();
-    } finally {
-      if (mounted && _matching) {
-        setState(() {
-          _matching = false;
-          _progress = null;
-        });
-      }
+      return;
     }
+  }
+
+  void _stopMatching() {
+    setState(() {
+      _matching = false;
+      _progress = null;
+    });
+  }
+
+  Future<bool> _askRetry(Object e) async {
+    final retry = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'AI 분석에 실패했어요',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          '${TeacherMatchingService.friendlyError(e)}\n\n'
+          '매칭 점수는 AI로만 계산하기 때문에, AI 분석이 끝나야 결과를 볼 수 있어요.',
+          style: const TextStyle(height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('닫기'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.blue,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('다시 시도'),
+          ),
+        ],
+      ),
+    );
+    return retry == true;
   }
 
   Future<void> _signOut() async {
