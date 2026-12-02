@@ -138,10 +138,7 @@ Future<bool> handleRoommateConfirm({
 
     final ConfirmMatchResult result;
     try {
-      result = await UserStorageService.confirmMatch(
-        partnerId: partnerId,
-        partnerName: partnerName,
-      );
+      result = await UserStorageService.confirmMatch(partnerId: partnerId);
     } catch (e) {
       _snack(messenger, '확정에 실패했습니다: ${friendlyError(e)}');
       return false;

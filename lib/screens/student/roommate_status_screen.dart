@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
@@ -43,9 +44,8 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     for (final r in _receivedRequests) r.fromId,
   };
   // 받은 신청에 합쳐지지 않은 보낸 신청만 '보낸 신청' 목록에 보여준다
-  List<RoommateRequest> get _visibleSent => _sentRequests
-      .where((r) => !_receivedFromIds.contains(r.toId))
-      .toList();
+  List<RoommateRequest> get _visibleSent =>
+      _sentRequests.where((r) => !_receivedFromIds.contains(r.toId)).toList();
 
   @override
   void initState() {
@@ -93,7 +93,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
         _hasProfile = true;
         _myId = profile.studentId;
         _period = period;
-        _myName = profile.name;
+        _myName = profile.displayName;
         _sentRequests = sent;
         _confirmedPartner = matchedPartner;
         _receivedRequests = received;
@@ -453,9 +453,10 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                           else
                             ..._receivedRequests.map((req) {
                               final senderId = req.fromId;
-                              final sender = req.fromName.isNotEmpty
-                                  ? req.fromName
-                                  : '알 수 없음';
+                              // 학생끼리는 닉네임만 보인다 (예전 신청에 남은 이름 대신 최신 닉네임)
+                              final sender =
+                                  _candidateProfiles[senderId]?.displayName ??
+                                  req.fromName;
                               // 나도 이 학생에게 신청했으면 두 신청을 합쳐서 판단한다
                               final mySent = _sentById[senderId];
                               final isMutual = mySent != null;
@@ -469,9 +470,9 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   _confirmedPartner?.id == senderId;
 
                               return _RequestCard(
-                               highlighted: isThisPartnerConfirmed,
-                               onTap: () => _openProfile(senderId),
-                               child: Column(
+                                highlighted: isThisPartnerConfirmed,
+                                onTap: () => _openProfile(senderId),
+                                child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
@@ -515,7 +516,8 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                 : (isAccepted
                                                       ? confirmStatusBadge(
                                                           myId: _myId,
-                                                          requestedBy: requestedBy,
+                                                          requestedBy:
+                                                              requestedBy,
                                                         )
                                                       : '확인 대기'),
                                             style: TextStyle(
@@ -607,8 +609,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                               onPressed:
                                                   (_isMatched ||
                                                       (_closed &&
-                                                          requestedBy ==
-                                                              null))
+                                                          requestedBy == null))
                                                   ? null
                                                   : () =>
                                                         _confirmPartnerDirectly(
@@ -692,9 +693,9 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                           else
                             ..._visibleSent.map((req) {
                               final targetId = req.toId;
-                              final name = req.toName.isNotEmpty
-                                  ? req.toName
-                                  : targetId;
+                              final name =
+                                  _candidateProfiles[targetId]?.displayName ??
+                                  req.toName;
                               final isThisPartnerConfirmed =
                                   _confirmedPartner?.id == targetId;
                               final isRejected =
@@ -742,9 +743,9 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   : '상대방 확정 대기 중..';
 
                               return _RequestCard(
-                               highlighted: isThisPartnerConfirmed,
-                               onTap: () => _openProfile(targetId),
-                               child: Column(
+                                highlighted: isThisPartnerConfirmed,
+                                onTap: () => _openProfile(targetId),
+                                child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(

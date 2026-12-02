@@ -1,13 +1,14 @@
 """시연용 학생 계정 60명 만들기 / 시연 기록 초기화
 
-앱의 회원가입과 같은 방식(Firebase Auth 이메일/비밀번호, 학번@student.roomfit.app)으로
-tools/demo_students.json 의 학생들을 실제로 가입시키고, 각자 로그인한 상태로 users/{uid} 프로필을 저장한다.
+학교 명단으로 계정을 미리 만드는 것처럼, tools/demo_students.json 의 학생들을
+Firebase Auth 이메일/비밀번호 계정(학번@student.roomfit.app, 비밀번호 = 생년월일 6자리 YYMMDD)으로 만들고,
+각자 로그인한 상태로 users/{uid} 에 학교 명단 정보(학번·실명·생년월일)와 닉네임, 생활 프로필을 저장한다.
 (별도 관리자 키 없이 lib/config/firebase_config.dart 의 웹 API 키만 쓴다. Firestore 보안 규칙도 그대로 지킨다)
 
 사용법 (프로젝트 폴더에서):
   python tools/demo_accounts.py create   # 계정 만들기 (이미 있으면 로그인해서 프로필만 다시 저장)
   python tools/demo_accounts.py reset    # 시연 기록 지우기: 시연 학생들의 확정(matches)·신청(likes)·쪽지(chats)
-비밀번호는 실행할 때 입력한다 (60명 모두 같은 비밀번호, 6자 이상). 저장소에는 비밀번호를 남기지 않는다.
+예전 비밀번호로 만든 계정이 있으면 create 가 그 비밀번호를 한 번 물어보고 생년월일로 바꾼다.
 """
 import getpass
 import json
@@ -53,19 +54,39 @@ def request(method, url, body=None, token=None):
 
 
 # ---------------------------------------------------------------- 로그인
-def sign_up_or_in(student_id, password):
-    """새로 가입하고, 이미 있는 학번이면 로그인한다. (idToken, uid, 새로 만들었는지)"""
-    email = f'{student_id}@{EMAIL_DOMAIN}'
-    body = {'email': email, 'password': password, 'returnSecureToken': True}
-    auth = 'https://identitytoolkit.googleapis.com/v1/accounts'
+AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts'
+_old_password = None  # 예전 비밀번호 (필요할 때 한 번만 묻는다)
+
+
+def sign_in(student_id, password):
+    body = {'email': f'{student_id}@{EMAIL_DOMAIN}', 'password': password, 'returnSecureToken': True}
+    res = request('POST', f'{AUTH}:signInWithPassword?key={API_KEY}', body)
+    return res['idToken'], res['localId']
+
+
+def sign_up_or_in(student_id, birth):
+    """비밀번호를 생년월일로 해서 가입하거나 로그인한다. (idToken, uid, 새로 만들었는지)
+    예전 비밀번호로 만든 계정이면 그 비밀번호로 로그인한 뒤 생년월일로 바꾼다."""
+    global _old_password
+    body = {'email': f'{student_id}@{EMAIL_DOMAIN}', 'password': birth, 'returnSecureToken': True}
     try:
-        res = request('POST', f'{auth}:signUp?key={API_KEY}', body)
+        res = request('POST', f'{AUTH}:signUp?key={API_KEY}', body)
         return res['idToken'], res['localId'], True
     except RuntimeError as e:
         if 'EMAIL_EXISTS' not in str(e):
             raise
-    res = request('POST', f'{auth}:signInWithPassword?key={API_KEY}', body)
-    return res['idToken'], res['localId'], False
+    try:
+        return (*sign_in(student_id, birth), False)
+    except RuntimeError as e:
+        if 'INVALID' not in str(e):
+            raise
+    if _old_password is None:
+        _old_password = (getpass.getpass('예전 시연 비밀번호 (생년월일로 바꾸려면 필요): ')
+                         if sys.stdin.isatty() else sys.stdin.readline().strip())
+    token, uid = sign_in(student_id, _old_password)
+    res = request('POST', f'{AUTH}:update?key={API_KEY}',
+                  {'idToken': token, 'password': birth, 'returnSecureToken': True})
+    return res['idToken'], uid, False
 
 
 # ---------------------------------------------------------------- Firestore 값 변환
@@ -91,6 +112,8 @@ def profile_fields(student, uid, rng):
     data = {
         'student_id': student['student_id'],
         'name': student['name'],
+        'birth_date': student['birth'],
+        'nickname': student['nickname'],
         'dorm': student['dorm'],
         'smoking': student['smoking'],
         'sleep': student['sleep'],
@@ -112,12 +135,12 @@ def profile_fields(student, uid, rng):
     return fields
 
 
-def create(password):
+def create():
     students = json.load(open(STUDENTS, encoding='utf-8'))
     rng = random.Random(20261)
     made = existed = 0
     for i, s in enumerate(students, 1):
-        token, uid, is_new = sign_up_or_in(s['student_id'], password)
+        token, uid, is_new = sign_up_or_in(s['student_id'], s['birth'])
         request('PATCH', f'{FIRESTORE}/users/{uid}', {'fields': profile_fields(s, uid, rng)}, token)
         made += is_new
         existed += not is_new
@@ -143,14 +166,14 @@ def field(doc, name):
     return v.get('stringValue')
 
 
-def reset(password):
+def reset():
     students = json.load(open(STUDENTS, encoding='utf-8'))
     ids = {s['student_id'] for s in students}
     # 예전 샘플 학번(STU_/seed-)으로 남은 기록도 같이 지운다
     def is_demo(sid):
         return sid in ids or (sid or '').startswith(('STU_', 'seed-'))
 
-    token, _, _ = sign_up_or_in(students[0]['student_id'], password)
+    token, _ = sign_in(students[0]['student_id'], students[0]['birth'])
     deleted = {'matches': 0, 'likes': 0, 'chats': 0}
 
     for doc in list_docs('matches', token):
@@ -175,10 +198,7 @@ def main():
     if len(sys.argv) != 2 or sys.argv[1] not in ('create', 'reset'):
         print(__doc__)
         sys.exit(1)
-    password = getpass.getpass('시연 계정 비밀번호 (6자 이상): ') if sys.stdin.isatty() else sys.stdin.readline().strip()
-    if len(password) < 6:
-        sys.exit('비밀번호는 6자 이상이어야 해요.')
-    (create if sys.argv[1] == 'create' else reset)(password)
+    (create if sys.argv[1] == 'create' else reset)()
 
 
 if __name__ == '__main__':

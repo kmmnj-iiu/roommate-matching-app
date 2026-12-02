@@ -4,7 +4,8 @@ import 'package:dorm_mate/models/profile_constants.dart';
 
 class RegisteredUserProfile {
   final String studentId; // 학번 (로그인 계정에서 결정되며 수정 불가)
-  final String name;
+  final String name; // 실명 (학교 명단에서 오며 학생이 바꿀 수 없음)
+  final String nickname; // 학생끼리 보는 이름
   final String dorm;
   final String smoking;
   final String sleep;
@@ -22,6 +23,7 @@ class RegisteredUserProfile {
   RegisteredUserProfile({
     required this.studentId,
     required this.name,
+    this.nickname = '',
     required this.dorm,
     required this.smoking,
     required this.sleep,
@@ -37,9 +39,15 @@ class RegisteredUserProfile {
     required this.rank3Priorities,
   });
 
+  String get displayName => Roommate.displayNameOf(nickname);
+
+  /// users 문서에 생활 프로필까지 등록됐는지 (학교 명단만 있으면 false)
+  static bool isRegistered(Map<String, dynamic> json) => json['sleep'] != null;
+
   Map<String, dynamic> toJson() => {
     'student_id': studentId,
     'name': name,
+    'nickname': nickname,
     'dorm': dorm,
     'smoking': smoking,
     'sleep': sleep,
@@ -65,6 +73,7 @@ class RegisteredUserProfile {
     return RegisteredUserProfile(
       studentId: json['student_id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
+      nickname: json['nickname']?.toString() ?? '',
       dorm: Roommate.normalizeDorm(json['dorm']),
       smoking: json['smoking']?.toString() ?? 'X',
       sleep: json['sleep']?.toString() ?? '00:30',
@@ -93,6 +102,19 @@ class RegisteredUserProfile {
   Roommate toRoommate() {
     return Roommate.fromJson(toJson());
   }
+}
+
+/// 학교 명단으로 만든 학생 계정 (users 문서의 학번·실명·닉네임)
+class StudentAccount {
+  final String studentId;
+  final String name;
+  final String nickname;
+
+  const StudentAccount({
+    required this.studentId,
+    required this.name,
+    required this.nickname,
+  });
 }
 
 /// 학번 + 이름 한 쌍 (학번이 식별자, 이름은 화면 표시용)

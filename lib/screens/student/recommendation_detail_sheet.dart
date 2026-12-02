@@ -173,7 +173,7 @@ class _Header extends StatelessWidget {
                 _RankChip(rank: rank),
                 const SizedBox(height: 6),
                 Text(
-                  p.name,
+                  p.displayName,
                   style: const TextStyle(
                     fontSize: 21,
                     fontWeight: FontWeight.w800,
@@ -433,7 +433,7 @@ class _ComparisonCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _CompareHeader(partnerName: p.name),
+          _CompareHeader(partnerName: p.displayName),
           const _SectionLabel('생활패턴'),
           _CompareRow(label: '취침', mine: me.sleep, theirs: p.sleep),
           _CompareRow(label: '기상', mine: me.wake, theirs: p.wake),

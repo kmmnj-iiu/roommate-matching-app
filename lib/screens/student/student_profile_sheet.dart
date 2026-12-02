@@ -29,7 +29,7 @@ Future<void> showStudentProfileSheet(BuildContext context, Roommate student) {
           WhitePanel(
             padding: const EdgeInsets.all(16),
             child: ProfileHeaderRow(
-              name: student.name,
+              name: student.displayName,
               pills: [student.dorm, student.smoking == 'O' ? '흡연' : '비흡연'],
             ),
           ),

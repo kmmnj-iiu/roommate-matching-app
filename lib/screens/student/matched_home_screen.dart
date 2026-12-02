@@ -64,6 +64,11 @@ class MatchedHomeScreen extends StatelessWidget {
                   height: 1.35,
                 ),
               ),
+              const SizedBox(height: 14),
+              // 확정된 뒤에만 서로의 실명·학번을 공개한다 (신청 단계에서는 닉네임만 보임)
+              Center(
+                child: InfoPill(text: '룸메이트 $partnerName · 학번 ${partner.id}'),
+              ),
               const SizedBox(height: 12),
               const Text(
                 '매칭이 끝나서 룸메이트 추천과 새로운 신청은 더 이상 이용할 수 없습니다.\n'

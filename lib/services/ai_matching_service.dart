@@ -125,7 +125,7 @@ class AiMatchingService {
         .map(
           (r) => {
             'id': r.studentId,
-            'name': r.name,
+            'name': r.displayName, // 실명 대신 닉네임 (추천 이유에 실명이 나오지 않도록)
             'sleep': r.sleep,
             'wake': r.wake,
             'first_class': r.firstClass,

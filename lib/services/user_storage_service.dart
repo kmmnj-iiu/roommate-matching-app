@@ -38,7 +38,7 @@ class UserStorageService {
       _db.collection('settings').doc('application');
 
   // ---------------------------------------------------------------------------
-  // 로그인 (학번 + 비밀번호)
+  // 로그인 (학번 + 생년월일 6자리). 계정은 학교 명단으로 미리 만들어 두며 앱에서는 가입하지 않는다
   // ---------------------------------------------------------------------------
 
   static String _emailFor(String studentId) => '$studentId@$_emailDomain';
@@ -64,19 +64,22 @@ class UserStorageService {
     return email.substring(0, email.indexOf('@'));
   }
 
-  static Future<void> signUp(String studentId, String password) async {
-    await _signOutAnonymous();
-    await _auth.createUserWithEmailAndPassword(
-      email: _emailFor(studentId),
-      password: password,
-    );
+  /// 생년월일 형식 검사 (YYMMDD 6자리). 문제가 없으면 null, 있으면 안내 문구.
+  static String? validateBirthDate(String birth) {
+    final m = RegExp(r'^\d{2}(\d{2})(\d{2})$').firstMatch(birth);
+    final month = int.tryParse(m?.group(1) ?? '') ?? 0;
+    final day = int.tryParse(m?.group(2) ?? '') ?? 0;
+    if (m == null || month < 1 || month > 12 || day < 1 || day > 31) {
+      return '생년월일은 6자리(YYMMDD)로 입력해 주세요. 예: 070315';
+    }
+    return null;
   }
 
-  static Future<void> signIn(String studentId, String password) async {
+  static Future<void> signIn(String studentId, String birthDate) async {
     await _signOutAnonymous();
     await _auth.signInWithEmailAndPassword(
       email: _emailFor(studentId),
-      password: password,
+      password: birthDate,
     );
   }
 
@@ -92,15 +95,11 @@ class UserStorageService {
   static String authErrorMessage(Object error) {
     if (error is FirebaseAuthException) {
       switch (error.code) {
-        case 'email-already-in-use':
-          return '이미 가입된 학번입니다. 로그인해 주세요.';
         case 'user-not-found':
         case 'wrong-password':
         case 'invalid-credential':
         case 'invalid-login-credentials':
-          return '학번 또는 비밀번호가 올바르지 않습니다.';
-        case 'weak-password':
-          return '비밀번호는 6자 이상으로 입력해 주세요.';
+          return '학번 또는 생년월일이 올바르지 않습니다.';
         case 'too-many-requests':
           return '시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
         case 'network-request-failed':
@@ -142,12 +141,49 @@ class UserStorageService {
   // 프로필
   // ---------------------------------------------------------------------------
 
-  // 내 프로필 불러오기 (로그인 전이거나 프로필이 없으면 null)
+  // 내 계정 정보 (학교 명단: 학번·실명·닉네임). 명단에 없으면 null
+  static Future<StudentAccount?> getMyAccount() async {
+    if (!isSignedIn) return null;
+    final data = (await _users.doc(_requireUid()).get()).data();
+    if (data == null) return null;
+    return StudentAccount(
+      studentId: _requireStudentId(),
+      name: data['name']?.toString() ?? '',
+      nickname: data['nickname']?.toString() ?? '',
+    );
+  }
+
+  /// 닉네임 형식 검사 (2~10자, 한글·영문·숫자). 문제가 없으면 null, 있으면 안내 문구.
+  static String? validateNickname(String nickname) {
+    if (!RegExp(r'^[가-힣a-zA-Z0-9]{2,10}$').hasMatch(nickname)) {
+      return '닉네임은 띄어쓰기 없이 한글·영문·숫자 2~10자로 정해 주세요.';
+    }
+    return null;
+  }
+
+  // 닉네임 정하기: 다른 학생과 겹치면 안 되고, 실명은 쓸 수 없다
+  static Future<void> setNickname(String nickname) async {
+    final uid = _requireUid();
+    final error = validateNickname(nickname);
+    if (error != null) throw Exception(error);
+    final account = await getMyAccount();
+    if (account != null && account.name == nickname) {
+      throw Exception('실명은 닉네임으로 쓸 수 없어요. 다른 닉네임을 정해 주세요.');
+    }
+    final same = await _users.where('nickname', isEqualTo: nickname).get();
+    if (same.docs.any((d) => d.id != uid)) {
+      throw Exception('이미 다른 학생이 쓰는 닉네임이에요. 다른 닉네임을 정해 주세요.');
+    }
+    await _users.doc(uid).set({'nickname': nickname}, SetOptions(merge: true));
+  }
+
+  // 내 생활 프로필 불러오기 (로그인 전이거나 아직 등록하지 않았으면 null)
   static Future<RegisteredUserProfile?> getMyProfile() async {
     if (!isSignedIn) return null;
     final uid = _requireUid();
     final doc = await _users.doc(uid).get();
-    if (!doc.exists || doc.data() == null) {
+    if (doc.data() == null ||
+        !RegisteredUserProfile.isRegistered(doc.data()!)) {
       return null;
     }
     try {
@@ -164,10 +200,15 @@ class UserStorageService {
     }
   }
 
-  // 내 프로필 저장하기 (merge: 매칭 확정 정보 같은 다른 필드는 유지)
-  static Future<void> saveMyProfile(RegisteredUserProfile profile) async {
+  // 내 생활 프로필 저장하기 (merge: 학교 명단 정보·닉네임 같은 다른 필드는 유지).
+  // 실명·닉네임은 여기서 쓰지 않는다. 저장된 결과(실명·닉네임 포함)를 돌려준다.
+  static Future<RegisteredUserProfile> saveMyProfile(
+    RegisteredUserProfile profile,
+  ) async {
     final uid = _requireUid();
     final data = profile.toJson()
+      ..remove('name')
+      ..remove('nickname')
       ..['student_id'] =
           _requireStudentId() // 학번은 화면 입력값이 아니라 계정에서 가져옴
       ..['uid'] = uid
@@ -175,28 +216,7 @@ class UserStorageService {
       // 예전 버전에서 학생이 입력하던 체류 시간 (지금은 GPS 분석으로 대체)
       ..['stay_in_dorm'] = FieldValue.delete();
     await _users.doc(uid).set(data, SetOptions(merge: true));
-  }
-
-  // 초기화: 내 프로필과 나와 관련된 신청(보낸 신청·받은 신청, 그 안의 확정 요청)을 모두 지운다.
-  // - 로그인 계정과 쪽지 기록은 남긴다.
-  // - 룸메이트가 확정된 학생은 초기화할 수 없다 (상대의 확정까지 깨지기 때문).
-  // - 한 번에(batch) 지워서 일부만 지워진 상태가 남지 않게 한다.
-  static Future<void> clearMyProfile() async {
-    final uid = _requireUid();
-    final myId = _requireStudentId();
-    if (await isStudentMatched(myId)) {
-      throw Exception('룸메이트가 확정된 상태에서는 초기화할 수 없어요.');
-    }
-
-    final sent = await _likes.where('fromId', isEqualTo: myId).get();
-    final received = await _likes.where('toId', isEqualTo: myId).get();
-
-    final batch = _db.batch();
-    batch.delete(_users.doc(uid));
-    for (final doc in [...sent.docs, ...received.docs]) {
-      batch.delete(doc.reference);
-    }
-    await batch.commit();
+    return (await getMyProfile())!;
   }
 
   // ---------------------------------------------------------------------------
@@ -308,10 +328,10 @@ class UserStorageService {
         try {
           await sendChatMessage(
             myId: myId,
-            myName: myProfile?.name ?? myId,
+            myName: myProfile?.displayName ?? '',
             partnerId: targetId,
             system: true,
-            text: '${myProfile?.name ?? myId}님이 $targetName님에게 보낸 룸메이트 신청을 취소했습니다.',
+            text: '${myProfile?.displayName}님이 $targetName님에게 보낸 룸메이트 신청을 취소했습니다.',
           );
         } catch (_) {}
       }
@@ -333,7 +353,7 @@ class UserStorageService {
       await docRef.set({
         'fromId': myId,
         'fromUid': uid,
-        'fromName': myProfile?.name ?? '이름 없음',
+        'fromName': myProfile?.displayName ?? '', // 학생끼리는 닉네임만 보인다
         'toId': targetId,
         'toName': targetName,
         'status': RequestStatus.pending,
@@ -711,7 +731,6 @@ class UserStorageService {
   // - 프로필은 삭제하지 않고, 확정된 사람은 추천 후보(loadAllCandidates)에서 제외된다.
   static Future<ConfirmMatchResult> confirmMatch({
     required String partnerId,
-    required String partnerName,
   }) async {
     final uid = _requireUid();
     await ensureApplicationOpen();
@@ -730,6 +749,10 @@ class UserStorageService {
     final partnerUid = partnerUserSnap.docs.isEmpty
         ? null
         : partnerUserSnap.docs.first.id;
+    // matches에는 실명을 남긴다 (선생님 화면과 확정 후 공개용. 신청 단계에서는 닉네임만 보임)
+    final partnerName = partnerUserSnap.docs.isEmpty
+        ? partnerId
+        : partnerUserSnap.docs.first.data()['name']?.toString() ?? partnerId;
 
     final myRef = _matches.doc(myId);
     final partnerRef = _matches.doc(partnerId);

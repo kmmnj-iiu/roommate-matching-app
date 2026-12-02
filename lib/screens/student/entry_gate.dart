@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/student/matched_home_screen.dart';
+import 'package:dorm_mate/screens/student/nickname_screen.dart';
 import 'package:dorm_mate/screens/student/recommendation_dashboard_screen.dart';
 import 'package:dorm_mate/screens/student/student_login_screen.dart';
 import 'package:dorm_mate/screens/student/welcome_screen.dart';
@@ -9,7 +10,7 @@ import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
-/// 학생 선택 시 로그인 여부 → 내 정보 등록 여부 → 매칭 확정 여부를 판별하여 화면을 분기하는 게이트
+/// 학생 선택 시 로그인 여부 → 닉네임 → 내 정보 등록 여부 → 매칭 확정 여부를 판별하여 화면을 분기하는 게이트
 class EntryGate extends StatefulWidget {
   const EntryGate({super.key});
 
@@ -19,6 +20,7 @@ class EntryGate extends StatefulWidget {
 
 class _EntryGateState extends State<EntryGate> {
   bool _signedIn = false;
+  StudentAccount? _account; // 학교 명단 정보 (학번·실명·닉네임)
   RegisteredUserProfile? _savedUser;
   StudentRef? _confirmedPartner; // 최종 확정된 룸메이트 (있으면 추천 기능 차단)
   bool _checking = true;
@@ -43,6 +45,7 @@ class _EntryGateState extends State<EntryGate> {
     if (!UserStorageService.isSignedIn) {
       setState(() {
         _signedIn = false;
+        _account = null;
         _savedUser = null;
         _confirmedPartner = null;
         _checking = false;
@@ -51,6 +54,12 @@ class _EntryGateState extends State<EntryGate> {
     }
 
     try {
+      final account = await UserStorageService.getMyAccount().timeout(
+        const Duration(seconds: 20),
+      );
+      if (account == null) {
+        throw Exception('기숙사 신청 명단에 없는 학번이에요. 기숙사 사무실에 문의해 주세요.');
+      }
       final user = await UserStorageService.getMyProfile().timeout(
         const Duration(seconds: 20),
       );
@@ -62,6 +71,7 @@ class _EntryGateState extends State<EntryGate> {
       if (!mounted) return;
       setState(() {
         _signedIn = true;
+        _account = account;
         _savedUser = user;
         _confirmedPartner = partner;
         _checking = false;
@@ -124,6 +134,11 @@ class _EntryGateState extends State<EntryGate> {
       return StudentLoginScreen(onSignedIn: _checkRegistration);
     }
 
+    // 첫 로그인: 학생끼리 볼 닉네임부터 정한다
+    if (_account!.nickname.isEmpty) {
+      return NicknameScreen(onSaved: _checkRegistration, onSignedOut: _signOut);
+    }
+
     if (_savedUser == null) {
       return WelcomeScreen(
         onRegistered: (profile) {
@@ -150,9 +165,6 @@ class _EntryGateState extends State<EntryGate> {
       onReturnFromStatus: () => _checkRegistration(silent: true),
       onProfileUpdated: (updated) {
         setState(() => _savedUser = updated);
-      },
-      onProfileCleared: () {
-        setState(() => _savedUser = null);
       },
       onSignedOut: _signOut,
     );

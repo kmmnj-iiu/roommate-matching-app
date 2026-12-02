@@ -156,7 +156,7 @@ class TeacherMatchingService {
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   /// 데모용 관리자 코드. 실제 서비스라면 관리자 계정 인증으로 바꿔야 한다.
-  static const demoAdminCode = 'roomfit-admin';
+  static const demoAdminCode = '1234';
 
   /// AI 요청 한 번에 넣을 쌍의 수. 무료 키는 분당 요청 수 제한(429)이 빡빡해서
   /// 요청 수를 줄이려고 크게 잡는다 (시연 학생 60명 ≈ 880쌍 → 6번 요청)

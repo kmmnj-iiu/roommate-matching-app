@@ -15,7 +15,6 @@ import 'package:dorm_mate/models/profile_constants.dart';
 class RecommendationDashboardScreen extends StatefulWidget {
   final RegisteredUserProfile user;
   final ValueChanged<RegisteredUserProfile> onProfileUpdated;
-  final VoidCallback onProfileCleared;
   final Future<void> Function() onSignedOut;
 
   /// 신청 현황·쪽지함에서 돌아왔을 때 (그 사이 룸메이트가 확정됐을 수 있음)
@@ -25,7 +24,6 @@ class RecommendationDashboardScreen extends StatefulWidget {
     super.key,
     required this.user,
     required this.onProfileUpdated,
-    required this.onProfileCleared,
     required this.onSignedOut,
     required this.onReturnFromStatus,
   });
@@ -123,57 +121,6 @@ class _RecommendationDashboardScreenState
     // 그 사이 확정됐으면 EntryGate가 매칭 완료 화면으로 바꿔 준다
     await widget.onReturnFromStatus();
     if (mounted) await _loadMatchingStatus();
-  }
-
-  // 초기화: 확인을 받은 뒤 프로필과 나와 관련된 신청을 모두 지운다
-  Future<void> _confirmClearProfile() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          '내 정보 초기화',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        content: const Text(
-          '초기화하면 다음 내용이 모두 삭제돼요.\n\n'
-          '• 내 프로필(생활패턴·생활습관)\n'
-          '• 내가 보낸 룸메이트 신청과 내가 받은 신청\n'
-          '• 진행 중인 확정 요청\n\n'
-          '로그인 계정과 쪽지 기록은 남아요. 계속할까요?',
-          style: TextStyle(height: 1.45),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('초기화'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-
-    setState(() => _loading = true);
-    try {
-      await UserStorageService.clearMyProfile();
-      if (!mounted) return;
-      widget.onProfileCleared();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('초기화에 실패했어요: ${friendlyError(e)}')),
-        );
-    }
   }
 
   Future<void> _runAiMatching() async {
@@ -294,6 +241,9 @@ class _RecommendationDashboardScreenState
     );
   }
 
+  /// '알아서 매칭해 주세요'를 고른 상태 (직접 추천받기 버튼을 막는다)
+  bool get _wantsAuto => _preference == MatchingPreference.auto;
+
   @override
   Widget build(BuildContext context) {
     final u = widget.user;
@@ -316,29 +266,6 @@ class _RecommendationDashboardScreenState
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: '신청 현황 · 쪽지함',
-            onPressed: _loading ? null : _openStatus,
-            icon: Badge(
-              isLabelVisible: _actionCount > 0,
-              label: Text('$_actionCount'),
-              backgroundColor: AppColors.danger,
-              child: const Icon(
-                Icons.mail_outline_rounded,
-                color: AppColors.blue,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: _loading ? null : _confirmClearProfile,
-            child: const Text(
-              '초기화',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
           TextButton(
             onPressed: _loading ? null : widget.onSignedOut,
             child: const Text(
@@ -357,13 +284,33 @@ class _RecommendationDashboardScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '안녕하세요, ${u.name}님!',
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: AppColors.text,
-              ),
+            // 인사말 오른쪽 끝에 쪽지함(신청 현황) 버튼
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '안녕하세요, ${u.displayName}님!',
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: '신청 현황 · 쪽지함',
+                  onPressed: _loading ? null : _openStatus,
+                  icon: Badge(
+                    isLabelVisible: _actionCount > 0,
+                    label: Text('$_actionCount'),
+                    backgroundColor: AppColors.danger,
+                    child: const Icon(
+                      Icons.mail_outline_rounded,
+                      color: AppColors.blue,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 14),
             if (_error != null) ...[
@@ -373,10 +320,7 @@ class _RecommendationDashboardScreenState
             _buildMatchingStatusPanel(),
             const SizedBox(height: 14),
             // 내 프로필: 접혀 있을 때는 머리만, 누르면 생활패턴·생활습관까지 펼쳐진다
-            _MyProfileCard(
-              profile: u,
-              onEdit: _loading ? null : _editProfile,
-            ),
+            _MyProfileCard(profile: u, onEdit: _loading ? null : _editProfile),
           ],
         ),
       ),
@@ -399,7 +343,9 @@ class _RecommendationDashboardScreenState
                 fontWeight: FontWeight.w700,
               ),
             ),
-            onPressed: (_loading || _applicationClosed) ? null : _runAiMatching,
+            onPressed: (_loading || _applicationClosed || _wantsAuto)
+                ? null
+                : _runAiMatching,
             child: _loading
                 ? const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -419,6 +365,8 @@ class _RecommendationDashboardScreenState
                 : Text(
                     _applicationClosed
                         ? '신청 기간이 끝났어요'
+                        : _wantsAuto
+                        ? '자동 매칭을 신청해서 추천은 쉬고 있어요'
                         : '내 조건으로 바로 AI 룸메이트 추천받기',
                   ),
           ),
@@ -441,13 +389,9 @@ class _MyProfileCard extends StatelessWidget {
     final me = profile.toRoommate();
     return FoldableCard(
       header: ProfileHeaderRow(
-        name: profile.name,
+        name: profile.displayName,
         avatarRadius: 24,
-        pills: [
-          '학번 ${profile.studentId}',
-          profile.dorm,
-          profile.smoking == 'O' ? '흡연' : '비흡연',
-        ],
+        pills: [profile.dorm, profile.smoking == 'O' ? '흡연' : '비흡연'],
         trailing: IconButton(
           tooltip: '내 정보 수정',
           onPressed: onEdit,

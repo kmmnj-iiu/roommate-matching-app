@@ -179,8 +179,10 @@ class _ResultScreenState extends State<ResultScreen> {
               rank: i + 1,
               item: list[i],
               isLiked: _likedIds.contains(list[i].profile.studentId),
-              onToggleLike: () =>
-                  _toggleLike(list[i].profile.studentId, list[i].profile.name),
+              onToggleLike: () => _toggleLike(
+                list[i].profile.studentId,
+                list[i].profile.displayName,
+              ),
               onTap: () => _openDetail(list[i], i + 1),
             ),
             const SizedBox(height: 10),
@@ -200,7 +202,7 @@ class _ResultScreenState extends State<ResultScreen> {
       me: widget.me,
       myStayLabel: widget.response.myStayLabel,
       isLiked: () => _likedIds.contains(id),
-      onToggleLike: () => _toggleLike(id, item.profile.name),
+      onToggleLike: () => _toggleLike(id, item.profile.displayName),
     );
   }
 }
@@ -272,7 +274,7 @@ class _RankCard extends StatelessWidget {
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            p.name,
+                            p.displayName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

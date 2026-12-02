@@ -19,7 +19,6 @@ class ProfileRegisterScreen extends StatefulWidget {
 
 class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
   final _scroll = ScrollController();
-  final _name = TextEditingController();
 
   int _step = 0;
   String _dorm = Roommate.dorms.first;
@@ -49,7 +48,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     super.initState();
     final init = widget.initialProfile;
     if (init != null) {
-      _name.text = init.name;
       _dorm = Roommate.normalizeDorm(init.dorm);
       _smoking = init.smoking;
       _sleepTime = _parseTimeOfDay(
@@ -130,15 +128,10 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
   @override
   void dispose() {
     _scroll.dispose();
-    _name.dispose();
     super.dispose();
   }
 
   void _goStep(int next) {
-    if (next == 1 && _name.text.trim().isEmpty) {
-      setState(() => _error = '이름(또는 닉네임)을 입력해 주세요.');
-      return;
-    }
     setState(() {
       _error = null;
       _step = next;
@@ -163,14 +156,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
   }
 
   Future<void> _saveAndFinish() async {
-    if (_name.text.trim().isEmpty) {
-      setState(() {
-        _step = 0;
-        _error = '이름(또는 닉네임)을 입력해 주세요.';
-      });
-      return;
-    }
-
     setState(() {
       _saving = true;
       _error = null;
@@ -190,7 +175,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
       final profile = RegisteredUserProfile(
         // 학번은 로그인 계정에서 가져오며 화면에서 수정할 수 없다
         studentId: UserStorageService.currentStudentId ?? '',
-        name: _name.text.trim(),
+        name: '', // 실명·닉네임은 계정(학교 명단)에 따로 저장되어 있다
         dorm: _dorm,
         smoking: _smoking,
         sleep: _formatTimeOfDay(_sleepTime),
@@ -206,10 +191,10 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
         rank3Priorities: _priorities,
       );
 
-      await UserStorageService.saveMyProfile(profile);
+      final saved = await UserStorageService.saveMyProfile(profile);
 
       if (!mounted) return;
-      Navigator.of(context).pop(profile);
+      Navigator.of(context).pop(saved);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -332,26 +317,14 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
         ),
         const SizedBox(height: 8),
         const Text(
-          '이름과 기숙사 동, 흡연 여부는 1순위 필수 조건으로 저장됩니다.',
+          '기숙사 동과 흡연 여부는 1순위 필수 조건으로 저장됩니다.',
           style: TextStyle(fontSize: 14, color: AppColors.muted),
         ),
-        const SizedBox(height: 10),
-        InfoPill(text: '학번 ${UserStorageService.currentStudentId ?? '-'}'),
         const SizedBox(height: 20),
         WhitePanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '이름 또는 닉네임',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _name,
-                decoration: const InputDecoration(hintText: '예: 김민준'),
-              ),
-              const SizedBox(height: 22),
               const Text(
                 '기숙사 동',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),

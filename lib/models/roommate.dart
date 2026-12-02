@@ -1,4 +1,3 @@
-
 class Roommate {
   /// 운영 중인 기숙사 동. 지금은 101동 하나뿐이다 (시연 학생·GPS 데이터 모두 101동).
   /// 동을 늘리려면 여기에 추가하면 프로필 화면에 선택지가 생긴다.
@@ -11,7 +10,14 @@ class Roommate {
   }
 
   final String studentId; // 학번 (고유 ID: 신청·쪽지·확정 모두 이 값으로 연결)
-  final String name; // 화면 표시용 이름
+  final String name; // 실명 (선생님 화면과 확정 후에만 보인다)
+  final String nickname; // 학생끼리 보는 이름 (첫 로그인 때 정함)
+
+  /// 학생 화면에서 다른 학생을 부르는 이름 (실명·학번 대신 닉네임)
+  String get displayName => displayNameOf(nickname);
+
+  static String displayNameOf(String nickname) =>
+      nickname.isEmpty ? '닉네임 없음' : nickname;
 
   // 1순위 (필수 일치 필터)
   final String dorm; // 기숙사 동 (Roommate.dorms 중 하나, 지금은 101동)
@@ -52,6 +58,7 @@ class Roommate {
   Roommate({
     required this.studentId,
     required this.name,
+    this.nickname = '',
     required this.dorm,
     required this.smoking,
     required this.sleep,
@@ -76,6 +83,7 @@ class Roommate {
   }) => Roommate(
     studentId: studentId,
     name: name,
+    nickname: nickname,
     dorm: dorm,
     smoking: smoking,
     sleep: sleep,
@@ -96,6 +104,7 @@ class Roommate {
     return Roommate(
       studentId: json['student_id'],
       name: json['name'],
+      nickname: json['nickname']?.toString() ?? '',
       dorm: normalizeDorm(json['dorm']),
       smoking: json['smoking'],
       sleep: json['sleep'],

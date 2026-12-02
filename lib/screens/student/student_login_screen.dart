@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
-/// 학번 + 비밀번호로 로그인하거나 처음 가입하는 화면
+/// 학번 + 생년월일(YYMMDD)로 로그인하는 화면.
+/// 계정은 학교 명단으로 미리 만들어 두므로 앱에는 가입 화면이 없다.
 class StudentLoginScreen extends StatefulWidget {
-  /// 로그인(또는 가입)에 성공하면 호출된다
+  /// 로그인에 성공하면 호출된다
   final VoidCallback onSignedIn;
 
   const StudentLoginScreen({super.key, required this.onSignedIn});
@@ -16,36 +17,27 @@ class StudentLoginScreen extends StatefulWidget {
 
 class _StudentLoginScreenState extends State<StudentLoginScreen> {
   final _studentId = TextEditingController();
-  final _password = TextEditingController();
-  final _passwordConfirm = TextEditingController();
+  final _birth = TextEditingController();
 
-  bool _isSignUp = false;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
     _studentId.dispose();
-    _password.dispose();
-    _passwordConfirm.dispose();
+    _birth.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     final id = _studentId.text.trim();
-    final pw = _password.text;
+    final birth = _birth.text.trim();
 
-    final idError = UserStorageService.validateStudentId(id);
-    if (idError != null) {
-      setState(() => _error = idError);
-      return;
-    }
-    if (pw.length < 6) {
-      setState(() => _error = '비밀번호는 6자 이상으로 입력해 주세요.');
-      return;
-    }
-    if (_isSignUp && pw != _passwordConfirm.text) {
-      setState(() => _error = '비밀번호 확인이 일치하지 않습니다.');
+    final error =
+        UserStorageService.validateStudentId(id) ??
+        UserStorageService.validateBirthDate(birth);
+    if (error != null) {
+      setState(() => _error = error);
       return;
     }
 
@@ -55,11 +47,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
     });
 
     try {
-      if (_isSignUp) {
-        await UserStorageService.signUp(id, pw);
-      } else {
-        await UserStorageService.signIn(id, pw);
-      }
+      await UserStorageService.signIn(id, birth);
       if (!mounted) return;
       widget.onSignedIn();
     } catch (e) {
@@ -71,13 +59,21 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
     }
   }
 
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _isSignUp ? '학번으로 가입하기' : '학번으로 로그인',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        title: const Text(
+          '학번으로 로그인',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
       body: SafeArea(
@@ -86,9 +82,9 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                _isSignUp ? '처음 오셨군요!\n학번으로 계정을 만들어 주세요' : '학번과 비밀번호로\n로그인해 주세요',
-                style: const TextStyle(
+              const Text(
+                '학번과 생년월일로\n로그인해 주세요',
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                   color: AppColors.text,
@@ -97,7 +93,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                '룸메이트 신청과 쪽지는 학번으로 구분됩니다. 학번은 가입 후 바꿀 수 없어요.',
+                '계정은 기숙사 신청 명단으로 미리 만들어져 있어요.',
                 style: TextStyle(fontSize: 13.5, color: AppColors.muted),
               ),
               const SizedBox(height: 20),
@@ -110,49 +106,31 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        '학번',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 10),
+                      _label('학번'),
                       TextField(
                         controller: _studentId,
                         keyboardType: TextInputType.number,
                         autofillHints: const [AutofillHints.username],
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(hintText: '예: 2022136001'),
+                        decoration: const InputDecoration(
+                          hintText: '예: 2026100001',
+                        ),
                       ),
                       const SizedBox(height: 18),
-                      const Text(
-                        '비밀번호',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 10),
+                      _label('생년월일 6자리'),
                       TextField(
-                        controller: _password,
+                        controller: _birth,
                         obscureText: true,
-                        autofillHints: [
-                          _isSignUp ? AutofillHints.newPassword : AutofillHints.password,
-                        ],
-                        textInputAction:
-                            _isSignUp ? TextInputAction.next : TextInputAction.done,
-                        onSubmitted: _isSignUp ? null : (_) => _submit(),
-                        decoration: const InputDecoration(hintText: '6자 이상'),
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        autofillHints: const [AutofillHints.password],
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _submit(),
+                        decoration: const InputDecoration(
+                          hintText: 'YYMMDD  예: 070315',
+                          counterText: '',
+                        ),
                       ),
-                      if (_isSignUp) ...[
-                        const SizedBox(height: 18),
-                        const Text(
-                          '비밀번호 확인',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: _passwordConfirm,
-                          obscureText: true,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _submit(),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -170,21 +148,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                   ),
                 ),
                 onPressed: _busy ? null : _submit,
-                child: Text(
-                  _busy ? '확인 중...' : (_isSignUp ? '가입하고 시작하기' : '로그인'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: _busy
-                    ? null
-                    : () => setState(() {
-                          _isSignUp = !_isSignUp;
-                          _error = null;
-                        }),
-                child: Text(
-                  _isSignUp ? '이미 계정이 있어요 · 로그인' : '처음이에요 · 학번으로 가입하기',
-                ),
+                child: Text(_busy ? '확인 중...' : '로그인'),
               ),
             ],
           ),
