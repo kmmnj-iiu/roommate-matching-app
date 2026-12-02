@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'clean_ui.dart';
@@ -1245,6 +1247,10 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
   bool get _matched => _confirmedPartner != null;
   bool get _closed => _period != null && !_period!.isOpen;
 
+  // 상대가 확정을 요청·승인·거절하면 바로 화면에 반영하기 위한 구독
+  StreamSubscription<void>? _pairSub;
+  Timer? _reloadDebounce;
+
   @override
   void initState() {
     super.initState();
@@ -1253,26 +1259,40 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
       partnerId: widget.partnerId,
     );
     _loadMatchState();
+    _pairSub = UserStorageService.watchPairChanges(widget.partnerId).listen(
+      (_) => _scheduleReload(),
+      onError: (Object e) => debugPrint('확정 상태 구독 오류: $e'),
+    );
+  }
+
+  // 문서 여러 개가 한꺼번에 바뀌어도 한 번만 다시 읽는다
+  void _scheduleReload() {
+    _reloadDebounce?.cancel();
+    _reloadDebounce = Timer(const Duration(milliseconds: 300), _loadMatchState);
   }
 
   Future<void> _loadMatchState() async {
-    final confirmed = await UserStorageService.getConfirmedPartner();
-    final period = await UserStorageService.getApplicationPeriod();
-    final pair = await UserStorageService.getPairConfirmState(
-      widget.partnerId,
-    );
-    final partnerMatched = await UserStorageService.isStudentMatched(
-      widget.partnerId,
-    );
-    if (!mounted) return;
-    setState(() {
-      _confirmedPartner = confirmed;
-      _period = period;
-      _accepted = pair.accepted;
-      _requestedBy = pair.requestedBy;
-      _partnerMatchedElsewhere =
-          partnerMatched && confirmed?.id != widget.partnerId;
-    });
+    try {
+      final confirmed = await UserStorageService.getConfirmedPartner();
+      final period = await UserStorageService.getApplicationPeriod();
+      final pair = await UserStorageService.getPairConfirmState(
+        widget.partnerId,
+      );
+      final partnerMatched = await UserStorageService.isStudentMatched(
+        widget.partnerId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _confirmedPartner = confirmed;
+        _period = period;
+        _accepted = pair.accepted;
+        _requestedBy = pair.requestedBy;
+        _partnerMatchedElsewhere =
+            partnerMatched && confirmed?.id != widget.partnerId;
+      });
+    } catch (e) {
+      debugPrint('확정 상태 불러오기 실패: $e');
+    }
   }
 
   void _scrollToBottom() {
@@ -1332,6 +1352,8 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
 
   @override
   void dispose() {
+    _pairSub?.cancel();
+    _reloadDebounce?.cancel();
     _msgController.dispose();
     _scrollController.dispose();
     super.dispose();

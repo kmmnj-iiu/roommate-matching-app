@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -731,6 +732,38 @@ class UserStorageService {
   }
 
   // 상대와의 수락 여부 + 확정 요청 상태 (쪽지 화면의 확정 버튼용)
+  // 두 사람의 확정 진행 상태가 바뀔 수 있는 문서(서로의 신청 2개, 두 사람의 확정 문서)를
+  // 실시간으로 지켜보다가 하나라도 바뀌면 알린다. (쪽지 화면이 상태를 다시 읽는 신호)
+  static Stream<void> watchPairChanges(String partnerId) {
+    final myId = _requireStudentId();
+    final refs = [
+      _likes.doc('${myId}_$partnerId'),
+      _likes.doc('${partnerId}_$myId'),
+      _matches.doc(myId),
+      _matches.doc(partnerId),
+    ];
+    final subs = <StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>[];
+    late final StreamController<void> controller;
+    controller = StreamController<void>(
+      onListen: () {
+        for (final ref in refs) {
+          subs.add(
+            ref.snapshots().listen(
+              (_) => controller.add(null),
+              onError: controller.addError,
+            ),
+          );
+        }
+      },
+      onCancel: () async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+      },
+    );
+    return controller.stream;
+  }
+
   static Future<PairConfirmState> getPairConfirmState(String partnerId) async {
     final myId = _requireStudentId();
     final mine = await _likes.doc('${myId}_$partnerId').get();
