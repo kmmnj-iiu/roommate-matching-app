@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
-import 'package:dorm_mate/screens/student/friend_request_screen.dart';
 import 'package:dorm_mate/screens/student/profile_register_screen.dart';
 import 'package:dorm_mate/screens/student/result_screen.dart';
 import 'package:dorm_mate/screens/student/roommate_status_screen.dart';
@@ -346,37 +345,13 @@ class _RecommendationDashboardScreenState
             ],
             _buildMatchingStatusPanel(),
             const SizedBox(height: 14),
-            // 자주 쓰는 두 기능은 나란히 놓은 타일로 (한 화면에 다 보이도록)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: ActionTile(
-                      icon: Icons.mark_email_unread_rounded,
-                      label: '신청 현황 · 쪽지',
-                      caption: '수락·쪽지·확정',
-                      highlighted: true,
-                      onTap: _loading ? null : _openStatus,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ActionTile(
-                      icon: Icons.person_search_rounded,
-                      label: '친구에게 신청',
-                      caption: '학번·이름으로 찾기',
-                      onTap: _loading
-                          ? null
-                          : () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => FriendRequestScreen(me: u),
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
-              ),
+            // 받은 신청 수락, 쪽지, 확정 요청·승인은 신청 현황에서
+            ActionTile(
+              icon: Icons.mark_email_unread_rounded,
+              label: '신청 현황 · 쪽지',
+              caption: '받은 신청 수락, 쪽지, 확정 요청',
+              highlighted: true,
+              onTap: _loading ? null : _openStatus,
             ),
             const SizedBox(height: 14),
             // 내 프로필은 접어 두고 한 줄 요약만 보여준다

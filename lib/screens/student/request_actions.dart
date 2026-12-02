@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 
-/// 룸메이트 신청 보내기/취소 (추천 결과·친구 신청·신청 현황 화면 공용).
+/// 룸메이트 신청 보내기/취소 (추천 결과·신청 현황 화면 공용).
 ///
 /// 상대가 이미 수락한 신청을 취소하려 하면 확인 창을 띄우고, 확인한 경우에만 취소한다.
 /// 반환값: 내가 신청한 상대 학번 목록. 사용자가 취소 확인 창에서 그만두면 null.

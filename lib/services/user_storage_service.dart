@@ -370,31 +370,6 @@ class UserStorageService {
     }
   }
 
-  // 친구 직접 신청용 검색: 숫자만 입력하면 학번, 아니면 이름(정확히 일치)으로 찾는다.
-  // 나 자신은 결과에서 뺀다. 샘플 학생은 Firestore에 없으므로 나오지 않는다.
-  static Future<List<Roommate>> searchStudents(String query) async {
-    final myId = _requireStudentId();
-    final q = query.trim();
-    if (q.isEmpty) return [];
-
-    final isIdQuery = RegExp(r'^\d+$').hasMatch(q);
-    final snap = await _users
-        .where(isIdQuery ? 'student_id' : 'name', isEqualTo: q)
-        .limit(20)
-        .get();
-
-    final results = <Roommate>[];
-    for (final doc in snap.docs) {
-      try {
-        final r = Roommate.fromJson(doc.data());
-        if (r.studentId != myId) results.add(r);
-      } catch (_) {
-        // 학번 등 필드가 빠진 문서는 건너뜀
-      }
-    }
-    return results;
-  }
-
   // 다른 학생이 나에게 보낸 신청 목록 (거절했거나 자동 종료된 신청은 제외)
   static Future<List<RoommateRequest>> getReceivedRequests() async {
     final myId = _requireStudentId();
@@ -651,19 +626,6 @@ class UserStorageService {
           i + _whereInLimit > list.length ? list.length : i + _whereInLimit,
         ),
     ];
-  }
-
-  // 주어진 학번 중 이미 룸메이트가 확정된 학번 (학생마다 따로 묻지 않고 한 번에 조회)
-  static Future<Set<String>> matchedAmong(Iterable<String> studentIds) async {
-    _requireUid();
-    final snaps = await Future.wait([
-      for (final chunk in _chunks(studentIds))
-        _matches.where(FieldPath.documentId, whereIn: chunk).get(),
-    ]);
-    return {
-      for (final snap in snaps)
-        for (final doc in snap.docs) doc.id,
-    };
   }
 
   // 주어진 학번들의 프로필만 불러온다 (신청 현황처럼 몇 명만 필요할 때 전체 학생을 읽지 않도록).
