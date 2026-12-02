@@ -260,16 +260,22 @@ class HabitGrid extends StatelessWidget {
       (Icons.hearing_outlined, '잠귀', lightSleeperLabel(s.lightSleeper)),
       (Icons.airline_seat_flat_outlined, '코골이', snoringLabel(s.snoring)),
     ];
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      childAspectRatio: 2.6,
+    // 높이를 비율로 고정하지 않고 글자 크기에 맞춰 늘어나게 (글자를 크게 쓰는 폰에서 넘치지 않도록)
+    return Column(
       children: [
-        for (final (icon, label, value) in habits)
-          StatTile(icon: icon, label: label, value: value),
+        for (var i = 0; i < habits.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final (icon, label, value) in habits.sublist(i, i + 2)) ...[
+                if (label != habits[i].$2) const SizedBox(width: 8),
+                Expanded(
+                  child: StatTile(icon: icon, label: label, value: value),
+                ),
+              ],
+            ],
+          ),
+        ],
       ],
     );
   }
