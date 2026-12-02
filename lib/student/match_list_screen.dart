@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'ai_matching_service.dart';
 import 'clean_ui.dart';
+import 'error_messages.dart';
 import 'request_actions.dart';
 import 'user_storage_service.dart';
 
@@ -42,9 +43,17 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Future<void> _loadLikes() async {
-    final liked = await UserStorageService.getLikedRoommates();
-    if (!mounted) return;
-    setState(() => _likedIds = liked);
+    try {
+      final liked = await UserStorageService.getLikedRoommates();
+      if (!mounted) return;
+      setState(() => _likedIds = liked);
+    } catch (e) {
+      // 신청 표시(하트)만 못 불러온 것이라 화면은 그대로 두고 안내만 한다
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('신청 내역을 불러오지 못했어요. ${friendlyError(e)}')),
+      );
+    }
   }
 
   Future<void> _toggleLike(String candidateId, String candidateName) async {
@@ -61,7 +70,7 @@ class _ResultScreenState extends State<ResultScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+          SnackBar(content: Text(friendlyError(e))),
         );
       return;
     }

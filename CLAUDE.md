@@ -64,4 +64,6 @@ flutter test             # run tests (no test/ directory yet; on this Windows ma
 - `confirmPairs()`: per selected pair, a transaction writes both `matches` docs (`confirmedBy: 'TEACHER'`, `source: 'teacher_ai'`, `score`, `reason`) and skips pairs where someone is already matched; then `UserStorageService.closeOtherRequests` and a SYSTEM chat message. Students see the result through the normal `MatchedHomeScreen`.
 - `clearSampleMatches()` (test mode button) deletes seed students' `matches` docs so the demo can be rerun.
 
+**Error messages**: show errors with `friendlyError` (`lib/student/error_messages.dart`), never `e.toString()`. Service-thrown `Exception('한국어 안내')` and `UserFacingException` types (`AiRequestException`, `AiRateLimitException`, `AcceptedRequestCancelException`) keep their text. Firebase, network and timeout errors become Korean guidance. Anything unexpected shows a generic message, with the raw error only in `debugPrint`. `TeacherMatchingService.friendlyError` adds the anonymous-login cases and then delegates to it.
+
 State management is plain `StatefulWidget` + `Navigator`. No state-management package is used.

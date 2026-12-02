@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'clean_ui.dart';
+import 'error_messages.dart';
 import 'request_actions.dart';
 import 'roommate.dart';
 import 'user_storage_service.dart';
@@ -51,8 +52,6 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
     }
   }
 
-  String _cleanError(Object e) => e.toString().replaceFirst('Exception: ', '');
-
   Future<void> _search() async {
     final q = _query.text.trim();
     FocusScope.of(context).unfocus();
@@ -84,7 +83,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = _cleanError(e));
+      setState(() => _error = friendlyError(e));
     } finally {
       if (mounted) setState(() => _searching = false);
     }
@@ -116,7 +115,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(_cleanError(e))));
+        ..showSnackBar(SnackBar(content: Text(friendlyError(e))));
     } finally {
       if (mounted) setState(() => _busyIds.remove(friend.studentId));
     }

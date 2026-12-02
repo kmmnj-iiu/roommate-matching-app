@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../student/ai_matching_service.dart';
 import '../student/dorm_stay_service.dart';
+import '../student/error_messages.dart' as messages;
 import '../student/roommate.dart';
 import '../student/user_storage_service.dart';
 import 'max_weight_matching.dart';
@@ -214,23 +214,10 @@ class TeacherMatchingService {
       }
       return '로그인에 실패했어요. (${error.code})';
     }
-    if (error is FirebaseException) {
-      switch (error.code) {
-        case 'unavailable':
-        case 'deadline-exceeded':
-          return '서버에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
-        case 'permission-denied':
-          return '데이터에 접근할 권한이 없어요. Firestore 보안 규칙을 확인해 주세요.';
-      }
-      return '요청을 처리하지 못했어요. (${error.code})';
-    }
     if (error is TimeoutException) {
       return 'AI 응답이 너무 오래 걸려요. 잠시 후 다시 시도해 주세요.';
     }
-    if (error is SocketException) {
-      return '인터넷에 연결되어 있지 않아요. Wi‑Fi나 모바일 데이터를 확인한 뒤 다시 시도해 주세요.';
-    }
-    return error.toString().replaceFirst('Exception: ', '');
+    return messages.friendlyError(error);
   }
 
   // ---------------------------------------------------------------------------

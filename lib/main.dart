@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'student/ai_matching_service.dart';
 import 'student/clean_ui.dart';
+import 'student/error_messages.dart';
 import 'config/firebase_config.dart';
 import 'student/match_list_screen.dart';
 import 'student/roommate.dart';
@@ -271,7 +272,7 @@ class _EntryGateState extends State<EntryGate> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _initError = e.toString();
+        _initError = friendlyError(e);
         _checking = false;
       });
     }
@@ -852,7 +853,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = '저장 실패: $e';
+        _error = '저장하지 못했어요. ${friendlyError(e)}';
       });
     }
   }
@@ -1630,11 +1631,9 @@ class _RecommendationDashboardScreenState
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = _cleanError(e));
+      setState(() => _error = friendlyError(e));
     }
   }
-
-  String _cleanError(Object e) => e.toString().replaceFirst('Exception: ', '');
 
   Future<void> _changePreference(String preference) async {
     if (_savingPreference || preference == _preference) return;
@@ -1658,7 +1657,7 @@ class _RecommendationDashboardScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(_cleanError(e))));
+        ..showSnackBar(SnackBar(content: Text(friendlyError(e))));
       await _loadMatchingStatus(); // 마감 등으로 실패했으면 최신 상태로 다시 표시
     } finally {
       if (mounted) setState(() => _savingPreference = false);
@@ -1719,7 +1718,7 @@ class _RecommendationDashboardScreenState
       setState(() => _loading = false);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('초기화에 실패했어요: ${_cleanError(e)}')));
+        ..showSnackBar(SnackBar(content: Text('초기화에 실패했어요: ${friendlyError(e)}')));
     }
   }
 
@@ -1820,7 +1819,7 @@ class _RecommendationDashboardScreenState
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = _cleanError(e));
+      setState(() => _error = friendlyError(e));
       await _loadMatchingStatus();
     } finally {
       if (mounted) setState(() => _loading = false);

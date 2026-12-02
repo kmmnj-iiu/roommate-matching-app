@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'clean_ui.dart';
+import 'error_messages.dart';
 import 'request_actions.dart';
 import 'roommate.dart';
 import 'user_storage_service.dart';
@@ -82,7 +83,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = friendlyError(e);
         _loading = false;
       });
     }
@@ -115,7 +116,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
       if (updated == null) return; // 확인 창에서 그만둠
       _showSnack('$targetName님에게 보낸 신청을 취소했어요.');
     } catch (e) {
-      _showSnack(e.toString().replaceFirst('Exception: ', ''));
+      _showSnack(friendlyError(e));
     }
     await _loadAllStatus();
   }
@@ -145,7 +146,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
         );
       }
     } catch (e) {
-      _showSnack(e.toString().replaceFirst('Exception: ', ''));
+      _showSnack(friendlyError(e));
       await _loadAllStatus();
       return;
     }
@@ -999,7 +1000,6 @@ String confirmStatusBadge({required String myId, required String? requestedBy}) 
 void _snack(ScaffoldMessengerState messenger, String text) =>
     messenger.showSnackBar(SnackBar(content: Text(text)));
 
-String _errText(Object e) => e.toString().replaceFirst('Exception: ', '');
 
 /// 2단계 최종 확정 처리 (현황 화면과 쪽지 화면에서 함께 사용).
 /// - 요청 전: 상대에게 확정 요청을 보낸다 (1단계)
@@ -1060,7 +1060,7 @@ Future<bool> handleRoommateConfirm({
       await system('$myName님이 최종 룸메이트 확정 요청을 취소했습니다.');
       _snack(messenger, '확정 요청을 취소했어요.');
     } catch (e) {
-      _snack(messenger, '요청 취소에 실패했습니다: ${_errText(e)}');
+      _snack(messenger, '요청 취소에 실패했습니다: ${friendlyError(e)}');
     }
     return true;
   }
@@ -1111,7 +1111,7 @@ Future<bool> handleRoommateConfirm({
         await system('$myName님이 최종 룸메이트 확정 요청을 거절했습니다. 쪽지로 더 이야기해 보세요.');
         _snack(messenger, '확정 요청을 거절했어요.');
       } catch (e) {
-        _snack(messenger, '거절에 실패했습니다: ${_errText(e)}');
+        _snack(messenger, '거절에 실패했습니다: ${friendlyError(e)}');
       }
       return true;
     }
@@ -1123,7 +1123,7 @@ Future<bool> handleRoommateConfirm({
         partnerName: partnerName,
       );
     } catch (e) {
-      _snack(messenger, '확정에 실패했습니다: ${_errText(e)}');
+      _snack(messenger, '확정에 실패했습니다: ${friendlyError(e)}');
       return false;
     }
     switch (result) {
@@ -1187,7 +1187,7 @@ Future<bool> handleRoommateConfirm({
   try {
     result = await UserStorageService.requestConfirm(partnerId: partnerId);
   } catch (e) {
-    _snack(messenger, '확정 요청에 실패했습니다: ${_errText(e)}');
+    _snack(messenger, '확정 요청에 실패했습니다: ${friendlyError(e)}');
     return false;
   }
   switch (result) {
@@ -1488,7 +1488,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        '쪽지를 불러오지 못했습니다.\n${snapshot.error}',
+                        '쪽지를 불러오지 못했습니다.\n${friendlyError(snapshot.error!)}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 13,

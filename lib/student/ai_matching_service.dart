@@ -9,6 +9,7 @@ import 'package:http/io_client.dart';
 import 'roommate.dart';
 import 'config.dart';
 import 'dorm_stay_service.dart';
+import 'error_messages.dart';
 import 'user_storage_service.dart';
 
 class AiRecommendation {
@@ -456,7 +457,7 @@ class AiMatchingService {
 
 /// AI 요청이 실패했을 때 던지는 예외. 화면에는 [toString]의 안내 문구만 보여준다.
 /// (자세한 원인 [detail]은 디버그 로그용이며 API 키는 가려져 있다)
-class AiRequestException implements Exception {
+class AiRequestException implements UserFacingException {
   final String detail;
   final int? statusCode;
   final bool isNetwork;
@@ -479,7 +480,7 @@ class AiRequestException implements Exception {
 }
 
 /// Gemini가 429(사용량 초과)로 거절했을 때 던지는 예외
-class AiRateLimitException implements Exception {
+class AiRateLimitException implements UserFacingException {
   final String detail;
 
   /// 시도한 모든 모델이 하루 한도를 다 썼는지 (true면 기다려도 오늘은 안 됨)

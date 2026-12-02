@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 
 import 'dorm_stay_service.dart';
+import 'error_messages.dart';
 import 'roommate.dart';
 
 class RegisteredUserProfile {
@@ -243,7 +244,7 @@ class ApplicationPeriod {
 
 /// 상대가 이미 수락한 신청을 확인 없이 취소하려 할 때 던진다.
 /// 화면은 확인 창을 띄운 뒤 confirmCancelAccepted: true로 다시 호출한다.
-class AcceptedRequestCancelException implements Exception {
+class AcceptedRequestCancelException implements UserFacingException {
   final String targetName;
 
   AcceptedRequestCancelException(this.targetName);
