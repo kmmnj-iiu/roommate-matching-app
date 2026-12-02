@@ -1250,6 +1250,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
   // 상대가 확정을 요청·승인·거절하면 바로 화면에 반영하기 위한 구독
   StreamSubscription<void>? _pairSub;
   Timer? _reloadDebounce;
+  bool _sending = false; // 쪽지 전송 중 (중복 전송 방지)
 
   @override
   void initState() {
@@ -1307,22 +1308,46 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
     });
   }
 
+  // 쪽지 보내기: 전송이 성공한 뒤에만 입력창을 비운다 (실패하면 쓴 글이 그대로 남음)
   Future<void> _sendMessage() async {
-    final text = _msgController.text.trim();
+    if (_sending) return;
+    final original = _msgController.text;
+    final text = original.trim();
     if (text.isEmpty) return;
-    _msgController.clear();
 
+    setState(() => _sending = true);
     try {
       await UserStorageService.sendChatMessage(
         myId: widget.myId,
         myName: widget.myName,
         partnerId: widget.partnerId,
         text: text,
-      );
-    } catch (e) {
+      ).timeout(const Duration(seconds: 15));
+      // 보내는 동안 글을 더 고쳤다면 지우지 않는다
+      if (mounted && _msgController.text == original) _msgController.clear();
+    } on TimeoutException {
+      // 오프라인이면 Firestore가 실패 대신 대기하므로, 15초가 지나면 안내만 하고 글은 남겨 둔다
+      // (연결이 돌아오면 늦게 전송될 수 있음)
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('쪽지 전송에 실패했습니다: $e')));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('전송이 확인되지 않았어요. 연결이 돌아오면 늦게 전송될 수 있으니, 잠시 뒤 대화에 나타나지 않으면 다시 보내 주세요.'),
+          ),
+        );
+    } catch (e) {
+      debugPrint('쪽지 전송 실패: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('쪽지를 보내지 못했어요. 인터넷 연결을 확인한 뒤 다시 보내 주세요. (쓴 글은 그대로 남아 있어요)'),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -1606,8 +1631,17 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    onPressed: _sendMessage,
-                    child: const Icon(Icons.send_rounded),
+                    onPressed: _sending ? null : _sendMessage,
+                    child: _sending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.send_rounded),
                   ),
                 ],
               ),
