@@ -370,6 +370,26 @@ class UserStorageService {
     }
   }
 
+  // 내가 처리해야 할 일의 수 (대시보드 쪽지 아이콘의 배지):
+  // 수락을 기다리는 받은 신청 + 상대가 보내 온 확정 요청(사람 수)
+  static Future<int> countActionNeeded() async {
+    final myId = _requireStudentId();
+    final lists = await Future.wait([getReceivedRequests(), getSentRequests()]);
+    final received = lists[0];
+    final sent = lists[1];
+    final pending = received
+        .where((r) => r.status == RequestStatus.pending)
+        .length;
+    final confirmFrom = {
+      for (final r in [...received, ...sent])
+        if (r.status == RequestStatus.accepted &&
+            r.confirmRequestedBy != null &&
+            r.confirmRequestedBy != myId)
+          r.confirmRequestedBy!,
+    };
+    return pending + confirmFrom.length;
+  }
+
   // 다른 학생이 나에게 보낸 신청 목록 (거절했거나 자동 종료된 신청은 제외)
   static Future<List<RoommateRequest>> getReceivedRequests() async {
     final myId = _requireStudentId();

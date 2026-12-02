@@ -5,6 +5,7 @@ import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/student/confirm_flow.dart';
 import 'package:dorm_mate/screens/student/request_actions.dart';
+import 'package:dorm_mate/screens/student/student_profile_sheet.dart';
 import 'package:dorm_mate/screens/student/roommate_chat_screen.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
@@ -226,55 +227,14 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     await _loadAllStatus();
   }
 
-  Widget _buildCandidateDetailSection(
-    String studentId, {
-    String? fallbackInfo,
-  }) {
-    final candidate = _candidateProfiles[studentId];
-
-    if (candidate == null) {
-      if (fallbackInfo != null && fallbackInfo.isNotEmpty) {
-        return Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            fallbackInfo,
-            style: const TextStyle(fontSize: 13, color: AppColors.muted),
-          ),
-        );
-      }
-      return const Padding(
-        padding: EdgeInsets.only(top: 6),
-        child: Text(
-          '등록된 상세 프로필 정보가 없습니다.',
-          style: TextStyle(fontSize: 12.5, color: AppColors.muted),
-        ),
-      );
+  // 학생 프로필을 모달로 보여준다 (신청 카드를 눌렀을 때)
+  void _openProfile(String studentId) {
+    final student = _candidateProfiles[studentId];
+    if (student == null) {
+      _showSnack('등록된 프로필 정보가 없어요.');
+      return;
     }
-
-    // 생활 정보는 접어 두고 한 줄 요약만 보여준다 (눌러서 펼침)
-    return FoldableCard(
-      inline: true,
-      title: '생활 정보',
-      summary: profileSummary(candidate),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ProfilePills(
-            profile: candidate,
-            leading: [candidate.dorm, '흡연 ${candidate.smoking}'],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '첫 수업: ${candidate.firstClass}',
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.muted,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
+    showStudentProfileSheet(context, student);
   }
 
   // 프로필을 등록하지 않은 상태로 들어온 경우
@@ -356,7 +316,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
       appBar: AppBar(
         titleSpacing: 8,
         title: const Text(
-          '룸메이트 신청 현황 · 쪽지함',
+          '쪽지함',
           style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w800,
@@ -508,20 +468,10 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               final isThisPartnerConfirmed =
                                   _confirmedPartner?.id == senderId;
 
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: isThisPartnerConfirmed
-                                        ? AppColors.blue
-                                        : AppColors.border,
-                                    width: isThisPartnerConfirmed ? 1.5 : 1,
-                                  ),
-                                ),
-                                child: Column(
+                              return _RequestCard(
+                               highlighted: isThisPartnerConfirmed,
+                               onTap: () => _openProfile(senderId),
+                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
@@ -530,21 +480,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                       children: [
                                         Row(
                                           children: [
-                                            CircleAvatar(
-                                              radius: 16,
-                                              backgroundColor:
-                                                  AppColors.lightBlue,
-                                              child: Text(
-                                                sender.isNotEmpty
-                                                    ? sender[0]
-                                                    : '?',
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                  color: AppColors.blue,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                            ),
+                                            _Avatar(name: sender),
                                             const SizedBox(width: 8),
                                             Text(
                                               isMutual
@@ -595,7 +531,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                         ),
                                       ],
                                     ),
-                                    _buildCandidateDetailSection(senderId),
                                     if (isMutual && !_isMatched && !_closed)
                                       Align(
                                         alignment: Alignment.centerRight,
@@ -800,41 +735,21 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   ? '상대방이 신청을 거절했습니다'
                                   : isAccepted
                                   ? (requestedBy == null
-                                        ? '상대방이 수락했어요 · 확정 요청을 보낼 수 있어요'
+                                        ? '상대방이 수락했어요'
                                         : requestedBy == _myId
-                                        ? '확정 요청을 보냈어요 · 상대방 승인 대기 중'
-                                        : '상대방이 확정을 요청했어요 · 승인하면 확정돼요')
-                                  : '상대방 응답 대기 중 · 수락하면 확정할 수 있어요';
+                                        ? '상대방 수락 대기 중..'
+                                        : '상대방이 확정을 요청했어요')
+                                  : '상대방 확정 대기 중..';
 
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: isThisPartnerConfirmed
-                                        ? AppColors.blue
-                                        : AppColors.border,
-                                    width: isThisPartnerConfirmed ? 1.5 : 1,
-                                  ),
-                                ),
-                                child: Column(
+                              return _RequestCard(
+                               highlighted: isThisPartnerConfirmed,
+                               onTap: () => _openProfile(targetId),
+                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
                                       children: [
-                                        CircleAvatar(
-                                          radius: 16,
-                                          backgroundColor: AppColors.lightBlue,
-                                          child: Text(
-                                            name.isNotEmpty ? name[0] : '?',
-                                            style: const TextStyle(
-                                              color: AppColors.blue,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
+                                        _Avatar(name: name),
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Column(
@@ -880,7 +795,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                           ),
                                       ],
                                     ),
-                                    _buildCandidateDetailSection(targetId),
                                     const SizedBox(height: 12),
                                     Row(
                                       children: [
@@ -930,6 +844,64 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// 신청 카드 한 장. 카드의 버튼이 아닌 곳을 누르면 [onTap](학생 프로필 모달)이 열린다
+class _RequestCard extends StatelessWidget {
+  final bool highlighted; // 최종 확정된 상대면 파란 테두리
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _RequestCard({
+    required this.highlighted,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppColors.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: highlighted ? AppColors.blue : AppColors.border,
+            width: highlighted ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.all(14), child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// 학생 이름 첫 글자 원
+class _Avatar extends StatelessWidget {
+  final String name;
+
+  const _Avatar({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    return CircleAvatar(
+      radius: 16,
+      backgroundColor: AppColors.lightBlue,
+      child: Text(
+        name.isNotEmpty ? name[0] : '?',
+        style: const TextStyle(
+          fontSize: 13,
+          color: AppColors.blue,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }

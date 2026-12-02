@@ -41,6 +41,7 @@ class _RecommendationDashboardScreenState
   ApplicationPeriod? _period; // 신청 기간 (불러오기 전에는 null)
   String _preference = MatchingPreference.choose;
   bool _savingPreference = false;
+  int _actionCount = 0; // 쪽지 아이콘 배지: 내가 처리해야 할 신청·확정 요청 수
 
   bool get _applicationClosed => _period != null && !_period!.isOpen;
 
@@ -59,9 +60,20 @@ class _RecommendationDashboardScreenState
         _period = period;
         _preference = preference;
       });
+      await _loadActionCount();
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = friendlyError(e));
+    }
+  }
+
+  // 배지 숫자만 못 불러온 것은 화면에 오류로 보여줄 정도가 아니라서 로그만 남긴다
+  Future<void> _loadActionCount() async {
+    try {
+      final count = await UserStorageService.countActionNeeded();
+      if (mounted) setState(() => _actionCount = count);
+    } catch (e) {
+      debugPrint('처리할 신청 수 불러오기 실패: $e');
     }
   }
 
@@ -302,6 +314,19 @@ class _RecommendationDashboardScreenState
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: '신청 현황 · 쪽지함',
+            onPressed: _loading ? null : _openStatus,
+            icon: Badge(
+              isLabelVisible: _actionCount > 0,
+              label: Text('$_actionCount'),
+              backgroundColor: AppColors.danger,
+              child: const Icon(
+                Icons.mail_outline_rounded,
+                color: AppColors.blue,
+              ),
+            ),
+          ),
           TextButton(
             onPressed: _loading ? null : _confirmClearProfile,
             child: const Text(
@@ -344,15 +369,6 @@ class _RecommendationDashboardScreenState
               const SizedBox(height: 14),
             ],
             _buildMatchingStatusPanel(),
-            const SizedBox(height: 14),
-            // 받은 신청 수락, 쪽지, 확정 요청·승인은 신청 현황에서
-            ActionTile(
-              icon: Icons.mark_email_unread_rounded,
-              label: '신청 현황 · 쪽지',
-              caption: '받은 신청 수락, 쪽지, 확정 요청',
-              highlighted: true,
-              onTap: _loading ? null : _openStatus,
-            ),
             const SizedBox(height: 14),
             // 내 프로필은 접어 두고 한 줄 요약만 보여준다
             FoldableCard(
