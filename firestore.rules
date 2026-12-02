@@ -12,6 +12,9 @@ service cloud.firestore {
       allow read, write: if request.auth != null;
       match /messages/{messageId} {
         allow read, create: if request.auth != null;
+        // 시연 기록 초기화(tools/demo_accounts.py reset)에서 쪽지를 지울 수 있도록 삭제 허용.
+        // 쪽지 수정은 계속 막는다 (보낸 내용이 바뀌지 않도록)
+        allow delete: if request.auth != null;
       }
     }
     match /matches/{name} {
