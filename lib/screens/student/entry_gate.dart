@@ -95,7 +95,7 @@ class _EntryGateState extends State<EntryGate> {
                 const Icon(
                   Icons.cloud_off_rounded,
                   size: 48,
-                  color: Color(0xFFE53935),
+                  color: AppColors.danger,
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -110,10 +110,6 @@ class _EntryGateState extends State<EntryGate> {
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.blue,
-                    foregroundColor: Colors.white,
-                  ),
                   onPressed: _checkRegistration,
                   child: const Text('다시 시도'),
                 ),

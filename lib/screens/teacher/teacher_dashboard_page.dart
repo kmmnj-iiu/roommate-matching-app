@@ -70,10 +70,6 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
               child: const Text('취소'),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.blue,
-                foregroundColor: Colors.white,
-              ),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('미리 보기'),
             ),
@@ -143,10 +139,6 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
             child: const Text('닫기'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.blue,
-              foregroundColor: Colors.white,
-            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('다시 시도'),
           ),
@@ -265,7 +257,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
               _statTile(
                 '배정 대상',
                 '${o.unmatched.length}명',
-                const Color(0xFFF57C00),
+                AppColors.caution,
               ),
             ],
           ),
@@ -293,7 +285,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
                         fontWeight: FontWeight.w800,
                         color: o.period.isOpen
                             ? AppColors.blue
-                            : const Color(0xFFF57C00),
+                            : AppColors.caution,
                       ),
                     ),
                   ],
@@ -312,7 +304,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
                     '마감 후에 실행하는 것을 권장해요. 마감일은 Firebase 콘솔의 settings/application에서 바꿀 수 있어요.',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFFF57C00),
+                      color: AppColors.caution,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -491,8 +483,6 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
             ],
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.blue,
-                foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(54),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

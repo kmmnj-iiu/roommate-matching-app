@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
-import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 룸메이트 신청 보내기/취소 (추천 결과·친구 신청·신청 현황 화면 공용).
 ///
@@ -40,10 +39,6 @@ Future<Set<String>?> toggleRoommateRequest(
             child: const Text('그대로 두기'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.blue,
-              foregroundColor: Colors.white,
-            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('신청 취소'),
           ),

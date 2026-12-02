@@ -128,7 +128,7 @@ class _RecommendationDashboardScreenState
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFE53935),
+              backgroundColor: AppColors.danger,
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(ctx, true),
@@ -293,7 +293,7 @@ class _RecommendationDashboardScreenState
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: _applicationClosed
-                          ? const Color(0xFFF57C00)
+                          ? AppColors.caution
                           : AppColors.blue,
                     ),
                   ),
@@ -309,23 +309,10 @@ class _RecommendationDashboardScreenState
           ),
           const SizedBox(height: 14),
           if (_applicationClosed)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.warning,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Text(
-                '신청 기간이 끝났어요. 아직 룸메이트가 정해지지 않았다면 '
-                '기숙사에서 AI로 생활패턴이 잘 맞는 룸메이트를 배정해 드려요.',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                  height: 1.45,
-                ),
-              ),
+            const WarningBanner(
+              '신청 기간이 끝났어요. 아직 룸메이트가 정해지지 않았다면 '
+              '기숙사에서 AI로 생활패턴이 잘 맞는 룸메이트를 배정해 드려요.',
+              lineHeight: 1.45,
             )
           else ...[
             ChoiceTiles<String>(
@@ -418,21 +405,7 @@ class _RecommendationDashboardScreenState
             ),
             const SizedBox(height: 18),
             if (_error != null) ...[
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.warning,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text,
-                  ),
-                ),
-              ),
+              WarningBanner(_error!),
               const SizedBox(height: 14),
             ],
             _buildMatchingStatusPanel(),
@@ -562,8 +535,6 @@ class _RecommendationDashboardScreenState
           top: false,
           child: FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.blue,
-              foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(54),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

@@ -166,21 +166,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
           ),
           const SizedBox(height: 18),
           if (_applicationClosed) ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.warning,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                '신청 기간이 끝나 새 신청은 할 수 없어요 (마감: ${_period!.deadlineText}).',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
+            WarningBanner('신청 기간이 끝나 새 신청은 할 수 없어요 (마감: ${_period!.deadlineText}).'),
             const SizedBox(height: 14),
           ],
           Row(
@@ -199,8 +185,6 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
               const SizedBox(width: 8),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.blue,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size(64, 50),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -227,21 +211,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
           ),
           const SizedBox(height: 16),
           if (_error != null) ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.warning,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                _error!,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
+            WarningBanner(_error!),
             const SizedBox(height: 14),
           ],
           if (_searched && _results.isEmpty && _error == null)
@@ -335,7 +305,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
               if (isLiked && !isMatched)
                 const Icon(
                   Icons.favorite_rounded,
-                  color: Color(0xFFE53935),
+                  color: AppColors.danger,
                   size: 20,
                 ),
             ],
@@ -349,7 +319,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
               '같은 동이어야 룸메이트가 될 수 있으니, 한 명이 [내 정보 수정]에서 희망 동을 맞춘 뒤 신청해 주세요.',
               style: const TextStyle(
                 fontSize: 12.5,
-                color: Color(0xFFE53935),
+                color: AppColors.danger,
                 fontWeight: FontWeight.w600,
                 height: 1.45,
               ),
@@ -360,7 +330,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
               '흡연 여부가 서로 달라요. 신청은 할 수 있지만, 생활 방식을 미리 이야기해 보세요.',
               style: TextStyle(
                 fontSize: 12.5,
-                color: Color(0xFFF57C00),
+                color: AppColors.caution,
                 fontWeight: FontWeight.w600,
                 height: 1.45,
               ),
@@ -382,8 +352,6 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
                   )
                 : FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.blue,
-                      foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(46),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

@@ -33,6 +33,14 @@ class RoommateApp extends StatelessWidget {
       title: '룸핏',
       debugShowCheckedModeBanner: false,
       theme: baseTheme.copyWith(
+        // 채워진 버튼(FilledButton)은 기본이 파란 배경 + 흰 글자.
+        // 다른 색이 필요한 버튼(연한 파랑 tonal, 빨간 초기화 등)만 화면에서 따로 지정한다
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.blue,
+            foregroundColor: Colors.white,
+          ),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: AppColors.background,
           foregroundColor: AppColors.text,

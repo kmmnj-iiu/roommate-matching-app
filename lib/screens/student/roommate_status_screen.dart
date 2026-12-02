@@ -320,10 +320,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
             ),
             const SizedBox(height: 20),
             FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.blue,
-                foregroundColor: Colors.white,
-              ),
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('첫 화면으로 돌아가기'),
             ),
@@ -393,23 +389,14 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (_closed && !_isMatched) ...[
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.warning,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          '룸메이트 신청 기간이 끝났습니다 (마감: ${_period!.deadlineText}).\n'
-                          '새 신청·수락·확정은 할 수 없고, 아직 룸메이트가 정해지지 않은 학생은 '
-                          '기숙사에서 AI로 매칭합니다. 쪽지는 계속 볼 수 있어요.',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.text,
-                            height: 1.45,
-                          ),
-                        ),
+                      WarningBanner(
+                        '룸메이트 신청 기간이 끝났습니다 (마감: ${_period!.deadlineText}).\n'
+                        '새 신청·수락·확정은 할 수 없고, 아직 룸메이트가 정해지지 않은 학생은 '
+                        '기숙사에서 AI로 매칭합니다. 쪽지는 계속 볼 수 있어요.',
+                        fontSize: 13,
+                        padding: 16,
+                        radius: 16,
+                        lineHeight: 1.45,
                       ),
                       const SizedBox(height: 18),
                     ],
@@ -460,8 +447,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               width: double.infinity,
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.blue,
-                                  foregroundColor: Colors.white,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -490,7 +475,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                             children: [
                               const Icon(
                                 Icons.notifications_active_rounded,
-                                color: Color(0xFFFF8F00),
+                                color: AppColors.notice,
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
@@ -608,9 +593,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                 ? AppColors.lightBlue
                                                 : (isAccepted
                                                       ? AppColors.lightBlue
-                                                      : const Color(
-                                                          0xFFFFF8E1,
-                                                        )),
+                                                      : AppColors.cautionLight),
                                             borderRadius: BorderRadius.circular(
                                               8,
                                             ),
@@ -631,9 +614,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                   ? AppColors.blue
                                                   : (isAccepted
                                                         ? AppColors.blue
-                                                        : const Color(
-                                                            0xFFF57C00,
-                                                          )),
+                                                        : AppColors.caution),
                                             ),
                                           ),
                                         ),
@@ -671,10 +652,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                           const SizedBox(width: 8),
                                           Expanded(
                                             child: FilledButton.icon(
-                                              style: FilledButton.styleFrom(
-                                                backgroundColor: AppColors.blue,
-                                                foregroundColor: Colors.white,
-                                              ),
                                               onPressed: (_isMatched || _closed)
                                                   ? null
                                                   : () =>
@@ -717,10 +694,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: FilledButton.icon(
-                                              style: FilledButton.styleFrom(
-                                                backgroundColor: AppColors.blue,
-                                                foregroundColor: Colors.white,
-                                              ),
                                               onPressed:
                                                   (_isMatched ||
                                                       (_closed &&
@@ -917,7 +890,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                       ? AppColors.blue
                                                       : (isRejected ||
                                                             isClosedRequest)
-                                                      ? const Color(0xFFE53935)
+                                                      ? AppColors.danger
                                                       : AppColors.muted,
                                                   fontWeight: FontWeight.w600,
                                                 ),
@@ -963,10 +936,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: FilledButton.icon(
-                                            style: FilledButton.styleFrom(
-                                              backgroundColor: AppColors.blue,
-                                              foregroundColor: Colors.white,
-                                            ),
                                             onPressed: canConfirm
                                                 ? () => _confirmPartnerDirectly(
                                                     targetId,

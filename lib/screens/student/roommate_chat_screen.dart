@@ -223,8 +223,6 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                   )
                 : FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.blue,
-                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 8,
@@ -421,8 +419,6 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                   const SizedBox(width: 8),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.blue,
-                      foregroundColor: Colors.white,
                       minimumSize: const Size(56, 50),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),

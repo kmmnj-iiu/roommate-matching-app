@@ -137,7 +137,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFEFEF),
+                    color: AppColors.dangerLight,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Row(
@@ -146,7 +146,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       const Icon(
                         Icons.favorite_rounded,
                         size: 14,
-                        color: Color(0xFFE53935),
+                        color: AppColors.danger,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -154,7 +154,7 @@ class _ResultScreenState extends State<ResultScreen> {
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFE53935),
+                          color: AppColors.danger,
                         ),
                       ),
                     ],
@@ -183,20 +183,11 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           if (UserStorageService.useSeedData) ...[
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.warning,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                '테스트 모드: 샘플 학생이 함께 추천돼요. 샘플 학생에게는 신청할 수 없어요.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
+            const WarningBanner(
+              '테스트 모드: 샘플 학생이 함께 추천돼요. 샘플 학생에게는 신청할 수 없어요.',
+              fontSize: 12.5,
+              padding: 12,
+              radius: 12,
             ),
           ],
           const SizedBox(height: 20),
@@ -518,8 +509,8 @@ class _LikeActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const heartRed = Color(0xFFE53935);
-    const heartBg = Color(0xFFFFEFEF);
+    const heartRed = AppColors.danger;
+    const heartBg = AppColors.dangerLight;
 
     return Material(
       color: isLiked ? heartBg : AppColors.background,

@@ -44,10 +44,6 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
             child: const Text('취소'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.blue,
-              foregroundColor: Colors.white,
-            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('확정'),
           ),
@@ -156,8 +152,6 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
           top: false,
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.blue,
-              foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(54),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -226,8 +220,8 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
     final scoreColor = score >= 80
         ? AppColors.blue
         : score >= 65
-        ? const Color(0xFFF57C00)
-        : const Color(0xFFE53935);
+        ? AppColors.caution
+        : AppColors.danger;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -289,7 +283,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                       p.warning!,
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFFF57C00),
+                        color: AppColors.caution,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

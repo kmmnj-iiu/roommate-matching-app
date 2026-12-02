@@ -105,8 +105,6 @@ class WelcomeScreen extends StatelessWidget {
               const Spacer(flex: 4),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.blue,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(56),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),

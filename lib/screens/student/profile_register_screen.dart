@@ -261,21 +261,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_error != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppColors.warning,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        _error!,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.text,
-                        ),
-                      ),
-                    ),
+                    WarningBanner(_error!),
                     const SizedBox(height: 14),
                   ],
                   if (_step == 0) _buildStep1(),
@@ -943,8 +929,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
               flex: 2,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.blue,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(52),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

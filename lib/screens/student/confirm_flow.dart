@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
-import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 확정 버튼 문구: 요청 전 '확정 요청' / 내가 요청함 '요청 취소' / 상대가 요청함 '확정 승인'
 String confirmButtonLabel({
@@ -73,10 +72,6 @@ Future<bool> handleRoommateConfirm({
             child: const Text('계속 기다리기'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.blue,
-              foregroundColor: Colors.white,
-            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('요청 취소'),
           ),
@@ -122,10 +117,6 @@ Future<bool> handleRoommateConfirm({
           ),
           if (!closed)
             FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.blue,
-                foregroundColor: Colors.white,
-              ),
               onPressed: () => Navigator.pop(ctx, 'approve'),
               child: const Text('승인하고 확정'),
             ),
@@ -202,10 +193,6 @@ Future<bool> handleRoommateConfirm({
           child: const Text('취소'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.blue,
-            foregroundColor: Colors.white,
-          ),
           onPressed: () => Navigator.pop(ctx, true),
           child: const Text('확정 요청 보내기'),
         ),

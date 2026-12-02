@@ -13,7 +13,13 @@ class AppColors {
   static const muted = Color(0xFF667085);
   static const border = Color(0xFFE4E7EC);
   static const teal = Color(0xFF0F766E);
-  static const warning = Color(0xFFFFF4E5);
+  static const warning = Color(0xFFFFF4E5); // 주의 박스 배경
+
+  static const danger = Color(0xFFE53935); // 오류·거절·하트 (빨강)
+  static const dangerLight = Color(0xFFFFEFEF); // 하트 배경
+  static const caution = Color(0xFFF57C00); // 주의 문구·대기 상태 (주황)
+  static const cautionLight = Color(0xFFFFF8E1); // 대기 상태 배지 배경
+  static const notice = Color(0xFFFF8F00); // 알림 아이콘
 }
 
 class WhitePanel extends StatelessWidget {
@@ -153,6 +159,46 @@ class ProfilePills extends StatelessWidget {
         InfoPill(text: '잠귀예민 ${r.lightSleeper}'),
         InfoPill(text: '코골이 ${r.snoring}'),
       ],
+    );
+  }
+}
+
+
+/// 노란 주의 박스 (마감 안내, 오류 안내 등). 글자 크기·여백만 화면에 맞게 바꿔 쓴다
+class WarningBanner extends StatelessWidget {
+  final String text;
+  final double fontSize;
+  final double padding;
+  final double radius;
+  final double? lineHeight;
+
+  const WarningBanner(
+    this.text, {
+    super.key,
+    this.fontSize = 13.5,
+    this.padding = 14,
+    this.radius = 14,
+    this.lineHeight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(padding),
+      decoration: BoxDecoration(
+        color: AppColors.warning,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          color: AppColors.text,
+          height: lineHeight,
+        ),
+      ),
     );
   }
 }

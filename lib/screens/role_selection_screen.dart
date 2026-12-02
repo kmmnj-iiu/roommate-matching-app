@@ -89,8 +89,6 @@ class RoleSelectionScreen extends StatelessWidget {
               // 학생 시작 버튼
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.blue,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(54),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
