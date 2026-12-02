@@ -80,7 +80,7 @@ class _NicknameScreenState extends State<NicknameScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                '룸핏에서 쓸\n닉네임을 정해 주세요',
+                'Dorm Mate에서 쓸\n닉네임을 정해 주세요',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,

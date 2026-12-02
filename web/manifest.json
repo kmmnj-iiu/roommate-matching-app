@@ -1,6 +1,6 @@
 {
-    "name": "dorm_mate",
-    "short_name": "dorm_mate",
+    "name": "Dorm Mate",
+    "short_name": "Dorm Mate",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

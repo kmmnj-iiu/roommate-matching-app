@@ -65,7 +65,7 @@ class RoleSelectionScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               const Text(
-                '나와 딱 맞는\n기숙사 룸메이트, 룸핏',
+                '나와 딱 맞는\n기숙사 룸메이트, Dorm Mate',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 28,

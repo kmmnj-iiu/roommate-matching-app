@@ -30,7 +30,7 @@ class RoommateApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: '룸핏',
+      title: 'Dorm Mate',
       debugShowCheckedModeBanner: false,
       theme: baseTheme.copyWith(
         // 채워진 버튼(FilledButton)은 기본이 파란 배경 + 흰 글자.

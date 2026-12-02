@@ -1,4 +1,4 @@
-# 룸핏 (dorm_mate)
+# Dorm Mate (dorm_mate)
 
 기숙사 룸메이트 매칭 앱입니다. 생활패턴과 생활습관을 바탕으로 AI(Gemini)가 룸메이트 궁합을 평가합니다.
 

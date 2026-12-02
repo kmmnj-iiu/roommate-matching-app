@@ -256,7 +256,7 @@ class _RecommendationDashboardScreenState
             Icon(Icons.meeting_room_outlined, color: AppColors.blue),
             SizedBox(width: 8),
             Text(
-              '룸핏',
+              'Dorm Mate',
               style: TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.w800,

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-룸핏 (dorm_mate): a Flutter app for dormitory roommate matching. UI strings, comments and the AI prompt are in Korean — keep new user-facing text in Korean. There are two roles, chosen on `RoleSelectionScreen` (`lib/screens/role_selection_screen.dart`): **student** (register a lifestyle profile, get AI-ranked roommate recommendations, send roommate requests) and **teacher** (an auto-pairing dashboard for students who have not applied).
+Dorm Mate (dorm_mate, formerly 룸핏): a Flutter app for dormitory roommate matching. UI strings, comments and the AI prompt are in Korean — keep new user-facing text in Korean. There are two roles, chosen on `RoleSelectionScreen` (`lib/screens/role_selection_screen.dart`): **student** (register a lifestyle profile, get AI-ranked roommate recommendations, send roommate requests) and **teacher** (an auto-pairing dashboard for students who have not applied).
 
 ## Commands
 
