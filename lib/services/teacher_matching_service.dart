@@ -1,17 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../student/ai_matching_service.dart';
-import '../student/dorm_stay_service.dart';
-import '../student/error_messages.dart' as messages;
-import '../student/roommate.dart';
-import '../student/user_storage_service.dart';
-import 'max_weight_matching.dart';
+import 'package:dorm_mate/models/roommate.dart';
+import 'package:dorm_mate/models/student_models.dart';
+import 'package:dorm_mate/services/ai_matching_service.dart';
+import 'package:dorm_mate/services/dorm_stay_service.dart';
+import 'package:dorm_mate/services/error_messages.dart' as messages;
+import 'package:dorm_mate/services/gemini_client.dart';
+import 'package:dorm_mate/services/max_weight_matching.dart';
+import 'package:dorm_mate/services/user_storage_service.dart';
 
 /// 선생님 화면에서 다루는 학생 한 명 (프로필 + 매칭 방식 + 습관 우선순위)
 class TeacherStudent {
@@ -534,7 +535,7 @@ class TeacherMatchingService {
 ''';
 
     final wanted = {for (final p in pairIds) _pairKey(p[0], p[1])};
-    return AiMatchingService.generateJson(
+    return GeminiClient.generateJson(
       prompt,
       (json) {
         final scores = <String, _PairScore>{};

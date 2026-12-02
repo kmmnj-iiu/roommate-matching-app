@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'clean_ui.dart';
-import 'user_storage_service.dart';
+import 'package:dorm_mate/models/student_models.dart';
+import 'package:dorm_mate/services/user_storage_service.dart';
+import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 룸메이트 신청 보내기/취소 (추천 결과·친구 신청·신청 현황 화면 공용).
 ///

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'ai_matching_service.dart';
-import 'clean_ui.dart';
-import 'error_messages.dart';
-import 'request_actions.dart';
-import 'user_storage_service.dart';
+
+import 'package:dorm_mate/screens/student/request_actions.dart';
+import 'package:dorm_mate/services/ai_matching_service.dart';
+import 'package:dorm_mate/services/error_messages.dart';
+import 'package:dorm_mate/services/user_storage_service.dart';
+import 'package:dorm_mate/ui/clean_ui.dart';
 
 class ResultScreen extends StatefulWidget {
   final AiMatchResponse response;

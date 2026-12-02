@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../student/clean_ui.dart';
-import '../student/user_storage_service.dart';
-import 'teacher_matching_service.dart';
-import 'teacher_result_page.dart';
+import 'package:dorm_mate/screens/teacher/teacher_result_page.dart';
+import 'package:dorm_mate/services/teacher_matching_service.dart';
+import 'package:dorm_mate/services/user_storage_service.dart';
+import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 생활관 관리자 대시보드: 남은 학생 현황 → AI 최적 매칭 실행
 class TeacherDashboardPage extends StatefulWidget {

@@ -1,11 +1,10 @@
 import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import 'ai_matching_service.dart';
-import 'roommate.dart';
+import 'package:dorm_mate/models/roommate.dart';
+import 'package:dorm_mate/services/gemini_client.dart';
 
 /// AI가 GPS 기록을 보고 판단한 한 학생의 기숙사 체류 결과
 class StayAnalysis {
@@ -268,7 +267,7 @@ class DormStayService {
 ''';
 
     const levels = {'거의 없음', '중간', '많음'};
-    return AiMatchingService.generateJson(
+    return GeminiClient.generateJson(
       prompt,
       (json) {
         final out = <String, StayAnalysis>{};

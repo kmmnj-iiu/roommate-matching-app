@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../student/clean_ui.dart';
-import 'teacher_matching_service.dart';
+import 'package:dorm_mate/services/teacher_matching_service.dart';
+import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// AI 일괄 매칭 결과 확인 → 확정할 쌍 선택 → 저장
 /// 확정에 성공하면 true를 돌려주며 닫힌다 (대시보드가 새로고침)

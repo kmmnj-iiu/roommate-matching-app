@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'clean_ui.dart';
-import 'user_storage_service.dart';
+import 'package:dorm_mate/services/user_storage_service.dart';
+import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 학번 + 비밀번호로 로그인하거나 처음 가입하는 화면
 class StudentLoginScreen extends StatefulWidget {

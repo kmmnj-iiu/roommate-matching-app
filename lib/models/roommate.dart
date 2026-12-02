@@ -1,3 +1,4 @@
+
 class Roommate {
   /// 샘플(시드) 학생의 학번 접두사. 실제 학번은 숫자만 허용하므로 겹치지 않는다.
   /// STU_: GPS 가상 데이터(dorm_geofence_101_60students_2026_1sem.csv)의 학생 60명

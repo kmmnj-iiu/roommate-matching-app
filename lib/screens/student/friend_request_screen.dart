@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'clean_ui.dart';
-import 'error_messages.dart';
-import 'request_actions.dart';
-import 'roommate.dart';
-import 'user_storage_service.dart';
+import 'package:dorm_mate/models/roommate.dart';
+import 'package:dorm_mate/models/student_models.dart';
+import 'package:dorm_mate/screens/student/request_actions.dart';
+import 'package:dorm_mate/services/error_messages.dart';
+import 'package:dorm_mate/services/user_storage_service.dart';
+import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 원하는 친구가 있는 학생이 학번 또는 이름으로 친구를 찾아 직접 룸메이트를 신청하는 화면
 class FriendRequestScreen extends StatefulWidget {

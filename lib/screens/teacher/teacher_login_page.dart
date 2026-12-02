@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../student/clean_ui.dart';
-import 'teacher_dashboard_page.dart';
-import 'teacher_matching_service.dart';
+import 'package:dorm_mate/screens/teacher/teacher_dashboard_page.dart';
+import 'package:dorm_mate/services/teacher_matching_service.dart';
+import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 생활관 관리자(선생님) 로그인 — 데모용 관리자 코드로 들어간다
 class TeacherLoginPage extends StatefulWidget {
