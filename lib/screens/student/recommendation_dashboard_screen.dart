@@ -8,6 +8,8 @@ import 'package:dorm_mate/services/ai_matching_service.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
+import 'package:dorm_mate/ui/profile_widgets.dart';
+import 'package:dorm_mate/models/profile_constants.dart';
 
 /// 3. 등록 완료 학생 사용자가 바로 만나는 AI 룸메이트 추천 홈 화면
 class RecommendationDashboardScreen extends StatefulWidget {
@@ -370,51 +372,10 @@ class _RecommendationDashboardScreenState
             ],
             _buildMatchingStatusPanel(),
             const SizedBox(height: 14),
-            // 내 프로필은 접어 두고 한 줄 요약만 보여준다
-            FoldableCard(
-              title: '내 프로필',
-              icon: Icons.badge_outlined,
-              summary:
-                  '${u.dorm} · ${u.smoking == 'O' ? '흡연' : '비흡연'} · '
-                  '취침 ${u.sleep} · 기상 ${u.wake}',
-              trailing: IconButton(
-                tooltip: '내 정보 수정',
-                visualDensity: VisualDensity.compact,
-                onPressed: _loading ? null : _editProfile,
-                icon: const Icon(
-                  Icons.edit_outlined,
-                  size: 19,
-                  color: AppColors.blue,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ProfilePills(
-                    profile: u.toRoommate(),
-                    leading: ['학번 ${u.studentId}', u.dorm, '흡연 ${u.smoking}'],
-                    stayText: 'GPS 자동 분석',
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    '첫 수업: ${u.firstClass}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.muted,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '중요 습관: ${u.rank3Priorities.take(3).join(' > ')}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.blue,
-                    ),
-                  ),
-                ],
-              ),
+            // 내 프로필: 접혀 있을 때는 머리만, 누르면 생활패턴·생활습관까지 펼쳐진다
+            _MyProfileCard(
+              profile: u,
+              onEdit: _loading ? null : _editProfile,
             ),
           ],
         ),
@@ -462,6 +423,61 @@ class _RecommendationDashboardScreenState
                   ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 대시보드의 내 프로필 펼침 카드. 학생 프로필 모달과 같은 조각(profile_widgets.dart)으로 그린다.
+/// 접혀 있을 때는 프로필 머리만, 펼치면 생활패턴·요일별 첫 수업·생활습관·중요 순위까지 보인다.
+class _MyProfileCard extends StatelessWidget {
+  final RegisteredUserProfile profile;
+  final VoidCallback? onEdit;
+
+  const _MyProfileCard({required this.profile, required this.onEdit});
+
+  @override
+  Widget build(BuildContext context) {
+    final me = profile.toRoommate();
+    return FoldableCard(
+      header: ProfileHeaderRow(
+        name: profile.name,
+        avatarRadius: 24,
+        pills: [
+          '학번 ${profile.studentId}',
+          profile.dorm,
+          profile.smoking == 'O' ? '흡연' : '비흡연',
+        ],
+        trailing: IconButton(
+          tooltip: '내 정보 수정',
+          onPressed: onEdit,
+          icon: const Icon(Icons.edit_outlined, color: AppColors.blue),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('생활패턴'),
+          const SizedBox(height: 10),
+          PatternTiles(student: me, stayText: 'GPS 자동 분석'),
+          const SizedBox(height: 10),
+          WeekdayClassRow(
+            classes: [
+              for (final v in profile.dailyFirstClasses) firstClassLabel(v),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const SectionTitle('생활습관'),
+          const SizedBox(height: 10),
+          HabitGrid(student: me),
+          const SizedBox(height: 14),
+          const Text(
+            '중요하게 여기는 순서',
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+          const SizedBox(height: 8),
+          PriorityChips(priorities: profile.rank3Priorities),
+        ],
       ),
     );
   }

@@ -124,45 +124,6 @@ class InfoPill extends StatelessWidget {
   }
 }
 
-/// 학생의 생활 정보(취침·기상·체류·생활습관)를 알약 모양으로 나열한다 (여러 화면 공용).
-/// [leading]은 앞에 붙일 항목(학번·동 등), [stayText]는 체류 표시를 바꿀 때 쓴다.
-class ProfilePills extends StatelessWidget {
-  final Roommate profile;
-  final List<String> leading;
-  final String? stayText;
-  final double spacing;
-
-  const ProfilePills({
-    super.key,
-    required this.profile,
-    this.leading = const [],
-    this.stayText,
-    this.spacing = 6,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final r = profile;
-    return Wrap(
-      spacing: spacing,
-      runSpacing: spacing,
-      children: [
-        for (final text in leading) InfoPill(text: text),
-        InfoPill(text: '취침 ${r.sleep}'),
-        InfoPill(text: '기상 ${r.wake}'),
-        InfoPill(text: '체류 ${stayText ?? r.stayLabel}'),
-        InfoPill(text: '음주 주 ${r.drinkingPerWeek}회'),
-        InfoPill(text: '청소 주 ${r.cleaningPerWeek}회'),
-        InfoPill(text: '식사 ${r.eatInRoom}'),
-        InfoPill(text: '통화 ${r.callInRoom}'),
-        InfoPill(text: '잠귀예민 ${r.lightSleeper}'),
-        InfoPill(text: '코골이 ${r.snoring}'),
-      ],
-    );
-  }
-}
-
-
 /// 노란 주의 박스 (마감 안내, 오류 안내 등). 글자 크기·여백만 화면에 맞게 바꿔 쓴다
 class WarningBanner extends StatelessWidget {
   final String text;
@@ -206,6 +167,9 @@ class WarningBanner extends StatelessWidget {
 /// [inline]이 true면 다른 카드 안에 넣는 작은 상자 모양, false면 독립된 흰 카드 모양.
 class FoldableCard extends StatefulWidget {
   final String title;
+
+  /// 제목·요약 글자 대신 머리에 보여줄 위젯 (예: 프로필 머리). 있으면 [title]·[summary]·[icon]은 쓰지 않는다
+  final Widget? header;
   final String? summary; // 접혀 있을 때만 보이는 한 줄 요약
   final IconData? icon;
   final Widget? trailing; // 제목 오른쪽 (예: 수정 버튼)
@@ -215,7 +179,8 @@ class FoldableCard extends StatefulWidget {
 
   const FoldableCard({
     super.key,
-    required this.title,
+    this.title = '',
+    this.header,
     required this.child,
     this.summary,
     this.icon,
@@ -243,12 +208,12 @@ class _FoldableCardState extends State<FoldableCard> {
             : const EdgeInsets.fromLTRB(18, 14, 10, 14),
         child: Row(
           children: [
-            if (widget.icon != null) ...[
+            if (widget.icon != null && widget.header == null) ...[
               Icon(widget.icon, size: inline ? 17 : 20, color: AppColors.blue),
               const SizedBox(width: 8),
             ],
             Expanded(
-              child: Column(
+              child: widget.header ?? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
