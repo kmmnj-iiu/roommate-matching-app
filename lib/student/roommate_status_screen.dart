@@ -306,7 +306,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
             const SizedBox(height: 8),
             const Text(
               '룸메이트 신청과 쪽지는 학번으로 로그인하고 프로필을 등록한 학생만 이용할 수 있습니다.\n'
-              '첫 화면의 [학생으로 시작하기]에서 로그인과 프로필 등록을 마친 뒤 다시 들어와 주세요.',
+              '[학생으로 시작하기]에서 로그인과 프로필 등록을 마친 뒤 다시 들어와 주세요.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,

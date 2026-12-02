@@ -177,31 +177,6 @@ class RoleSelectionScreen extends StatelessWidget {
                 label: const Text('학생으로 시작하기'),
               ),
               const SizedBox(height: 10),
-              // [신규 추가] 룸메이트 신청 현황 및 쪽지함 버튼
-              FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.lightBlue,
-                  foregroundColor: AppColors.blue,
-                  minimumSize: const Size.fromHeight(54),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const RoommateStatusScreen(),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.mark_email_unread_rounded),
-                label: const Text('룸메이트 신청 현황 · 쪽지함'),
-              ),
-              const SizedBox(height: 10),
               // 선생님(관리자) 시작 버튼
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
@@ -259,11 +234,15 @@ class _EntryGateState extends State<EntryGate> {
     _checkRegistration();
   }
 
-  Future<void> _checkRegistration() async {
-    setState(() {
-      _checking = true;
-      _initError = null;
-    });
+  /// 로그인·프로필·확정 상태를 다시 확인한다.
+  /// [silent]가 true면 로딩 화면 없이 뒤에서 확인한다 (다른 화면에서 돌아올 때)
+  Future<void> _checkRegistration({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _checking = true;
+        _initError = null;
+      });
+    }
 
     if (!UserStorageService.isSignedIn) {
       setState(() {
@@ -368,13 +347,15 @@ class _EntryGateState extends State<EntryGate> {
         myId: _savedUser!.studentId,
         myName: _savedUser!.name,
         partner: _confirmedPartner!,
-        onReturnFromStatus: _checkRegistration,
+        onReturnFromStatus: () => _checkRegistration(silent: true),
         onSignedOut: _signOut,
       );
     }
 
     return RecommendationDashboardScreen(
       user: _savedUser!,
+      // 신청 현황에서 확정이 끝났을 수 있으니 돌아오면 상태를 다시 확인한다
+      onReturnFromStatus: () => _checkRegistration(silent: true),
       onProfileUpdated: (updated) {
         setState(() => _savedUser = updated);
       },
@@ -486,6 +467,25 @@ class MatchedHomeScreen extends StatelessWidget {
                 },
                 icon: const Icon(Icons.chat_bubble_outline_rounded),
                 label: Text('$partnerName님과 쪽지하기'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const RoommateStatusScreen(),
+                    ),
+                  );
+                  await onReturnFromStatus();
+                },
+                icon: const Icon(Icons.mark_email_unread_outlined),
+                label: const Text('룸메이트 신청 현황 · 쪽지함'),
               ),
               const SizedBox(height: 10),
               OutlinedButton(
@@ -1568,12 +1568,16 @@ class RecommendationDashboardScreen extends StatefulWidget {
   final VoidCallback onProfileCleared;
   final Future<void> Function() onSignedOut;
 
+  /// 신청 현황·쪽지함에서 돌아왔을 때 (그 사이 룸메이트가 확정됐을 수 있음)
+  final Future<void> Function() onReturnFromStatus;
+
   const RecommendationDashboardScreen({
     super.key,
     required this.user,
     required this.onProfileUpdated,
     required this.onProfileCleared,
     required this.onSignedOut,
+    required this.onReturnFromStatus,
   });
 
   @override
@@ -1642,6 +1646,15 @@ class _RecommendationDashboardScreenState
     } finally {
       if (mounted) setState(() => _savingPreference = false);
     }
+  }
+
+  Future<void> _openStatus() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const RoommateStatusScreen()),
+    );
+    // 그 사이 확정됐으면 EntryGate가 매칭 완료 화면으로 바꿔 준다
+    await widget.onReturnFromStatus();
+    if (mounted) await _loadMatchingStatus();
   }
 
   // 초기화: 확인을 받은 뒤 프로필과 나와 관련된 신청을 모두 지운다
@@ -1977,6 +1990,25 @@ class _RecommendationDashboardScreenState
             ],
             _buildMatchingStatusPanel(),
             const SizedBox(height: 14),
+            // 받은 신청 수락, 쪽지, 확정 요청·승인은 신청 현황·쪽지함에서
+            FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.lightBlue,
+                foregroundColor: AppColors.blue,
+                minimumSize: const Size.fromHeight(54),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: _loading ? null : _openStatus,
+              icon: const Icon(Icons.mark_email_unread_rounded),
+              label: const Text('룸메이트 신청 현황 · 쪽지함'),
+            ),
+            const SizedBox(height: 10),
             // 원하는 친구가 있는 학생은 학번/이름으로 찾아 바로 신청
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(

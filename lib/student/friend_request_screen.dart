@@ -411,7 +411,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
           if (isLiked && !isMatched) ...[
             const SizedBox(height: 8),
             const Text(
-              '신청을 보냈어요. 친구가 [룸메이트 신청 현황 · 쪽지함]에서 수락하면 최종 확정할 수 있어요.',
+              '신청을 보냈어요. 친구가 수락하면 홈의 [룸메이트 신청 현황 · 쪽지함]에서 확정 요청을 보낼 수 있어요.',
               style: TextStyle(
                 fontSize: 12,
                 color: AppColors.muted,
