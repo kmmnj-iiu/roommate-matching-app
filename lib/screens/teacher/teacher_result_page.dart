@@ -288,14 +288,21 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _studentBox(p.a)),
-                      const SizedBox(width: 8),
-                      Expanded(child: _studentBox(p.b)),
-                    ],
+                  // 두 학생의 전체 정보는 접어 두고 필요할 때 펼친다
+                  FoldableCard(
+                    inline: true,
+                    title: '두 학생 정보 비교',
+                    summary:
+                        '취침 ${p.a.profile.sleep} / ${p.b.profile.sleep} · '
+                        '체류 ${p.a.profile.stayInDorm} / ${p.b.profile.stayInDorm}',
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _studentBox(p.a)),
+                        const SizedBox(width: 8),
+                        Expanded(child: _studentBox(p.b)),
+                      ],
+                    ),
                   ),
                 ],
               ),

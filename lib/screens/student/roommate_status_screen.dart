@@ -251,27 +251,14 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
       );
     }
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
+    // 생활 정보는 접어 두고 한 줄 요약만 보여준다 (눌러서 펼침)
+    return FoldableCard(
+      inline: true,
+      title: '생활 정보',
+      summary: profileSummary(candidate),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '등록된 생활 패턴 정보',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.muted,
-            ),
-          ),
-          const SizedBox(height: 8),
           ProfilePills(
             profile: candidate,
             leading: [candidate.dorm, '흡연 ${candidate.smoking}'],
@@ -438,15 +425,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              '매칭이 확정되어 나와 상대방은 다른 학생의 추천 목록에서 제외되었습니다. 쪽지 기록은 아래에서 계속 확인할 수 있습니다.',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.text,
-                                height: 1.4,
-                              ),
-                            ),
                             const SizedBox(height: 12),
                             SizedBox(
                               width: double.infinity,
@@ -485,7 +463,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '받은 룸메이트 신청 알림 (${_receivedRequests.length}건)',
+                                '받은 신청 (${_receivedRequests.length}건)',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -494,15 +472,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            '다른 학생이 나에게 룸메이트를 신청한 내역입니다.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           if (_receivedRequests.isEmpty)
                             Container(
                               width: double.infinity,
@@ -754,7 +724,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '내가 신청한 룸메이트 현황 (${_visibleSent.length}명)',
+                                '보낸 신청 (${_visibleSent.length}명)',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -763,15 +733,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            '쪽지로 생활 패턴을 조율한 뒤 확정 요청을 보내세요. 상대방이 승인하면 최종 룸메이트로 확정됩니다.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           if (_visibleSent.isEmpty)
                             Container(
                               width: double.infinity,

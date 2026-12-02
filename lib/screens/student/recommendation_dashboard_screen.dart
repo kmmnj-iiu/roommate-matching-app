@@ -95,6 +95,15 @@ class _RecommendationDashboardScreenState
     }
   }
 
+  Future<void> _editProfile() async {
+    final updated = await Navigator.of(context).push<RegisteredUserProfile>(
+      MaterialPageRoute(
+        builder: (_) => ProfileRegisterScreen(initialProfile: widget.user),
+      ),
+    );
+    if (updated != null) widget.onProfileUpdated(updated);
+  }
+
   Future<void> _openStatus() async {
     await Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const RoommateStatusScreen()));
@@ -241,7 +250,7 @@ class _RecommendationDashboardScreenState
                 : '룸메이트 신청 마감: ${period.deadlineText}',
             style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           if (_applicationClosed)
             const WarningBanner(
               '신청 기간이 끝났어요. 아직 룸메이트가 정해지지 않았다면 '
@@ -259,18 +268,12 @@ class _RecommendationDashboardScreenState
                 if (!_loading && period != null) _changePreference(v);
               },
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
               _preference == MatchingPreference.auto
-                  ? '마감 후 기숙사에서 AI로 생활패턴이 잘 맞는 룸메이트를 배정해 드려요. '
-                        '그 전에도 추천을 보거나 받은 신청을 수락할 수 있어요.'
-                  : 'AI 추천을 보고 마음에 드는 학생에게 직접 신청하세요. '
-                        '마감까지 정해지지 않으면 기숙사에서 자동으로 매칭해 드려요.',
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppColors.muted,
-                height: 1.45,
-              ),
+                  ? '마감 후 기숙사에서 AI로 룸메이트를 배정해 드려요.'
+                  : '마감까지 못 정하면 기숙사에서 자동으로 매칭돼요.',
+              style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
             ),
           ],
         ],
@@ -329,111 +332,77 @@ class _RecommendationDashboardScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '안녕하세요, ${u.name}님!\n등록된 조건으로 바로 추천받을 수 있어요',
+              '안녕하세요, ${u.name}님!',
               style: const TextStyle(
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: FontWeight.w800,
                 color: AppColors.text,
-                height: 1.35,
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             if (_error != null) ...[
               WarningBanner(_error!),
               const SizedBox(height: 14),
             ],
             _buildMatchingStatusPanel(),
             const SizedBox(height: 14),
-            // 받은 신청 수락, 쪽지, 확정 요청·승인은 신청 현황·쪽지함에서
-            FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.lightBlue,
-                foregroundColor: AppColors.blue,
-                minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: _loading ? null : _openStatus,
-              icon: const Icon(Icons.mark_email_unread_rounded),
-              label: const Text('룸메이트 신청 현황 · 쪽지함'),
-            ),
-            const SizedBox(height: 10),
-            // 원하는 친구가 있는 학생은 학번/이름으로 찾아 바로 신청
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.text,
-                side: const BorderSide(color: AppColors.border, width: 1.3),
-                minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: _loading
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => FriendRequestScreen(me: u),
-                      ),
+            // 자주 쓰는 두 기능은 나란히 놓은 타일로 (한 화면에 다 보이도록)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: ActionTile(
+                      icon: Icons.mark_email_unread_rounded,
+                      label: '신청 현황 · 쪽지',
+                      caption: '수락·쪽지·확정',
+                      highlighted: true,
+                      onTap: _loading ? null : _openStatus,
                     ),
-              icon: const Icon(
-                Icons.person_search_rounded,
-                color: AppColors.blue,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ActionTile(
+                      icon: Icons.person_search_rounded,
+                      label: '친구에게 신청',
+                      caption: '학번·이름으로 찾기',
+                      onTap: _loading
+                          ? null
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => FriendRequestScreen(me: u),
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
               ),
-              label: const Text('원하는 친구가 있어요 · 학번/이름으로 신청'),
             ),
             const SizedBox(height: 14),
-            WhitePanel(
+            // 내 프로필은 접어 두고 한 줄 요약만 보여준다
+            FoldableCard(
+              title: '내 프로필',
+              icon: Icons.badge_outlined,
+              summary:
+                  '${u.dorm} · ${u.smoking == 'O' ? '흡연' : '비흡연'} · '
+                  '취침 ${u.sleep} · 기상 ${u.wake}',
+              trailing: IconButton(
+                tooltip: '내 정보 수정',
+                visualDensity: VisualDensity.compact,
+                onPressed: _loading ? null : _editProfile,
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  size: 19,
+                  color: AppColors.blue,
+                ),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        '내 등록 프로필 요약',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.text,
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: _loading
-                            ? null
-                            : () async {
-                                final updated = await Navigator.of(context)
-                                    .push<RegisteredUserProfile>(
-                                      MaterialPageRoute(
-                                        builder: (_) => ProfileRegisterScreen(
-                                          initialProfile: u,
-                                        ),
-                                      ),
-                                    );
-                                if (updated != null) {
-                                  widget.onProfileUpdated(updated);
-                                }
-                              },
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('내 정보 수정'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
                   ProfilePills(
                     profile: u.toRoommate(),
                     leading: ['학번 ${u.studentId}', u.dorm, '흡연 ${u.smoking}'],
                     stayText: 'GPS 자동 분석',
-                    spacing: 8,
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -444,11 +413,11 @@ class _RecommendationDashboardScreenState
                       height: 1.4,
                     ),
                   ),
-                  const Divider(height: 24, color: AppColors.border),
+                  const SizedBox(height: 6),
                   Text(
-                    '1순위 중요 습관: ${u.rank3Priorities.first} (외 ${u.rank3Priorities.length - 1}개 항목)',
+                    '중요 습관: ${u.rank3Priorities.take(3).join(' > ')}',
                     style: const TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.blue,
                     ),

@@ -45,6 +45,13 @@ class Roommate {
   static const unanalyzedStay = 'GPS 분석 전';
   static const noGpsStay = 'GPS 데이터 없음';
 
+  /// 좁은 칸에 쓰는 짧은 체류 표기 ('GPS 데이터 없음' → '기록 없음', 'GPS 분석 전' → '분석 전')
+  static String shortStay(String label) => switch (label) {
+    noGpsStay => '기록 없음',
+    unanalyzedStay => '분석 전',
+    _ => label,
+  };
+
   /// 화면·프롬프트용 체류 표시: '많음 (62%)'
   String get stayLabel =>
       stayRatio == null ? stayInDorm : '$stayInDorm (${stayRatio!.round()}%)';

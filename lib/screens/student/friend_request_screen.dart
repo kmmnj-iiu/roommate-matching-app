@@ -146,25 +146,10 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           const Text(
-            '룸메이트로 함께하고 싶은\n친구가 있나요?',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              color: AppColors.text,
-              height: 1.35,
-            ),
+            '학번이나 이름으로 친구를 찾아 신청하세요. 친구도 프로필을 등록해야 검색돼요.',
+            style: TextStyle(fontSize: 13.5, color: AppColors.muted, height: 1.45),
           ),
-          const SizedBox(height: 8),
-          const Text(
-            '친구의 학번이나 이름으로 찾아서 바로 신청하세요. '
-            '친구도 앱에 프로필을 등록해야 검색돼요.',
-            style: TextStyle(
-              fontSize: 14,
-              color: AppColors.muted,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           if (_applicationClosed) ...[
             WarningBanner('신청 기간이 끝나 새 신청은 할 수 없어요 (마감: ${_period!.deadlineText}).'),
             const SizedBox(height: 14),
@@ -310,13 +295,16 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
-          ProfilePills(profile: r),
+          FoldableCard(
+            inline: true,
+            title: '생활 정보',
+            summary: profileSummary(r),
+            child: ProfilePills(profile: r),
+          ),
           if (dormDiffers && !isMatched) ...[
             const SizedBox(height: 10),
             Text(
-              '희망 동이 달라요 (친구 ${r.dorm} / 나 ${me.dorm}). '
-              '같은 동이어야 룸메이트가 될 수 있으니, 한 명이 [내 정보 수정]에서 희망 동을 맞춘 뒤 신청해 주세요.',
+              '기숙사 동이 달라요 (친구 ${r.dorm} / 나 ${me.dorm}). 같은 동끼리만 신청할 수 있어요.',
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.danger,
@@ -327,7 +315,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
           ] else if (smokingDiffers && !isMatched) ...[
             const SizedBox(height: 10),
             const Text(
-              '흡연 여부가 서로 달라요. 신청은 할 수 있지만, 생활 방식을 미리 이야기해 보세요.',
+              '흡연 여부가 달라요. 신청 전에 미리 이야기해 보세요.',
               style: TextStyle(
                 fontSize: 12.5,
                 color: AppColors.caution,

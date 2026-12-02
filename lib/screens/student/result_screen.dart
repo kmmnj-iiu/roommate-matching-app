@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'package:dorm_mate/screens/student/recommendation_detail_sheet.dart';
 import 'package:dorm_mate/screens/student/request_actions.dart';
 import 'package:dorm_mate/services/ai_matching_service.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
-import 'package:dorm_mate/models/profile_constants.dart';
 import 'package:dorm_mate/models/student_models.dart';
 
 class ResultScreen extends StatefulWidget {
@@ -153,29 +153,28 @@ class _ResultScreenState extends State<ResultScreen> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
           Text(
-            '${widget.me.dorm} · ${widget.me.smoking == 'O' ? '흡연' : '비흡연'} 기준\nAI 룸메이트 추천 TOP ${list.length}',
+            'AI 추천 룸메이트 TOP ${list.length}',
             style: const TextStyle(
-              fontSize: 24,
+              fontSize: 22,
               fontWeight: FontWeight.w800,
               color: AppColors.text,
-              height: 1.35,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           const Text(
-            '마음에 드는 후보에게 하트를 눌러 룸메이트 신청을 보내보세요.',
-            style: TextStyle(fontSize: 14, color: AppColors.muted),
+            '카드를 누르면 추천 이유와 상세 비교를 볼 수 있어요.',
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           if (UserStorageService.useSeedData) ...[
             const SizedBox(height: 10),
             const WarningBanner(
-              '테스트 모드: 샘플 학생이 함께 추천돼요. 샘플 학생에게는 신청할 수 없어요.',
+              '테스트 모드',
               fontSize: 12.5,
               padding: 12,
               radius: 12,
             ),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           if (list.isEmpty)
             const WhitePanel(
               child: Text(
@@ -192,337 +191,32 @@ class _ResultScreenState extends State<ResultScreen> {
                 list[i].profile.studentId,
                 list[i].profile.name,
               ),
-              onTap: () => _openDetail(context, list[i]),
+              onTap: () => _openDetail(list[i], i + 1),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
           ],
         ],
       ),
     );
   }
 
-  void _openDetail(BuildContext context, AiRecommendation item) {
-    final p = item.profile;
-    final me = widget.me;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => StatefulBuilder(
-        builder: (modalContext, setModalState) {
-          final isLiked = _likedIds.contains(p.studentId);
-          return DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.85,
-            minChildSize: 0.55,
-            maxChildSize: 0.95,
-            builder: (_, scrollController) => ListView(
-              controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 36),
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            p.name,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.text,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${p.dorm} · ${p.smoking == 'O' ? '흡연' : '비흡연'} · 일치도 ${item.totalScore.toStringAsFixed(1)}점',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (p.isSample)
-                      const _SampleBadge()
-                    else
-                      _LikeActionButton(
-                        isLiked: isLiked,
-                        onPressed: () async {
-                          await _toggleLike(p.studentId, p.name);
-                          setModalState(() {});
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.lightBlue,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    item.reason,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      color: AppColors.text,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-                if (item.warnings.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.warning,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          '미리 조율할 부분',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.text,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        for (final c in item.warnings)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              '· $c',
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                color: AppColors.text,
-                                height: 1.45,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 22),
-                const Text(
-                  '나와 상세 비교',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _compareRow('취침 시간', me.sleep, p.sleep),
-                _compareRow('기상 시간', me.wake, p.wake),
-                _compareRow(
-                  '첫 수업 시간',
-                  _firstClassText(me.dailyFirstClasses),
-                  // 실제 가입 학생은 '수업 없음', 샘플은 '없음'으로 저장돼 있어 표기를 맞춘다
-                  p.firstClass.replaceAll(noClassText, '없음'),
-                ),
-                _compareRow(
-                  '기숙사 체류',
-                  widget.response.myStayLabel,
-                  p.stayLabel,
-                ),
-                _compareRow(
-                  '주간 음주',
-                  '주 ${me.drinkingPerWeek}회',
-                  '주 ${p.drinkingPerWeek}회',
-                ),
-                _compareRow(
-                  '주간 청소',
-                  '주 ${me.cleaningPerWeek}회',
-                  '주 ${p.cleaningPerWeek}회',
-                ),
-                _compareRow(
-                  '방 안 식사',
-                  _roomOptionLabel(me.eatInRoom),
-                  _roomOptionLabel(p.eatInRoom),
-                ),
-                _compareRow(
-                  '방 안 통화',
-                  _roomOptionLabel(me.callInRoom),
-                  _roomOptionLabel(p.callInRoom),
-                ),
-                _compareRow(
-                  '잠귀 예민',
-                  me.lightSleeper == 'O' ? '예민함' : '무던함',
-                  p.lightSleeper == 'O' ? '예민함' : '무던함',
-                ),
-                _compareRow(
-                  '코골이',
-                  me.snoring == 'O' ? '있음' : '없음',
-                  p.snoring == 'O' ? '있음' : '없음',
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  // 방 안 식사·통화 표기: 'X'·'O'·'상관없음' → 비허용·허용·상관없음 (나와 상대 모두 같은 말로)
-  String _roomOptionLabel(String v) {
-    if (v == 'X') return '비허용';
-    if (v == 'O') return '허용';
-    return '상관없음';
-  }
-
-  // 요일별 첫 수업: "월 09:00, 화 없음, ..."
-  String _firstClassText(List<String> daily) => [
-    for (var i = 0; i < daily.length && i < 5; i++)
-      '${weekdayShort[i]} ${isNoClass(daily[i]) ? '없음' : daily[i]}',
-  ].join(', ');
-
-  Widget _compareRow(String label, String mine, String theirs) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 82,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13.5,
-                color: AppColors.muted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              '나: $mine',
-              style: const TextStyle(fontSize: 13.5, color: AppColors.text),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '상대: $theirs',
-              style: const TextStyle(
-                fontSize: 13.5,
-                color: AppColors.blue,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
+  // 카드를 누르면 상세 시트를 연다 (신청 상태는 이 화면이 관리)
+  void _openDetail(AiRecommendation item, int rank) {
+    final id = item.profile.studentId;
+    showRecommendationDetail(
+      context,
+      item: item,
+      rank: rank,
+      me: widget.me,
+      myStayLabel: widget.response.myStayLabel,
+      isLiked: () => _likedIds.contains(id),
+      onToggleLike: () => _toggleLike(id, item.profile.name),
     );
   }
 }
 
-/// 테스트 모드의 샘플 학생 표시 (신청 버튼 대신 보여줌)
-class _SampleBadge extends StatelessWidget {
-  const _SampleBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: const Text(
-        '샘플 학생',
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
-          color: AppColors.muted,
-        ),
-      ),
-    );
-  }
-}
-
-class _LikeActionButton extends StatelessWidget {
-  final bool isLiked;
-  final VoidCallback onPressed;
-
-  const _LikeActionButton({
-    required this.isLiked,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const heartRed = AppColors.danger;
-    const heartBg = AppColors.dangerLight;
-
-    return Material(
-      color: isLiked ? heartBg : AppColors.background,
-      borderRadius: BorderRadius.circular(99),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(99),
-        onTap: onPressed,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(
-              color: isLiked ? heartRed.withValues(alpha: 0.4) : AppColors.border,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedScale(
-                scale: isLiked ? 1.15 : 1.0,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutBack,
-                child: Icon(
-                  isLiked
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  size: 18,
-                  color: isLiked ? heartRed : AppColors.muted,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                isLiked ? '신청 완료' : '룸메 신청',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: isLiked ? heartRed : AppColors.text,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+/// 추천 순위 한 줄 카드: 점수 게이지 · 이름 · 한 줄 이유 · 생활 요약 · 신청 버튼.
+/// 다섯 명이 한 화면에 들어오도록 작게 만들고, 자세한 내용은 눌러서 보는 상세 화면에 둔다.
 class _RankCard extends StatelessWidget {
   final int rank;
   final AiRecommendation item;
@@ -543,109 +237,111 @@ class _RankCard extends StatelessWidget {
     final p = item.profile;
     final top = rank == 1;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: WhitePanel(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: top ? AppColors.blue : AppColors.lightBlue,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '$rank위',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: top ? Colors.white : AppColors.blue,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: top ? AppColors.blue : AppColors.border,
+          width: top ? 1.5 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+          child: Row(
+            children: [
+              ScoreRing(score: item.totalScore),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: top ? AppColors.blue : AppColors.lightBlue,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '$rank위',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: top ? Colors.white : AppColors.blue,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.text,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    p.name,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.text,
+                    const SizedBox(height: 4),
+                    Text(
+                      item.reason,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.text,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      profileSummary(p),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
                 ),
-                if (p.isSample)
-                  const _SampleBadge()
-                else
-                  _LikeActionButton(
-                    isLiked: isLiked,
-                    onPressed: onToggleLike,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Text(
-                  '${p.dorm} · ${p.smoking == 'O' ? '흡연' : '비흡연'}',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.muted,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '${item.totalScore.toStringAsFixed(1)}점',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.blue,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              item.reason,
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.text,
-                height: 1.45,
               ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                InfoPill(text: '취침 ${p.sleep}'),
-                InfoPill(text: '기상 ${p.wake}'),
-                InfoPill(text: '체류 ${p.stayLabel}'),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(
-                  '상세 비교 보기',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.muted,
+              if (p.isSample)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    '샘플',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  tooltip: isLiked ? '신청 취소' : '룸메 신청',
+                  onPressed: onToggleLike,
+                  icon: Icon(
+                    isLiked
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    color: isLiked ? AppColors.danger : AppColors.muted,
                   ),
                 ),
-                SizedBox(width: 4),
-                Icon(Icons.chevron_right, size: 18, color: AppColors.muted),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

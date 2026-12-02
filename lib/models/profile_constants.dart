@@ -51,3 +51,34 @@ int? minutesFromNoon(String value) {
   final h = p[0] < 12 ? p[0] + 24 : p[0];
   return h * 60 + p[1];
 }
+
+// ---------------------------------------------------------------- 화면 표기 (나와 상대를 같은 말로)
+
+/// 방 안 식사·통화: 'O'·'X'·'상관없음' → 허용·비허용·상관없음
+String roomOptionLabel(String value) => switch (value) {
+  'O' => '허용',
+  'X' => '비허용',
+  _ => '상관없음',
+};
+
+/// 잠귀 예민: 'O' → 예민함, 그 밖 → 무던함
+String lightSleeperLabel(String value) => value == 'O' ? '예민함' : '무던함';
+
+/// 코골이: 'O' → 있음, 그 밖 → 없음
+String snoringLabel(String value) => value == 'O' ? '있음' : '없음';
+
+/// 요일별 첫 수업 한 칸 표기 (수업이 없으면 '없음')
+String firstClassLabel(String value) =>
+    isNoClass(value) || value == '없음' ? '없음' : value;
+
+/// "월 09:00, 화 없음, ..." 요약 문자열 → 월~금 첫 수업 5칸. 빠진 요일은 '-'
+List<String> firstClassesFromSummary(String summary) {
+  final byDay = <String, String>{};
+  for (final part in summary.split(',')) {
+    final words = part.trim().split(' ');
+    if (words.length >= 2) {
+      byDay[words.first] = firstClassLabel(words.sublist(1).join(' '));
+    }
+  }
+  return [for (final day in weekdayShort.take(5)) byDay[day] ?? '-'];
+}
