@@ -30,6 +30,10 @@ class GeminiClient {
   /// 하루 사용량을 다 쓴 모델과 다시 쓸 수 있는 시각 (앱이 켜져 있는 동안 기억해서 다시 요청하지 않음)
   static final Map<String, DateTime> _exhaustedUntil = {};
 
+  /// '생각 끄기'(thinkingBudget: 0)를 지원하지 않아 400을 돌려준 모델 (예: gemini-3.5-flash-lite).
+  /// 이 모델에는 그 설정을 빼고 보낸다
+  static final Set<String> _noThinkingConfig = {};
+
   static Future<List<String>> _fetchModels(IOClient client) async {
     if (_availableModels != null && _availableModels!.isNotEmpty) {
       return _availableModels!;
@@ -130,7 +134,9 @@ class GeminiClient {
         final genConfig = <String, dynamic>{'temperature': 0.2};
         if (model.contains('gemini')) {
           genConfig['responseMimeType'] = 'application/json';
-          genConfig['thinkingConfig'] = {'thinkingBudget': 0};
+          if (!_noThinkingConfig.contains(model)) {
+            genConfig['thinkingConfig'] = {'thinkingBudget': 0};
+          }
         }
 
         for (var attempt = 0; attempt < 2; attempt++) {
@@ -174,6 +180,13 @@ class GeminiClient {
             lastWasRateLimit = res.statusCode == 429;
             debugPrint('AI 호출 실패 $lastError');
 
+            // 이 모델이 '생각 끄기' 설정을 받지 않으면 설정을 빼고 같은 모델로 한 번 더
+            if (res.statusCode == 400 &&
+                attempt == 0 &&
+                genConfig.remove('thinkingConfig') != null) {
+              _noThinkingConfig.add(model);
+              continue;
+            }
             if (res.statusCode == 503) {
               overloadedModels++;
               countsAsAttempt = false;

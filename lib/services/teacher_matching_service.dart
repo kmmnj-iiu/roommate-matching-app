@@ -158,9 +158,10 @@ class TeacherMatchingService {
   /// 데모용 관리자 코드. 실제 서비스라면 관리자 계정 인증으로 바꿔야 한다.
   static const demoAdminCode = '1234';
 
-  /// AI 요청 한 번에 넣을 쌍의 수. 무료 키는 분당 요청 수 제한(429)이 빡빡해서
-  /// 요청 수를 줄이려고 크게 잡는다 (시연 학생 60명 ≈ 880쌍 → 6번 요청)
-  static const aiPairsPerRequest = 150;
+  /// AI 요청 한 번에 넣을 쌍의 수. 무료 키는 분당 요청 수 제한(429)이 있어 너무 작게 나누지 않되,
+  /// 150쌍은 AI가 붐빌 때 60초 안에 답을 다 쓰지 못해 시간 초과가 나서 줄였다
+  /// (시연 학생 60명 ≈ 880쌍 → 12번 요청)
+  static const aiPairsPerRequest = 75;
 
   /// AI 요청 한 번의 최대 대기 시간 (429 재시도 대기와 모델 여러 개를 시도하는 시간 포함)
   static const aiRequestTimeout = Duration(seconds: 180);
