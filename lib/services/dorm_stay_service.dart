@@ -77,10 +77,6 @@ class DormStayService {
     return _dailyHours!;
   }
 
-  /// GPS 기록이 있는 학생인지
-  static Future<bool> hasGpsData(String studentId) async =>
-      (await _loadDailyHours()).containsKey(studentId);
-
   /// AI에게 보낼 요약: 요일별·주차별 하루 평균 체류 시간
   static Map<String, dynamic> _summaryFor(String id, List<double> daily) {
     final weekday = List<double>.filled(7, 0);

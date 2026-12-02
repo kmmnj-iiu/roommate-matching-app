@@ -14,7 +14,7 @@ import 'package:dorm_mate/services/dorm_stay_service.dart';
 ///         학번을 `<학번>@student.roomfit.app` 형태의 내부용 이메일로 바꿔서 사용)
 ///
 /// 컬렉션 구조 (모든 연결은 이름이 아니라 학번으로 한다)
-/// - users/{uid}                 : 학생 프로필 (student_id 포함, + matchedWith: 확정된 상대 학번)
+/// - users/{uid}                 : 학생 프로필 (student_id, 매칭 방식 등)
 /// - likes/{fromId}_{toId}       : 룸메이트 신청 (status: pending / accepted / rejected)
 /// - chats/{pairKey}/messages    : 두 사람 사이의 쪽지 (pairKey = 학번 2개를 정렬해 '__'로 연결)
 /// - matches/{학번}               : 최종 확정 정보. 확정 시 두 사람 모두에게 문서가 생김
@@ -175,7 +175,9 @@ class UserStorageService {
       ..['student_id'] =
           _requireStudentId() // 학번은 화면 입력값이 아니라 계정에서 가져옴
       ..['uid'] = uid
-      ..['updatedAt'] = FieldValue.serverTimestamp();
+      ..['updatedAt'] = FieldValue.serverTimestamp()
+      // 예전 버전에서 학생이 입력하던 체류 시간 (지금은 GPS 분석으로 대체)
+      ..['stay_in_dorm'] = FieldValue.delete();
     await _users.doc(uid).set(data, SetOptions(merge: true));
   }
 
@@ -250,14 +252,6 @@ class UserStorageService {
           : MatchingPreference.choose,
       'preferenceUpdatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
-  }
-
-  // 내 현재 매칭 상태 (확정 여부가 매칭 방식보다 우선)
-  static Future<StudentMatchStatus> getMyMatchStatus() async {
-    if (await getConfirmedPartner() != null) return StudentMatchStatus.matched;
-    return await getMatchingPreference() == MatchingPreference.auto
-        ? StudentMatchStatus.autoRequested
-        : StudentMatchStatus.choosing;
   }
 
   // ---------------------------------------------------------------------------
@@ -437,14 +431,6 @@ class UserStorageService {
   ) {
     return mineToTheirs.data()?['status'] == RequestStatus.accepted ||
         theirsToMine.data()?['status'] == RequestStatus.accepted;
-  }
-
-  // 상대와의 신청이 수락된 상태인지 (최종 확정 버튼을 켤지 판단)
-  static Future<bool> isRequestAccepted(String partnerId) async {
-    final myId = _requireStudentId();
-    final mine = await _likes.doc('${myId}_$partnerId').get();
-    final theirs = await _likes.doc('${partnerId}_$myId').get();
-    return _hasAcceptedRequest(mine, theirs);
   }
 
   // 두 사람 사이의 신청 문서에 적힌 확정 요청자 (어느 방향 문서든)
@@ -776,9 +762,6 @@ class UserStorageService {
         'confirmedBy': myId,
         'confirmedAt': now,
       });
-      tx.set(_users.doc(uid), {
-        'matchedWith': partnerId,
-      }, SetOptions(merge: true));
       return ConfirmMatchResult.success;
     });
 

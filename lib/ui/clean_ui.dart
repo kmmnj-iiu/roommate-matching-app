@@ -12,7 +12,6 @@ class AppColors {
   static const text = Color(0xFF172033);
   static const muted = Color(0xFF667085);
   static const border = Color(0xFFE4E7EC);
-  static const teal = Color(0xFF0F766E);
   static const warning = Color(0xFFFFF4E5); // 주의 박스 배경
 
   static const danger = Color(0xFFE53935); // 오류·거절·하트 (빨강)

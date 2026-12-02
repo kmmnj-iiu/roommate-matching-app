@@ -197,7 +197,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
         wake: _formatTimeOfDay(_wakeTime),
         firstClass: summaryFirstClass,
         dailyFirstClasses: dailyStrings,
-        stayInDorm: Roommate.unanalyzedStay, // GPS 기록을 AI가 분석해서 채움
         drinkingPerWeek: _drink,
         cleaningPerWeek: _clean,
         eatInRoom: _eat,

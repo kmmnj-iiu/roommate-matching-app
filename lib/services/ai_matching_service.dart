@@ -27,14 +27,12 @@ class AiRecommendation {
 }
 
 class AiMatchResponse {
-  final int eligibleCount;
   final List<AiRecommendation> recommendations;
 
   /// GPS 기록으로 AI가 분석한 내 기숙사 체류 (예: '중간 (42%)', 'GPS 데이터 없음')
   final String myStayLabel;
 
   AiMatchResponse({
-    required this.eligibleCount,
     required this.recommendations,
     this.myStayLabel = Roommate.unanalyzedStay,
   });
@@ -108,7 +106,7 @@ class AiMatchingService {
         .toList();
 
     if (candidates.isEmpty) {
-      return AiMatchResponse(eligibleCount: 0, recommendations: []);
+      return AiMatchResponse(recommendations: []);
     }
 
     // ★ 기숙사 체류는 학생이 입력하지 않는다: 지난 학기 GPS 기록을 AI가 먼저 분석해서 채운다
@@ -205,7 +203,6 @@ class AiMatchingService {
 
       recs.sort((a, b) => b.totalScore.compareTo(a.totalScore));
       return AiMatchResponse(
-        eligibleCount: filtered.length,
         recommendations: recs.take(5).toList(),
         myStayLabel: myStay,
       );

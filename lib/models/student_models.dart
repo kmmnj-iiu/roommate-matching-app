@@ -11,7 +11,6 @@ class RegisteredUserProfile {
   final String wake;
   final String firstClass;
   final List<String> dailyFirstClasses;
-  final String stayInDorm;
   final int drinkingPerWeek;
   final int cleaningPerWeek;
   final String eatInRoom;
@@ -29,7 +28,6 @@ class RegisteredUserProfile {
     required this.wake,
     required this.firstClass,
     required this.dailyFirstClasses,
-    required this.stayInDorm,
     required this.drinkingPerWeek,
     required this.cleaningPerWeek,
     required this.eatInRoom,
@@ -48,7 +46,6 @@ class RegisteredUserProfile {
     'wake': wake,
     'first_class': firstClass,
     'daily_first_classes': dailyFirstClasses,
-    'stay_in_dorm': stayInDorm,
     'drinking_per_week': drinkingPerWeek,
     'cleaning_per_week': cleaningPerWeek,
     'eat_in_room': eatInRoom,
@@ -79,7 +76,6 @@ class RegisteredUserProfile {
               5,
               isNoClass(fallbackFirst) ? noClassText : fallbackFirst,
             ),
-      stayInDorm: json['stay_in_dorm']?.toString() ?? '중간',
       drinkingPerWeek: (json['drinking_per_week'] as num?)?.toInt() ?? 1,
       cleaningPerWeek: (json['cleaning_per_week'] as num?)?.toInt() ?? 2,
       eatInRoom: json['eat_in_room']?.toString() ?? '상관없음',
@@ -177,27 +173,6 @@ class ChatMessage {
 class MatchingPreference {
   static const choose = 'choose'; // 추천을 보고 직접 고를게요 (기본값)
   static const auto = 'auto'; // 기숙사에서 AI로 자동 매칭해 주세요
-}
-
-/// 학생의 현재 매칭 상태
-/// - matched 는 matches 컬렉션 기준으로 판단한다 (따로 저장하지 않음)
-enum StudentMatchStatus {
-  choosing, // 직접 선택 중
-  autoRequested, // 자동 매칭 희망
-  matched, // 확정됨
-}
-
-extension StudentMatchStatusLabel on StudentMatchStatus {
-  String get label {
-    switch (this) {
-      case StudentMatchStatus.choosing:
-        return '직접 선택 중';
-      case StudentMatchStatus.autoRequested:
-        return '자동 매칭 희망';
-      case StudentMatchStatus.matched:
-        return '확정됨';
-    }
-  }
 }
 
 /// 룸메이트 신청 기간 (settings/application 문서의 deadline 필드)
