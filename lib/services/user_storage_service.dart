@@ -596,18 +596,36 @@ class UserStorageService {
     bool system = false,
   }) async {
     final uid = _requireUid();
-    final chatRef = _db.collection('chats').doc(chatPairKey(myId, partnerId));
+    await addChatMessage(
+      idA: myId,
+      idB: partnerId,
+      senderId: system ? ChatMessage.systemSender : myId,
+      senderName: system ? ChatMessage.systemSender : myName,
+      senderUid: uid,
+      text: text,
+    );
+  }
 
+  // 두 사람의 쪽지방에 메시지 한 건을 저장한다 (학생 쪽지와 선생님 배정 안내 공용).
+  // 쪽지방 문서(members, lastMessage)도 함께 갱신한다. 로그인 확인은 부르는 쪽에서 한다.
+  static Future<void> addChatMessage({
+    required String idA,
+    required String idB,
+    required String senderId,
+    required String senderName,
+    String? senderUid,
+    required String text,
+  }) async {
+    final chatRef = _db.collection('chats').doc(chatPairKey(idA, idB));
     await chatRef.set({
-      'members': [myId, partnerId],
+      'members': [idA, idB],
       'lastMessage': text,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
-
     await chatRef.collection('messages').add({
-      'senderId': system ? ChatMessage.systemSender : myId,
-      'senderName': system ? ChatMessage.systemSender : myName,
-      'senderUid': uid,
+      'senderId': senderId,
+      'senderName': senderName,
+      'senderUid': senderUid,
       'text': text,
       'createdAt': FieldValue.serverTimestamp(),
     });
@@ -778,6 +796,17 @@ class UserStorageService {
   // 추천 후보
   // ---------------------------------------------------------------------------
 
+  // 테스트 모드용 샘플 학생 (assets/roommates.json). 학생 추천과 선생님 일괄 매칭이 함께 쓴다
+  static const seedAsset = 'assets/roommates.json';
+
+  static Future<List<Roommate>> loadSeedStudents() async {
+    final raw = await rootBundle.loadString(seedAsset);
+    return [
+      for (final e in jsonDecode(raw) as List<dynamic>)
+        Roommate.fromJson(Map<String, dynamic>.from(e as Map)),
+    ];
+  }
+
   // 룸메이트 후보 불러오기 (학번 기준 중복 제거, 확정된 사람은 제외)
   // - 기본: Firestore에 가입한 실제 학생만
   // - 테스트 모드(useSeedData): assets/roommates.json 샘플 학생도 포함
@@ -786,16 +815,9 @@ class UserStorageService {
   }) async {
     _requireUid();
 
-    final List<Roommate> baseList = [];
-    if (useSeedData) {
-      final raw = await rootBundle.loadString('assets/roommates.json');
-      final decoded = jsonDecode(raw) as List<dynamic>;
-      baseList.addAll(
-        decoded.map(
-          (e) => Roommate.fromJson(Map<String, dynamic>.from(e as Map)),
-        ),
-      );
-    }
+    final List<Roommate> baseList = [
+      if (useSeedData) ...await loadSeedStudents(),
+    ];
 
     final snap = await _users.get();
     final existingIds = baseList.map((e) => e.studentId).toSet();

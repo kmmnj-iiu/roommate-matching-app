@@ -5,6 +5,7 @@ import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/services/dorm_stay_service.dart';
 import 'package:dorm_mate/services/gemini_client.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
+import 'package:dorm_mate/models/profile_constants.dart';
 
 class AiRecommendation {
   final Roommate profile;
@@ -39,16 +40,6 @@ class AiMatchResponse {
 }
 
 class AiMatchingService {
-  /// 생활습관 6항목 (AI에게 가중치를 줄 때 이 순서로 보낸다)
-  static const habitItems = [
-    '잠귀 예민도',
-    '코골이 여부',
-    '청소 빈도',
-    '방 안 식사',
-    '방 안 통화',
-    '음주 빈도',
-  ];
-
   /// 중요도 순위별 가중치(%): 1순위 30, 2순위 25, 3순위 20, 4순위 12, 5순위 8, 6순위 5 (합 100)
   static const rankWeights = [30, 25, 20, 12, 8, 5];
 

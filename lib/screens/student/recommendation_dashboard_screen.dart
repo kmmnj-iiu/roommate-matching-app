@@ -9,6 +9,7 @@ import 'package:dorm_mate/services/ai_matching_service.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
+import 'package:dorm_mate/models/profile_constants.dart';
 
 /// 3. 등록 완료 학생 사용자가 바로 만나는 AI 룸메이트 추천 홈 화면
 class RecommendationDashboardScreen extends StatefulWidget {
@@ -154,12 +155,8 @@ class _RecommendationDashboardScreenState
     }
   }
 
-  int _hhmmToMinutes(String hhmm) {
-    final parts = hhmm.split(':');
-    int h = int.parse(parts[0]);
-    if (h < 12) h += 24;
-    return h * 60 + int.parse(parts[1]);
-  }
+  // 상세 비교 화면에 넘길 시각 (형식이 틀린 값은 0으로)
+  int _hhmmToMinutes(String hhmm) => minutesFromNoon(hhmm) ?? 0;
 
   String _priorityNameToKey(String label) {
     switch (label) {
@@ -223,7 +220,7 @@ class _RecommendationDashboardScreenState
 
       final wakeMin = _hhmmToMinutes(u.wake);
       final List<int?> dailyFirstClassMins = u.dailyFirstClasses.map((str) {
-        if (str == '수업 없음' || str == '오전수업 없음') return null;
+        if (isNoClass(str)) return null;
         return _hhmmToMinutes(str);
       }).toList();
 
@@ -525,23 +522,11 @@ class _RecommendationDashboardScreenState
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Wrap(
+                  ProfilePills(
+                    profile: u.toRoommate(),
+                    leading: ['학번 ${u.studentId}', u.dorm, '흡연 ${u.smoking}'],
+                    stayText: 'GPS 자동 분석',
                     spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      InfoPill(text: '학번 ${u.studentId}'),
-                      InfoPill(text: u.dorm),
-                      InfoPill(text: '흡연 ${u.smoking}'),
-                      InfoPill(text: '취침 ${u.sleep}'),
-                      InfoPill(text: '기상 ${u.wake}'),
-                      const InfoPill(text: '체류 GPS 자동 분석'),
-                      InfoPill(text: '음주 주 ${u.drinkingPerWeek}회'),
-                      InfoPill(text: '청소 주 ${u.cleaningPerWeek}회'),
-                      InfoPill(text: '식사 ${u.eatInRoom}'),
-                      InfoPill(text: '통화 ${u.callInRoom}'),
-                      InfoPill(text: '잠귀예민 ${u.lightSleeper}'),
-                      InfoPill(text: '코골이 ${u.snoring}'),
-                    ],
                   ),
                   const SizedBox(height: 10),
                   Text(

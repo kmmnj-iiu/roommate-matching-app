@@ -5,6 +5,7 @@ import 'package:dorm_mate/services/ai_matching_service.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
+import 'package:dorm_mate/models/profile_constants.dart';
 
 class ResultScreen extends StatefulWidget {
   final AiMatchResponse response;
@@ -365,7 +366,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   '첫 수업 시간',
                   _formatFirstClassList(widget.myFirstClass),
                   // 실제 가입 학생은 '수업 없음', 샘플은 '없음'으로 저장돼 있어 표기를 맞춘다
-                  p.firstClass.replaceAll('수업 없음', '없음'),
+                  p.firstClass.replaceAll(noClassText, '없음'),
                 ),
                 _compareRow('기숙사 체류', widget.myStayLabel, p.stayLabel),
                 _compareRow(
@@ -427,16 +428,17 @@ class _ResultScreenState extends State<ResultScreen> {
   String _formatWakeList(List<int> list) {
     final unique = list.map(formatMinutes).toSet();
     if (unique.length == 1) return unique.first;
-    const days = ['월', '화', '수', '목', '금'];
-    return List.generate(5, (i) => '${days[i]} ${formatMinutes(list[i])}')
+    return List.generate(
+      5,
+      (i) => '${weekdayShort[i]} ${formatMinutes(list[i])}',
+    )
         .join(', ');
   }
 
   String _formatFirstClassList(List<int?> list) {
-    const days = ['월', '화', '수', '목', '금'];
     return List.generate(
       5,
-          (i) => '${days[i]} ${list[i] == null ? '없음' : formatMinutes(list[i]!)}',
+          (i) => '${weekdayShort[i]} ${list[i] == null ? '없음' : formatMinutes(list[i]!)}',
     ).join(', ');
   }
 

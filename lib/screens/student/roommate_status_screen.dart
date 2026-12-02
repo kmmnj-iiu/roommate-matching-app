@@ -267,22 +267,9 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              InfoPill(text: candidate.dorm),
-              InfoPill(text: '흡연 ${candidate.smoking}'),
-              InfoPill(text: '취침 ${candidate.sleep}'),
-              InfoPill(text: '기상 ${candidate.wake}'),
-              InfoPill(text: '체류 ${candidate.stayLabel}'),
-              InfoPill(text: '음주 주 ${candidate.drinkingPerWeek}회'),
-              InfoPill(text: '청소 주 ${candidate.cleaningPerWeek}회'),
-              InfoPill(text: '식사 ${candidate.eatInRoom}'),
-              InfoPill(text: '통화 ${candidate.callInRoom}'),
-              InfoPill(text: '잠귀예민 ${candidate.lightSleeper}'),
-              InfoPill(text: '코골이 ${candidate.snoring}'),
-            ],
+          ProfilePills(
+            profile: candidate,
+            leading: [candidate.dorm, '흡연 ${candidate.smoking}'],
           ),
           const SizedBox(height: 8),
           Text(

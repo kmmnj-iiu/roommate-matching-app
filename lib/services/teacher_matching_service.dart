@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
@@ -13,18 +12,12 @@ import 'package:dorm_mate/services/error_messages.dart' as messages;
 import 'package:dorm_mate/services/gemini_client.dart';
 import 'package:dorm_mate/services/max_weight_matching.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
+import 'package:dorm_mate/models/profile_constants.dart';
 
 /// 선생님 화면에서 다루는 학생 한 명 (프로필 + 매칭 방식 + 습관 우선순위)
 class TeacherStudent {
   /// 우선순위를 등록하지 않은 학생(샘플 등)에게 쓰는 기본 순서
-  static const defaultPriorities = [
-    '잠귀 예민도',
-    '코골이 여부',
-    '청소 빈도',
-    '방 안 식사',
-    '방 안 통화',
-    '음주 빈도',
-  ];
+  static const defaultPriorities = habitItems;
 
   final Roommate profile;
   final String preference; // MatchingPreference.choose / auto
@@ -255,9 +248,7 @@ class TeacherMatchingService {
 
     // 테스트 모드: 샘플 학생 60명도 배정 대상에 포함 (모두 '미신청'으로 취급)
     if (UserStorageService.useSeedData) {
-      final raw = await rootBundle.loadString('assets/roommates.json');
-      for (final e in jsonDecode(raw) as List<dynamic>) {
-        final profile = Roommate.fromJson(Map<String, dynamic>.from(e as Map));
+      for (final profile in await UserStorageService.loadSeedStudents()) {
         students.putIfAbsent(
           profile.studentId,
           () => TeacherStudent(
@@ -500,7 +491,7 @@ class TeacherMatchingService {
           ).map((w) => w == w.roundToDouble() ? w.toInt() : w).toList(),
         ],
     ];
-    final itemOrder = AiMatchingService.habitItems.join(', ');
+    final itemOrder = habitItems.join(', ');
     final rankWeightText = [
       for (var i = 0; i < AiMatchingService.rankWeights.length; i++)
         '${i + 1}순위 ${AiMatchingService.rankWeights[i]}%',
@@ -656,25 +647,18 @@ class TeacherMatchingService {
     TeacherPair pair,
     String? teacherUid,
   ) async {
-    final chatRef = _db
-        .collection('chats')
-        .doc(UserStorageService.chatPairKey(pair.a.id, pair.b.id));
     final text =
         '🏠 기숙사에서 AI 매칭으로 ${pair.a.name}님과 ${pair.b.name}님을 룸메이트로 배정했습니다. '
         '(궁합 점수 ${pair.score.toStringAsFixed(1)}점) ${pair.reason}';
 
-    await chatRef.set({
-      'members': [pair.a.id, pair.b.id],
-      'lastMessage': text,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-    await chatRef.collection('messages').add({
-      'senderId': ChatMessage.systemSender,
-      'senderName': ChatMessage.systemSender,
-      'senderUid': teacherUid,
-      'text': text,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    await UserStorageService.addChatMessage(
+      idA: pair.a.id,
+      idB: pair.b.id,
+      senderId: ChatMessage.systemSender,
+      senderName: ChatMessage.systemSender,
+      senderUid: teacherUid,
+      text: text,
+    );
   }
 
   /// 테스트 모드용: 샘플 학생의 배정 기록(matches)을 지워 다시 시연할 수 있게 한다

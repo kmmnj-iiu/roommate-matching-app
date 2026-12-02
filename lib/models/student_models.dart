@@ -1,5 +1,6 @@
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/services/error_messages.dart';
+import 'package:dorm_mate/models/profile_constants.dart';
 
 class RegisteredUserProfile {
   final String studentId; // 학번 (로그인 계정에서 결정되며 수정 불가)
@@ -76,7 +77,7 @@ class RegisteredUserProfile {
           ? parsedDaily
           : List<String>.filled(
               5,
-              fallbackFirst == '오전수업 없음' ? '수업 없음' : fallbackFirst,
+              isNoClass(fallbackFirst) ? noClassText : fallbackFirst,
             ),
       stayInDorm: json['stay_in_dorm']?.toString() ?? '중간',
       drinkingPerWeek: (json['drinking_per_week'] as num?)?.toInt() ?? 1,
@@ -89,7 +90,7 @@ class RegisteredUserProfile {
           (json['rank3_priorities'] as List?)
               ?.map((e) => e.toString())
               .toList() ??
-          const ['잠귀 예민도', '코골이 여부', '청소 빈도', '방 안 식사', '방 안 통화', '음주 빈도'],
+          habitItems,
     );
   }
 
@@ -168,8 +169,7 @@ class ChatMessage {
 
   String get timeText {
     final t = createdAt ?? DateTime.now();
-    return '${t.hour.toString().padLeft(2, '0')}:'
-        '${t.minute.toString().padLeft(2, '0')}';
+    return formatHhmm(t.hour, t.minute);
   }
 }
 
@@ -213,10 +213,8 @@ class ApplicationPeriod {
   String get deadlineText {
     final d = deadline;
     if (d == null) return '마감일 미정';
-    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-    final hh = d.hour.toString().padLeft(2, '0');
-    final mm = d.minute.toString().padLeft(2, '0');
-    return '${d.month}월 ${d.day}일 (${weekdays[d.weekday - 1]}) $hh:$mm';
+    return '${d.month}월 ${d.day}일 (${weekdayShort[d.weekday - 1]}) '
+        '${formatHhmm(d.hour, d.minute)}';
   }
 
   /// 예: "D-3", "D-DAY", "마감" (마감일이 없으면 빈 문자열)

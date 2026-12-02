@@ -5,6 +5,7 @@ import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
+import 'package:dorm_mate/models/profile_constants.dart';
 
 /// 2. 내 정보 전체 항목 등록(및 수정) 페이지
 class ProfileRegisterScreen extends StatefulWidget {
@@ -42,7 +43,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
 
   static const _roomOptions = ['O', 'X', '상관없음'];
   static const _steps = ['1. 기본 조건', '2. 생활패턴', '3. 생활습관'];
-  static const _weekdays = ['월요일', '화요일', '수요일', '목요일', '금요일'];
 
   @override
   void initState() {
@@ -61,14 +61,14 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
 
       _dailyClassTimes = List<TimeOfDay>.generate(5, (i) {
         final str = init.dailyFirstClasses[i];
-        if (str == '수업 없음' || str == '오전수업 없음') {
+        if (isNoClass(str)) {
           return const TimeOfDay(hour: 9, minute: 0);
         }
         return _parseTimeOfDay(str, fallbackHour: 9, fallbackMin: 0);
       });
       _dailyNoClass = List<bool>.generate(5, (i) {
         final str = init.dailyFirstClasses[i];
-        return str == '수업 없음' || str == '오전수업 없음';
+        return isNoClass(str);
       });
 
       _drink = init.drinkingPerWeek;
@@ -84,7 +84,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
         const TimeOfDay(hour: 9, minute: 0),
       );
       _dailyNoClass = List<bool>.filled(5, false);
-      _priorities = ['잠귀 예민도', '코골이 여부', '청소 빈도', '방 안 식사', '방 안 통화', '음주 빈도'];
+      _priorities = List<String>.from(habitItems);
     }
   }
 
@@ -93,21 +93,13 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     required int fallbackHour,
     required int fallbackMin,
   }) {
-    try {
-      final p = hhmm.split(':');
-      final h = int.parse(p[0]) % 24;
-      final m = int.parse(p[1]);
-      return TimeOfDay(hour: h, minute: m);
-    } catch (_) {
-      return TimeOfDay(hour: fallbackHour, minute: fallbackMin);
-    }
+    final p = parseHhmm(hhmm);
+    return p == null
+        ? TimeOfDay(hour: fallbackHour, minute: fallbackMin)
+        : TimeOfDay(hour: p[0], minute: p[1]);
   }
 
-  String _formatTimeOfDay(TimeOfDay t) {
-    final hh = t.hour.toString().padLeft(2, '0');
-    final mm = t.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
-  }
+  String _formatTimeOfDay(TimeOfDay t) => formatHhmm(t.hour, t.minute);
 
   Future<void> _pickTime({
     required TimeOfDay initial,
@@ -187,13 +179,12 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     try {
       final dailyStrings = List<String>.generate(5, (i) {
         return _dailyNoClass[i]
-            ? '수업 없음'
+            ? noClassText
             : _formatTimeOfDay(_dailyClassTimes[i]);
       });
 
-      final shortDays = ['월', '화', '수', '목', '금'];
       final summaryFirstClass = List<String>.generate(5, (i) {
-        return '${shortDays[i]} ${dailyStrings[i]}';
+        return '${weekdayShort[i]} ${dailyStrings[i]}';
       }).join(', ');
 
       final profile = RegisteredUserProfile(
@@ -520,7 +511,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                       SizedBox(
                         width: 52,
                         child: Text(
-                          _weekdays[i],
+                          weekdayLong[i],
                           style: const TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
@@ -555,7 +546,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                               children: [
                                 Text(
                                   isNoClass
-                                      ? '수업 없음'
+                                      ? noClassText
                                       : _formatTimeOfDay(_dailyClassTimes[i]),
                                   style: TextStyle(
                                     fontSize: 14.5,

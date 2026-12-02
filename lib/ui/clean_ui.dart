@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:dorm_mate/models/roommate.dart';
+
 
 class AppColors {
   AppColors._();
@@ -117,8 +119,40 @@ class InfoPill extends StatelessWidget {
   }
 }
 
-String formatMinutes(int minutes) {
-  final h = (minutes ~/ 60) % 24;
-  final m = minutes % 60;
-  return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+/// 학생의 생활 정보(취침·기상·체류·생활습관)를 알약 모양으로 나열한다 (여러 화면 공용).
+/// [leading]은 앞에 붙일 항목(학번·동 등), [stayText]는 체류 표시를 바꿀 때 쓴다.
+class ProfilePills extends StatelessWidget {
+  final Roommate profile;
+  final List<String> leading;
+  final String? stayText;
+  final double spacing;
+
+  const ProfilePills({
+    super.key,
+    required this.profile,
+    this.leading = const [],
+    this.stayText,
+    this.spacing = 6,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final r = profile;
+    return Wrap(
+      spacing: spacing,
+      runSpacing: spacing,
+      children: [
+        for (final text in leading) InfoPill(text: text),
+        InfoPill(text: '취침 ${r.sleep}'),
+        InfoPill(text: '기상 ${r.wake}'),
+        InfoPill(text: '체류 ${stayText ?? r.stayLabel}'),
+        InfoPill(text: '음주 주 ${r.drinkingPerWeek}회'),
+        InfoPill(text: '청소 주 ${r.cleaningPerWeek}회'),
+        InfoPill(text: '식사 ${r.eatInRoom}'),
+        InfoPill(text: '통화 ${r.callInRoom}'),
+        InfoPill(text: '잠귀예민 ${r.lightSleeper}'),
+        InfoPill(text: '코골이 ${r.snoring}'),
+      ],
+    );
+  }
 }

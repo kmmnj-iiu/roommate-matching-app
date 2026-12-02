@@ -341,21 +341,7 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              InfoPill(text: '취침 ${r.sleep}'),
-              InfoPill(text: '기상 ${r.wake}'),
-              InfoPill(text: '체류 ${r.stayLabel}'),
-              InfoPill(text: '음주 주 ${r.drinkingPerWeek}회'),
-              InfoPill(text: '청소 주 ${r.cleaningPerWeek}회'),
-              InfoPill(text: '식사 ${r.eatInRoom}'),
-              InfoPill(text: '통화 ${r.callInRoom}'),
-              InfoPill(text: '잠귀예민 ${r.lightSleeper}'),
-              InfoPill(text: '코골이 ${r.snoring}'),
-            ],
-          ),
+          ProfilePills(profile: r),
           if (dormDiffers && !isMatched) ...[
             const SizedBox(height: 10),
             Text(
