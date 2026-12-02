@@ -68,13 +68,13 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
 
     try {
       final results = await UserStorageService.searchStudents(q);
-      final matched = <String>{};
-      for (final r in results) {
-        if (await UserStorageService.isStudentMatched(r.studentId)) {
-          matched.add(r.studentId);
-        }
-      }
-      final liked = await UserStorageService.getLikedRoommates();
+      // 확정 여부와 내 신청 목록은 서로 상관없으니 동시에, 확정 여부는 한 번에 조회
+      final lookups = await Future.wait([
+        UserStorageService.matchedAmong(results.map((r) => r.studentId)),
+        UserStorageService.getLikedRoommates(),
+      ]);
+      final matched = lookups[0];
+      final liked = lookups[1];
       if (!mounted) return;
       setState(() {
         _results = results;

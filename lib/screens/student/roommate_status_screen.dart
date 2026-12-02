@@ -68,19 +68,24 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
         return;
       }
 
-      final period = await UserStorageService.getApplicationPeriod();
-      final sent = await UserStorageService.getSentRequests();
-      final matchedPartner = await UserStorageService.getConfirmedPartner();
-      final received = await UserStorageService.getReceivedRequests();
-      // 확정된 상대의 정보도 보여줘야 하므로 확정자까지 포함해서 불러온다
-      final allCandidates = await UserStorageService.loadAllCandidates(
-        includeMatched: true,
-      );
+      // 서로 상관없는 조회는 동시에 한다
+      final results = await Future.wait<Object?>([
+        UserStorageService.getApplicationPeriod(),
+        UserStorageService.getSentRequests(),
+        UserStorageService.getConfirmedPartner(),
+        UserStorageService.getReceivedRequests(),
+      ]);
+      final period = results[0] as ApplicationPeriod;
+      final sent = results[1] as List<RoommateRequest>;
+      final matchedPartner = results[2] as StudentRef?;
+      final received = results[3] as List<RoommateRequest>;
 
-      // 학번 → 프로필
-      final profileMap = <String, Roommate>{
-        for (final c in allCandidates) c.studentId: c,
-      };
+      // 카드에 보여줄 학생(보낸·받은 신청 상대, 확정된 상대)의 프로필만 불러온다
+      final profileMap = await UserStorageService.loadProfilesByIds([
+        for (final r in sent) r.toId,
+        for (final r in received) r.fromId,
+        ?matchedPartner?.id,
+      ]);
 
       if (!mounted) return;
       setState(() {

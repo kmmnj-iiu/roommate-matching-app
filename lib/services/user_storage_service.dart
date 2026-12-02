@@ -634,6 +634,57 @@ class UserStorageService {
     );
   }
 
+  // Firestore의 whereIn은 한 번에 30개까지만 받을 수 있어서 나눠서 조회한다
+  static const _whereInLimit = 30;
+
+  static List<List<String>> _chunks(Iterable<String> ids) {
+    final list = ids.toSet().where((id) => id.isNotEmpty).toList();
+    return [
+      for (var i = 0; i < list.length; i += _whereInLimit)
+        list.sublist(
+          i,
+          i + _whereInLimit > list.length ? list.length : i + _whereInLimit,
+        ),
+    ];
+  }
+
+  // 주어진 학번 중 이미 룸메이트가 확정된 학번 (학생마다 따로 묻지 않고 한 번에 조회)
+  static Future<Set<String>> matchedAmong(Iterable<String> studentIds) async {
+    _requireUid();
+    final snaps = await Future.wait([
+      for (final chunk in _chunks(studentIds))
+        _matches.where(FieldPath.documentId, whereIn: chunk).get(),
+    ]);
+    return {
+      for (final snap in snaps)
+        for (final doc in snap.docs) doc.id,
+    };
+  }
+
+  // 주어진 학번들의 프로필만 불러온다 (신청 현황처럼 몇 명만 필요할 때 전체 학생을 읽지 않도록).
+  // 이미 분석해 둔 GPS 체류 결과도 붙인다. 프로필이 없는 학번은 결과에 없다.
+  static Future<Map<String, Roommate>> loadProfilesByIds(
+    Iterable<String> studentIds,
+  ) async {
+    _requireUid();
+    final snaps = await Future.wait([
+      for (final chunk in _chunks(studentIds))
+        _users.where('student_id', whereIn: chunk).get(),
+    ]);
+    final profiles = <Roommate>[];
+    for (final snap in snaps) {
+      for (final doc in snap.docs) {
+        try {
+          profiles.add(Roommate.fromJson(doc.data()));
+        } catch (_) {
+          // 필드가 빠진 문서는 건너뜀
+        }
+      }
+    }
+    final withStay = await DormStayService.withCachedStay(profiles);
+    return {for (final r in withStay) r.studentId: r};
+  }
+
   // 해당 학번의 학생이 이미 누군가와 확정됐는지
   static Future<bool> isStudentMatched(String studentId) async {
     _requireUid();
@@ -793,9 +844,7 @@ class UserStorageService {
   // 룸메이트 후보 불러오기 (학번 기준 중복 제거, 확정된 사람은 제외)
   // - 기본: Firestore에 가입한 실제 학생만
   // - 테스트 모드(useSeedData): assets/roommates.json 샘플 학생도 포함
-  static Future<List<Roommate>> loadAllCandidates({
-    bool includeMatched = false,
-  }) async {
+  static Future<List<Roommate>> loadAllCandidates() async {
     _requireUid();
 
     final List<Roommate> baseList = [
@@ -823,8 +872,6 @@ class UserStorageService {
 
     // 이미 AI가 분석해 둔 GPS 기숙사 체류 결과를 붙인다 (여기서는 AI를 새로 부르지 않음)
     final withStay = await DormStayService.withCachedStay(merged);
-
-    if (includeMatched) return withStay;
 
     final matchedIds = (await _matches.get()).docs.map((d) => d.id).toSet();
     return withStay.where((r) => !matchedIds.contains(r.studentId)).toList();
