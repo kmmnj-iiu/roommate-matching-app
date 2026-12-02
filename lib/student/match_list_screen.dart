@@ -354,7 +354,8 @@ class _ResultScreenState extends State<ResultScreen> {
                 _compareRow(
                   '첫 수업 시간',
                   _formatFirstClassList(widget.myFirstClass),
-                  p.firstClass,
+                  // 실제 가입 학생은 '수업 없음', 샘플은 '없음'으로 저장돼 있어 표기를 맞춘다
+                  p.firstClass.replaceAll('수업 없음', '없음'),
                 ),
                 _compareRow('기숙사 체류', widget.myStayLabel, p.stayLabel),
                 _compareRow(
@@ -370,12 +371,12 @@ class _ResultScreenState extends State<ResultScreen> {
                 _compareRow(
                   '방 안 식사',
                   _triLabel(widget.myHabits['meal']!),
-                  p.eatInRoom,
+                  _roomOptionLabel(p.eatInRoom),
                 ),
                 _compareRow(
                   '방 안 통화',
                   _triLabel(widget.myHabits['call']!),
-                  p.callInRoom,
+                  _roomOptionLabel(p.callInRoom),
                 ),
                 _compareRow(
                   '잠귀 예민',
@@ -395,10 +396,22 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
+  // 방 안 식사·통화 표기 (나와 상대를 같은 말로 보여준다)
+  // 내 값은 0(X)·1(O)·2(상관없음) 숫자로, 상대 값은 'X'·'O'·'상관없음' 문자로 들어온다
+  static const _allowed = '허용';
+  static const _notAllowed = '비허용';
+  static const _dontCare = '상관없음';
+
   String _triLabel(int v) {
-    if (v == 0) return '비선호';
-    if (v == 1) return '선호';
-    return '무관';
+    if (v == 0) return _notAllowed;
+    if (v == 1) return _allowed;
+    return _dontCare;
+  }
+
+  String _roomOptionLabel(String v) {
+    if (v == 'X') return _notAllowed;
+    if (v == 'O') return _allowed;
+    return _dontCare;
   }
 
   String _formatWakeList(List<int> list) {
