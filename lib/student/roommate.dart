@@ -6,11 +6,21 @@ class Roommate {
 
   static bool isSampleId(String id) => seedIdPrefixes.any(id.startsWith);
 
+  /// 운영 중인 기숙사 동. 지금은 101동 하나뿐이다 (샘플 학생·GPS 데이터 모두 101동).
+  /// 동을 늘리려면 여기에 추가하면 프로필 화면에 선택지가 생긴다.
+  static const dorms = ['101동'];
+
+  /// 저장된 동 값이 운영 중인 동이 아니면 (예전에 102동 등을 고른 경우) 첫 번째 동으로 맞춘다
+  static String normalizeDorm(Object? value) {
+    final s = value?.toString();
+    return dorms.contains(s) ? s! : dorms.first;
+  }
+
   final String studentId; // 학번 (고유 ID: 신청·쪽지·확정 모두 이 값으로 연결)
   final String name; // 화면 표시용 이름
 
   // 1순위 (필수 일치 필터)
-  final String dorm; // 101동~106동, 201동~205동
+  final String dorm; // 기숙사 동 (Roommate.dorms 중 하나, 지금은 101동)
   final String smoking; // O, X
 
   // 2순위 (수면 및 기숙사 거주 리듬)
@@ -70,7 +80,7 @@ class Roommate {
     return Roommate(
       studentId: json['student_id'],
       name: json['name'],
-      dorm: json['dorm'],
+      dorm: normalizeDorm(json['dorm']),
       smoking: json['smoking'],
       sleep: json['sleep'],
       wake: json['wake'],

@@ -651,7 +651,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
   final _name = TextEditingController();
 
   int _step = 0;
-  String _dorm = '101동';
+  String _dorm = Roommate.dorms.first;
   String _smoking = 'X';
   TimeOfDay _sleepTime = const TimeOfDay(hour: 0, minute: 30);
   TimeOfDay _wakeTime = const TimeOfDay(hour: 8, minute: 30);
@@ -670,7 +670,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
 
   late List<String> _priorities;
 
-  static const _dorms = ['101동', '102동', '103동', '104동', '105동'];
   static const _roomOptions = ['O', 'X', '상관없음'];
   static const _steps = ['1. 기본 조건', '2. 생활패턴', '3. 생활습관'];
   static const _weekdays = ['월요일', '화요일', '수요일', '목요일', '금요일'];
@@ -681,7 +680,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     final init = widget.initialProfile;
     if (init != null) {
       _name.text = init.name;
-      _dorm = _dorms.contains(init.dorm) ? init.dorm : '101동';
+      _dorm = Roommate.normalizeDorm(init.dorm);
       _smoking = init.smoking;
       _sleepTime = _parseTimeOfDay(init.sleep, fallbackHour: 0, fallbackMin: 30);
       _wakeTime = _parseTimeOfDay(init.wake, fallbackHour: 8, fallbackMin: 30);
@@ -1003,14 +1002,32 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 decoration: const InputDecoration(hintText: '예: 김민준'),
               ),
               const SizedBox(height: 22),
-              const Text('희망 기숙사 동',
+              const Text('기숙사 동',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
-              ChoiceTiles<String>(
-                value: _dorm,
-                options: {for (final d in _dorms) d: d},
-                onChanged: (v) => setState(() => _dorm = v),
-              ),
+              // 운영 중인 동이 하나뿐이면 고르지 않고 보여주기만 한다
+              if (Roommate.dorms.length == 1)
+                Row(
+                  children: [
+                    const Icon(Icons.apartment_rounded,
+                        size: 20, color: AppColors.blue),
+                    const SizedBox(width: 8),
+                    Text(
+                      '기숙사 ${Roommate.dorms.first}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.blue,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                ChoiceTiles<String>(
+                  value: _dorm,
+                  options: {for (final d in Roommate.dorms) d: d},
+                  onChanged: (v) => setState(() => _dorm = v),
+                ),
               const SizedBox(height: 22),
               const Text('흡연 여부',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
