@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:http/io_client.dart';
 
 import 'roommate.dart';
@@ -42,6 +44,19 @@ class AiMatchResponse {
 }
 
 class AiMatchingService {
+  static const _baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
+
+  /// API 키는 URL이 아니라 헤더로 보낸다.
+  /// (URL에 넣으면 네트워크 오류 메시지에 주소와 함께 키가 그대로 찍혀 화면에 보일 수 있음)
+  static Map<String, String> get _authHeaders => {
+    'Content-Type': 'application/json',
+    'x-goog-api-key': apiKey,
+  };
+
+  /// 오류 내용에 혹시 키가 섞여 있으면 가린다 (로그·화면 표시용)
+  static String _redact(Object text) =>
+      apiKey.isEmpty ? '$text' : '$text'.replaceAll(apiKey, '***');
+
   static List<String>? _availableModels;
 
   /// 하루 사용량을 다 쓴 모델과 다시 쓸 수 있는 시각 (앱이 켜져 있는 동안 기억해서 다시 요청하지 않음)
@@ -92,15 +107,14 @@ class AiMatchingService {
     }
 
     final res = await client
-        .get(
-          Uri.parse(
-            'https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey',
-          ),
-        )
+        .get(Uri.parse('$_baseUrl/models'), headers: _authHeaders)
         .timeout(const Duration(seconds: 10));
 
     if (res.statusCode != 200) {
-      throw Exception('[${res.statusCode}] 모델 목록 조회 실패');
+      throw AiRequestException(
+        _ApiError.from(res.body).message,
+        statusCode: res.statusCode,
+      );
     }
 
     final models = (jsonDecode(res.body)['models'] as List);
@@ -302,13 +316,23 @@ class AiMatchingService {
     final client = IOClient(httpClient);
 
     String lastError = '';
+    int? lastStatus;
+    var lastWasNetwork = false;
     var lastWasRateLimit = false;
     var dailyLimitedModels = 0;
     var overloadedModels = 0;
     var triedModels = 0;
 
     try {
-      final models = await _fetchModels(client);
+      final List<String> models;
+      try {
+        models = await _fetchModels(client);
+      } on AiRequestException {
+        rethrow;
+      } catch (e) {
+        debugPrint('AI 모델 목록 조회 실패 ${_redact(e)}');
+        throw AiRequestException(_redact(e), isNetwork: true);
+      }
 
       // maxModels는 '실제로 응답을 받아 본 모델' 수만 센다.
       // 하루 한도를 다 쓴 모델(429)과 과부하 모델(503)은 세지 않고 다음 모델로 넘어간다.
@@ -323,9 +347,7 @@ class AiMatchingService {
         }
         triedModels++;
         var countsAsAttempt = true;
-        final url = Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey',
-        );
+        final url = Uri.parse('$_baseUrl/models/$model:generateContent');
 
         final genConfig = <String, dynamic>{'temperature': 0.2};
         if (model.contains('gemini')) {
@@ -338,7 +360,7 @@ class AiMatchingService {
             final res = await client
                 .post(
                   url,
-                  headers: {'Content-Type': 'application/json'},
+                  headers: _authHeaders,
                   body: jsonEncode({
                     'contents': [
                       {
@@ -368,7 +390,9 @@ class AiMatchingService {
             }
 
             final err = _ApiError.from(res.body);
-            lastError = '[$model / ${res.statusCode}] ${err.message}';
+            lastError = '[$model / ${res.statusCode}] ${_redact(err.message)}';
+            lastStatus = res.statusCode;
+            lastWasNetwork = false;
             lastWasRateLimit = res.statusCode == 429;
             debugPrint('AI 호출 실패 $lastError');
 
@@ -395,7 +419,13 @@ class AiMatchingService {
             }
             break; // 다음 모델로
           } catch (e) {
-            lastError = '[$model] $e';
+            lastError = '[$model] ${_redact(e)}';
+            lastStatus = null;
+            lastWasNetwork =
+                e is SocketException ||
+                e is ClientException ||
+                e is TimeoutException ||
+                e is HandshakeException;
             lastWasRateLimit = false;
             debugPrint('AI 호출 실패 $lastError');
             break; // 다음 모델로
@@ -416,7 +446,35 @@ class AiMatchingService {
             dailyLimitedModels + overloadedModels == triedModels,
       );
     }
-    throw Exception(lastError);
+    throw AiRequestException(
+      lastError,
+      statusCode: lastStatus,
+      isNetwork: lastWasNetwork,
+    );
+  }
+}
+
+/// AI 요청이 실패했을 때 던지는 예외. 화면에는 [toString]의 안내 문구만 보여준다.
+/// (자세한 원인 [detail]은 디버그 로그용이며 API 키는 가려져 있다)
+class AiRequestException implements Exception {
+  final String detail;
+  final int? statusCode;
+  final bool isNetwork;
+
+  AiRequestException(this.detail, {this.statusCode, this.isNetwork = false});
+
+  @override
+  String toString() {
+    if (isNetwork) {
+      return 'AI 서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+    }
+    if (statusCode == 400 || statusCode == 401 || statusCode == 403) {
+      return 'AI 사용 설정(API 키)에 문제가 있어요. 관리자에게 문의해 주세요. (오류 $statusCode)';
+    }
+    if (statusCode != null && statusCode! >= 500) {
+      return 'AI 서버가 잠시 응답하지 않아요. 잠시 후 다시 시도해 주세요. (오류 $statusCode)';
+    }
+    return 'AI 분석에 실패했어요. 잠시 후 다시 시도해 주세요.';
   }
 }
 

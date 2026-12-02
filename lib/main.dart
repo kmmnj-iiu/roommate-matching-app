@@ -1644,6 +1644,55 @@ class _RecommendationDashboardScreenState
     }
   }
 
+  // 초기화: 확인을 받은 뒤 프로필과 나와 관련된 신청을 모두 지운다
+  Future<void> _confirmClearProfile() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          '내 정보 초기화',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: const Text(
+          '초기화하면 다음 내용이 모두 삭제돼요.\n\n'
+          '• 내 프로필(생활패턴·생활습관)\n'
+          '• 내가 보낸 룸메이트 신청과 내가 받은 신청\n'
+          '• 진행 중인 확정 요청\n\n'
+          '로그인 계정과 쪽지 기록은 남아요. 계속할까요?',
+          style: TextStyle(height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE53935),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('초기화'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      await UserStorageService.clearMyProfile();
+      if (!mounted) return;
+      widget.onProfileCleared();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('초기화에 실패했어요: ${_cleanError(e)}')));
+    }
+  }
+
   int _hhmmToMinutes(String hhmm) {
     final parts = hhmm.split(':');
     int h = int.parse(parts[0]);
@@ -1871,12 +1920,7 @@ class _RecommendationDashboardScreenState
         ),
         actions: [
           TextButton(
-            onPressed: _loading
-                ? null
-                : () async {
-              await UserStorageService.clearMyProfile();
-              widget.onProfileCleared();
-            },
+            onPressed: _loading ? null : _confirmClearProfile,
             child: const Text(
               '초기화',
               style: TextStyle(

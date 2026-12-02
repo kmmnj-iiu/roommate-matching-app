@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'clean_ui.dart';
+import 'request_actions.dart';
 import 'roommate.dart';
 import 'user_storage_service.dart';
 
@@ -93,11 +94,12 @@ class _FriendRequestScreenState extends State<FriendRequestScreen> {
     final wasLiked = _likedIds.contains(friend.studentId);
     setState(() => _busyIds.add(friend.studentId));
     try {
-      final updated = await UserStorageService.toggleLikedRoommate(
+      final updated = await toggleRoommateRequest(
+        context,
         targetId: friend.studentId,
         targetName: friend.name,
       );
-      if (!mounted) return;
+      if (!mounted || updated == null) return;
       setState(() => _likedIds = updated);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()

@@ -17,6 +17,10 @@ service cloud.firestore {
     match /matches/{name} {
       allow read, write: if request.auth != null;
     }
+    // GPS 기숙사 체류 AI 분석 결과 (학번별). 처음 분석한 기기가 저장하고 모든 기기가 같이 읽는다
+    match /stay_analysis/{studentId} {
+      allow read, write: if request.auth != null;
+    }
     // 신청 기간 등 운영 설정: 학생은 읽기만 가능 (마감일은 Firebase 콘솔에서 설정)
     match /settings/{doc} {
       allow read: if request.auth != null;

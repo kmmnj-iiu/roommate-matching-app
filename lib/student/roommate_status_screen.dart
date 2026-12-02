@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'clean_ui.dart';
+import 'request_actions.dart';
 import 'roommate.dart';
 import 'user_storage_service.dart';
 
@@ -104,10 +105,13 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
       return;
     }
     try {
-      await UserStorageService.toggleLikedRoommate(
+      final updated = await toggleRoommateRequest(
+        context,
         targetId: targetId,
         targetName: targetName,
       );
+      if (updated == null) return; // 확인 창에서 그만둠
+      _showSnack('$targetName님에게 보낸 신청을 취소했어요.');
     } catch (e) {
       _showSnack(e.toString().replaceFirst('Exception: ', ''));
     }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'ai_matching_service.dart';
 import 'clean_ui.dart';
+import 'request_actions.dart';
 import 'user_storage_service.dart';
 
 class ResultScreen extends StatefulWidget {
@@ -48,9 +49,10 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Future<void> _toggleLike(String candidateId, String candidateName) async {
     final wasLiked = _likedIds.contains(candidateId);
-    final Set<String> updated;
+    final Set<String>? updated;
     try {
-      updated = await UserStorageService.toggleLikedRoommate(
+      updated = await toggleRoommateRequest(
+        context,
         targetId: candidateId,
         targetName: candidateName,
       );
@@ -63,8 +65,8 @@ class _ResultScreenState extends State<ResultScreen> {
         );
       return;
     }
-    if (!mounted) return;
-    setState(() => _likedIds = updated);
+    if (!mounted || updated == null) return;
+    setState(() => _likedIds = updated!);
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

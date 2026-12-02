@@ -1,16 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../student/ai_matching_service.dart';
 import '../student/dorm_stay_service.dart';
 import '../student/roommate.dart';
 import '../student/user_storage_service.dart';
+import 'max_weight_matching.dart';
 
 /// 선생님 화면에서 다루는 학생 한 명 (프로필 + 매칭 방식 + 습관 우선순위)
 class TeacherStudent {
@@ -155,9 +156,6 @@ class TeacherMatchingService {
   /// 데모용 관리자 코드. 실제 서비스라면 관리자 계정 인증으로 바꿔야 한다.
   static const demoAdminCode = 'roomfit-admin';
 
-  /// 이 인원 이하 그룹은 전체 합이 최대인 조합을 정확히 계산한다
-  static const exactMaxGroupSize = 20;
-
   /// AI 요청 한 번에 넣을 쌍의 수. 무료 키는 분당 요청 수 제한(429)이 빡빡해서
   /// 요청 수를 줄이려고 크게 잡는다 (샘플 60명 ≈ 270쌍 → 2번 요청)
   static const aiPairsPerRequest = 150;
@@ -178,20 +176,29 @@ class TeacherMatchingService {
   // 로그인
   // ---------------------------------------------------------------------------
 
-  /// 관리자 코드 확인 후 Firestore 접근용으로 로그인 (이미 로그인돼 있으면 그대로 사용)
+  /// 관리자 코드 확인 후 Firestore 접근용 관리자 세션(익명 로그인)으로 들어간다.
+  /// 같은 기기에 학생 계정이 로그인돼 있으면 로그아웃시킨다
+  /// (학생 계정으로 배정이 기록되거나, 관리자 작업이 학생 이름으로 남지 않게).
   static Future<void> signInAsTeacher(String code) async {
     if (code.trim() != demoAdminCode) {
       throw Exception('관리자 코드가 올바르지 않습니다.');
     }
     final auth = FirebaseAuth.instance;
-    if (auth.currentUser == null) {
-      try {
-        await auth.signInAnonymously();
-      } catch (e) {
-        throw Exception(friendlyError(e));
+    try {
+      final user = auth.currentUser;
+      if (user != null && !user.isAnonymous) {
+        await auth.signOut();
       }
+      if (auth.currentUser == null) {
+        await auth.signInAnonymously();
+      }
+    } catch (e) {
+      throw Exception(friendlyError(e));
     }
   }
+
+  /// 관리자 로그아웃 (익명 세션 종료)
+  static Future<void> signOutTeacher() => FirebaseAuth.instance.signOut();
 
   /// Firebase 오류를 관리자에게 보여줄 한국어 안내로 바꾼다
   static String friendlyError(Object error) {
@@ -335,7 +342,7 @@ class TeacherMatchingService {
 
     for (final key in keys) {
       final members = groups[key]!;
-      final pairing = _bestPairing(
+      final pairing = await _bestPairing(
         members.length,
         (i, j) => scores[_pairKey(members[i].id, members[j].id)]!.score,
       );
@@ -367,7 +374,7 @@ class TeacherMatchingService {
         finalLeftovers.addAll(members);
         continue;
       }
-      final pairing = _bestPairing(
+      final pairing = await _bestPairing(
         members.length,
         (i, j) => scores[_pairKey(members[i].id, members[j].id)]!.score,
       );
@@ -574,142 +581,23 @@ class TeacherMatchingService {
   // 조합 최적화: 점수 합이 최대가 되도록 짝짓기 (홀수면 1명 남김)
   // ---------------------------------------------------------------------------
 
-  static _Pairing _bestPairing(int n, double Function(int i, int j) weight) {
+  /// 그룹 안에서 AI 점수 합이 최대인 짝짓기를 인원 수와 상관없이 정확히 구한다
+  /// (최대 가중치 매칭, Blossom 알고리즘 — max_weight_matching.dart).
+  /// 계산은 화면이 멈추지 않도록 별도 isolate에서 한다.
+  static Future<_Pairing> _bestPairing(
+    int n,
+    double Function(int i, int j) weight,
+  ) async {
     if (n < 2) return _Pairing([], n == 1 ? 0 : null);
-
-    // 점수는 한 번만 계산해 둔다
     final w = List.generate(
       n,
       (i) => List.generate(n, (j) => i == j ? 0.0 : weight(i, j)),
     );
-
-    return n <= exactMaxGroupSize ? _exactPairing(n, w) : _greedyPairing(n, w);
-  }
-
-  /// 비트마스크 DP: 아직 짝이 없는 가장 낮은 번호의 학생을 누구와 짝지을지 모두 시도
-  static _Pairing _exactPairing(int n, List<List<double>> w) {
-    final odd = n.isOdd;
-    final full = (1 << n) - 1;
-    final size = 1 << (n + 1); // [mask][skipUsed]
-    final memo = Float64List(size)..fillRange(0, size, double.nan);
-    final choice = Int32List(size);
-
-    double solve(int mask, int skip) {
-      if (mask == full) {
-        return (odd && skip == 0) ? double.negativeInfinity : 0;
-      }
-      final idx = (mask << 1) | skip;
-      final cached = memo[idx];
-      if (!cached.isNaN) return cached;
-
-      var i = 0;
-      while ((mask >> i) & 1 == 1) {
-        i++;
-      }
-
-      var best = double.negativeInfinity;
-      var bestJ = -2;
-      for (var j = i + 1; j < n; j++) {
-        if ((mask >> j) & 1 == 1) continue;
-        final v = w[i][j] + solve(mask | (1 << i) | (1 << j), skip);
-        if (v > best) {
-          best = v;
-          bestJ = j;
-        }
-      }
-      if (odd && skip == 0) {
-        final v = solve(mask | (1 << i), 1); // i를 남는 학생으로
-        if (v > best) {
-          best = v;
-          bestJ = -1;
-        }
-      }
-      memo[idx] = best;
-      choice[idx] = bestJ;
-      return best;
-    }
-
-    solve(0, 0);
-
-    final pairs = <List<int>>[];
-    int? leftover;
-    var mask = 0;
-    var skip = 0;
-    while (mask != full) {
-      var i = 0;
-      while ((mask >> i) & 1 == 1) {
-        i++;
-      }
-      final j = choice[(mask << 1) | skip];
-      if (j == -1) {
-        leftover = i;
-        mask |= 1 << i;
-        skip = 1;
-      } else {
-        pairs.add([i, j]);
-        mask |= (1 << i) | (1 << j);
-      }
-    }
-    return _Pairing(pairs, leftover);
-  }
-
-  /// 큰 그룹용: 점수 높은 쌍부터 짝지은 뒤, 두 쌍의 짝을 바꿔 합이 커지면 교체를 반복
-  static _Pairing _greedyPairing(int n, List<List<double>> w) {
-    final edges = <List<int>>[
-      for (var i = 0; i < n; i++)
-        for (var j = i + 1; j < n; j++) [i, j],
-    ]..sort((x, y) => w[y[0]][y[1]].compareTo(w[x[0]][x[1]]));
-
-    final used = List.filled(n, false);
-    final pairs = <List<int>>[];
-    for (final e in edges) {
-      if (used[e[0]] || used[e[1]]) continue;
-      used[e[0]] = used[e[1]] = true;
-      pairs.add(e);
-    }
-
-    // 홀수일 때 남은 학생 (교체 대상에 포함)
-    var leftover = used.indexOf(false);
-
-    var improved = true;
-    var rounds = 0;
-    while (improved && rounds < 50) {
-      improved = false;
-      rounds++;
-      // 남은 학생을 어떤 쌍의 한 명과 바꾸면 합이 커지는지
-      if (leftover != -1) {
-        for (var x = 0; x < pairs.length; x++) {
-          final a = pairs[x][0], b = pairs[x][1];
-          if (w[leftover][b] > w[a][b] + 1e-9) {
-            pairs[x] = [leftover, b];
-            leftover = a;
-            improved = true;
-          } else if (w[a][leftover] > w[a][b] + 1e-9) {
-            pairs[x] = [a, leftover];
-            leftover = b;
-            improved = true;
-          }
-        }
-      }
-      for (var x = 0; x < pairs.length; x++) {
-        for (var y = x + 1; y < pairs.length; y++) {
-          final a = pairs[x][0], b = pairs[x][1];
-          final c = pairs[y][0], d = pairs[y][1];
-          final now = w[a][b] + w[c][d];
-          if (w[a][c] + w[b][d] > now + 1e-9) {
-            pairs[x] = [a, c];
-            pairs[y] = [b, d];
-            improved = true;
-          } else if (w[a][d] + w[b][c] > now + 1e-9) {
-            pairs[x] = [a, d];
-            pairs[y] = [b, c];
-            improved = true;
-          }
-        }
-      }
-    }
-
-    return _Pairing(pairs, leftover == -1 ? null : leftover);
+    final result = await compute(bestPairingOfCompleteGraph, w);
+    return _Pairing(
+      [for (final p in result['pairs'] as List) List<int>.from(p as List)],
+      result['leftover'] as int?,
+    );
   }
 
   // ---------------------------------------------------------------------------

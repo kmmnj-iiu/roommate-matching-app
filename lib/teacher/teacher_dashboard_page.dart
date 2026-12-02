@@ -145,6 +145,13 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     }
   }
 
+  Future<void> _signOut() async {
+    await TeacherMatchingService.signOutTeacher();
+    if (!mounted) return;
+    // 첫 화면(역할 선택)으로 돌아간다
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
   Future<void> _clearSampleMatches() async {
     final int count;
     try {
@@ -180,6 +187,16 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
             tooltip: '새로고침',
             onPressed: (_loading || _matching) ? null : _load,
             icon: const Icon(Icons.refresh_rounded),
+          ),
+          TextButton(
+            onPressed: _matching ? null : _signOut,
+            child: const Text(
+              '로그아웃',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           const SizedBox(width: 4),
         ],

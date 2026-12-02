@@ -1,8 +1,8 @@
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai_matching_service.dart';
 import 'roommate.dart';
@@ -38,7 +38,8 @@ class StayAnalysis {
 ///   요일별·주차별 평균 시간으로 요약해서 AI에게 보낸다 (원본 로그 약 2.8만 건을 그대로 보낼 수는 없음).
 /// - AI가 하는 일: 그 기록을 보고 체류 비율(%), 체류 수준(거의 없음/중간/많음), 패턴 요약을 판단한다.
 ///   앱이 직접 비율이나 수준을 정하지 않으며, AI가 실패하면 예외를 던진다.
-/// - 결과는 기기에 저장해 두고 다시 요청하지 않는다 (무료 AI 사용량 절약).
+/// - 결과는 Firestore `stay_analysis/{학번}`에 한 번만 저장하고 모든 기기(학생·선생님)가 같이 쓴다.
+///   그래서 기기마다 AI 결과가 달라지지 않고, AI 사용량도 한 번만 든다.
 class DormStayService {
   /// 지난 학기 101동 60명의 지오펜싱 진입(ENTER)/이탈(EXIT) 로그 (가상 데이터)
   /// 열: timestamp,date,day_of_week,student_id,student_name,dorm,zone_name,event_type,
@@ -55,8 +56,11 @@ class DormStayService {
   static const windowEndMin = 24 * 60;
   static double get windowHours => (windowEndMin - windowStartMin) / 60;
 
-  /// 가상 데이터를 다시 만들면 이 값을 바꿔서 저장된 분석 결과를 버린다
-  static const _cacheKey = 'stay_analysis_2026_1_v3';
+  /// 분석 결과를 저장하는 Firestore 컬렉션
+  static const _collection = 'stay_analysis';
+
+  /// GPS 데이터가 바뀌면 이 값을 바꾼다. 버전이 다른 저장본은 쓰지 않고 다시 분석한다
+  static const _dataVersion = 'stay_analysis_2026_1_v3';
 
   static Map<String, List<double>>? _dailyHours; // 학번 → 날짜별 체류 시간(시간)
   static Map<String, StayAnalysis>? _cache;
@@ -104,40 +108,58 @@ class DormStayService {
     };
   }
 
-  // ---------------------------------------------------------------- 저장된 결과
-  static Future<Map<String, StayAnalysis>> _loadCache() async {
-    if (_cache != null) return _cache!;
-    _cache = {};
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_cacheKey);
-      if (raw != null) {
-        final map = jsonDecode(raw) as Map<String, dynamic>;
-        map.forEach((k, v) {
-          _cache![k] = StayAnalysis.fromJson(Map<String, dynamic>.from(v));
-        });
-      }
-    } catch (e) {
-      debugPrint('체류 분석 저장본 읽기 실패: $e');
-    }
+  // ---------------------------------------------------------------- 저장된 결과 (Firestore)
+  static CollectionReference<Map<String, dynamic>> get _store =>
+      FirebaseFirestore.instance.collection(_collection);
+
+  /// Firestore에 저장된 분석 결과를 읽는다 (앱이 켜져 있는 동안은 메모리에 보관).
+  /// [refresh]가 true면 다른 기기가 그 사이 저장한 결과도 다시 읽는다.
+  static Future<Map<String, StayAnalysis>> _loadCache({
+    bool refresh = false,
+  }) async {
+    if (_cache != null && !refresh) return _cache!;
+    final snap = await _store
+        .where('dataVersion', isEqualTo: _dataVersion)
+        .get();
+    _cache = {
+      for (final doc in snap.docs) doc.id: StayAnalysis.fromJson(doc.data()),
+    };
     return _cache!;
   }
 
-  static Future<void> _saveCache() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _cacheKey,
-        jsonEncode(_cache!.map((k, v) => MapEntry(k, v.toJson()))),
-      );
-    } catch (e) {
-      debugPrint('체류 분석 저장 실패: $e');
-    }
+  /// 새로 분석한 결과를 Firestore에 저장한다 (학생 한 명당 문서 하나)
+  static Future<void> _saveResults(Map<String, StayAnalysis> results) async {
+    final batch = FirebaseFirestore.instance.batch();
+    results.forEach((id, a) {
+      batch.set(_store.doc(id), {
+        ...a.toJson(),
+        'dataVersion': _dataVersion,
+        'analyzedAt': FieldValue.serverTimestamp(),
+      });
+    });
+    await batch.commit();
   }
 
-  /// 이미 분석해 둔 결과만 붙인다 (AI 호출 없음). 화면 표시용.
+  /// Firestore 오류를 안내 문구로 바꾼다 (보안 규칙이 아직 반영되지 않은 경우 등)
+  static Exception _storeError(Object e) {
+    if (e is FirebaseException && e.code == 'permission-denied') {
+      return Exception(
+        '기숙사 체류 분석 결과를 저장할 권한이 없어요. '
+        'Firebase 콘솔의 Firestore 보안 규칙에 stay_analysis 규칙을 추가해 주세요.',
+      );
+    }
+    return e is Exception ? e : Exception(e.toString());
+  }
+
+  /// 이미 분석해 둔 결과만 붙인다 (AI 호출 없음). 화면 표시용이라 읽기에 실패해도 조용히 넘어간다.
   static Future<void> applyCached(Iterable<Roommate> people) async {
-    final cache = await _loadCache();
+    final Map<String, StayAnalysis> cache;
+    try {
+      cache = await _loadCache();
+    } catch (e) {
+      debugPrint('체류 분석 결과 읽기 실패: $e');
+      return;
+    }
     for (final r in people) {
       final a = cache[r.studentId];
       if (a != null) _apply(r, a);
@@ -158,7 +180,13 @@ class DormStayService {
   }) async {
     final list = people.toList();
     final daily = await _loadDailyHours();
-    final cache = await _loadCache();
+    final Map<String, StayAnalysis> cache;
+    try {
+      // 다른 기기(학생·선생님)가 그 사이 분석해 둔 결과가 있으면 그것을 쓴다
+      cache = await _loadCache(refresh: true);
+    } catch (e) {
+      throw _storeError(e);
+    }
 
     final todo = <String>{
       for (final r in list)
@@ -191,8 +219,16 @@ class DormStayService {
           'AI가 일부 학생(${stillMissing.length}명)의 기숙사 체류 분석을 하지 못했어요. 잠시 후 다시 시도해 주세요.',
         );
       }
-      cache.addAll(result);
-      await _saveCache();
+      final fresh = {
+        for (final id in batch)
+          if (result[id] != null) id: result[id]!,
+      };
+      try {
+        await _saveResults(fresh);
+      } catch (e) {
+        throw _storeError(e);
+      }
+      cache.addAll(fresh);
     }
 
     for (final r in list) {

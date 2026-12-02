@@ -240,6 +240,17 @@ class ApplicationPeriod {
   }
 }
 
+/// 상대가 이미 수락한 신청을 확인 없이 취소하려 할 때 던진다.
+/// 화면은 확인 창을 띄운 뒤 confirmCancelAccepted: true로 다시 호출한다.
+class AcceptedRequestCancelException implements Exception {
+  final String targetName;
+
+  AcceptedRequestCancelException(this.targetName);
+
+  @override
+  String toString() => '$targetName님이 이미 수락한 신청이에요. 취소하려면 한 번 더 확인해 주세요.';
+}
+
 /// 최종 매칭 확정(승인) 결과
 enum ConfirmMatchResult {
   success,
@@ -439,30 +450,26 @@ class UserStorageService {
     await _users.doc(uid).set(data, SetOptions(merge: true));
   }
 
-  // 초기화: 내 프로필, 내가 보낸 신청, 내 매칭 확정 정보 삭제 (로그인 계정은 유지)
+  // 초기화: 내 프로필과 나와 관련된 신청(보낸 신청·받은 신청, 그 안의 확정 요청)을 모두 지운다.
+  // - 로그인 계정과 쪽지 기록은 남긴다.
+  // - 룸메이트가 확정된 학생은 초기화할 수 없다 (상대의 확정까지 깨지기 때문).
+  // - 한 번에(batch) 지워서 일부만 지워진 상태가 남지 않게 한다.
   static Future<void> clearMyProfile() async {
     final uid = _requireUid();
     final myId = _requireStudentId();
-
-    final myMatch = await _matches.doc(myId).get();
-    if (myMatch.exists) {
-      final partnerId = myMatch.data()?['partnerId']?.toString();
-      await myMatch.reference.delete();
-      if (partnerId != null && partnerId.isNotEmpty) {
-        // 상대의 확정 정보도 나를 가리키고 있을 때만 함께 해제
-        final partnerMatch = await _matches.doc(partnerId).get();
-        if (partnerMatch.data()?['partnerId'] == myId) {
-          await partnerMatch.reference.delete();
-        }
-      }
+    if (await isStudentMatched(myId)) {
+      throw Exception('룸메이트가 확정된 상태에서는 초기화할 수 없어요.');
     }
 
-    await _users.doc(uid).delete();
+    final sent = await _likes.where('fromId', isEqualTo: myId).get();
+    final received = await _likes.where('toId', isEqualTo: myId).get();
 
-    final myLikes = await _likes.where('fromId', isEqualTo: myId).get();
-    for (final doc in myLikes.docs) {
-      await doc.reference.delete();
+    final batch = _db.batch();
+    batch.delete(_users.doc(uid));
+    for (final doc in [...sent.docs, ...received.docs]) {
+      batch.delete(doc.reference);
     }
+    await batch.commit();
   }
 
   // ---------------------------------------------------------------------------
@@ -545,9 +552,13 @@ class UserStorageService {
   }
 
   // 룸메이트 신청 보내기 또는 취소 (토글). 내가 신청한 상대 학번 목록을 반환
+  // - 확정 요청이 진행 중인 신청은 취소할 수 없다 (먼저 확정 요청을 취소·거절해야 함).
+  // - 상대가 이미 수락한 신청은 confirmCancelAccepted가 true일 때만 취소한다
+  //   (아니면 AcceptedRequestCancelException → 화면에서 확인 창을 띄움).
   static Future<Set<String>> toggleLikedRoommate({
     required String targetId,
     required String targetName,
+    bool confirmCancelAccepted = false,
   }) async {
     await ensureNotMatched();
     await ensureApplicationOpen();
@@ -564,7 +575,30 @@ class UserStorageService {
 
     final snap = await docRef.get();
     if (snap.exists) {
+      final data = snap.data() ?? const <String, dynamic>{};
+      if (data['confirmRequestedBy'] != null) {
+        throw Exception(
+          '$targetName님과 최종 확정 요청이 진행 중이라 신청을 취소할 수 없어요. '
+          '쪽지 화면에서 확정 요청을 먼저 취소하거나 거절해 주세요.',
+        );
+      }
+      final wasAccepted = data['status'] == RequestStatus.accepted;
+      if (wasAccepted && !confirmCancelAccepted) {
+        throw AcceptedRequestCancelException(targetName);
+      }
       await docRef.delete();
+      if (wasAccepted) {
+        // 수락했던 상대에게 취소 사실을 알린다 (실패해도 취소는 유지)
+        try {
+          await sendChatMessage(
+            myId: myId,
+            myName: myProfile?.name ?? myId,
+            partnerId: targetId,
+            system: true,
+            text: '${myProfile?.name ?? myId}님이 $targetName님에게 보낸 룸메이트 신청을 취소했습니다.',
+          );
+        } catch (_) {}
+      }
     } else {
       if (await isStudentMatched(targetId)) {
         throw Exception('$targetName님은 이미 다른 학생과 룸메이트가 확정되어 신청할 수 없어요.');
