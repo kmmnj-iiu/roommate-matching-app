@@ -19,7 +19,7 @@ flutter test             # run tests (no test/ directory yet; on this Windows ma
 
 ## Required local config (not in git)
 
-- `lib/student/config.dart` (gitignored) must define a top-level `apiKey` (Google Generative Language / Gemini API key). `lib/services/gemini_client.dart` imports it.
+- `lib/config.dart` (gitignored) must define a top-level `apiKey` (Google Generative Language / Gemini API key). `lib/services/gemini_client.dart` imports it.
 - `lib/config/firebase_config.dart` exports `firebaseOptions` (a `FirebaseOptions`), which `main()` uses. It is listed in `.gitignore`, but it is already tracked.
 
 ## Architecture
@@ -35,7 +35,7 @@ flutter test             # run tests (no test/ directory yet; on this Windows ma
 - `lib/ui/profile_widgets.dart`: student profile pieces (`ProfileHeaderRow`, `PatternTiles`, `WeekdayClassRow`, `HabitGrid`, `PriorityChips`, `StatTile`, `SectionTitle`). Both `showStudentProfileSheet` and the dashboard's `_MyProfileCard` use them, so a profile always looks the same. The dashboard card is a `FoldableCard` whose `header` is the `ProfileHeaderRow`. Collapsed, it shows only the header; expanded, it shows the pattern tiles, weekday classes, habit grid and priorities.
 - Chat messages are written only through `UserStorageService.addChatMessage` (`sendChatMessage` for students, also used for the teacher's assignment notice).
 - `lib/screens/role_selection_screen.dart`. `lib/screens/student/`: `entry_gate`, `student_login_screen`, `welcome_screen`, `profile_register_screen`, `recommendation_dashboard_screen`, `matched_home_screen`, `result_screen` (`ResultScreen`, compact TOP 5 rows), `student_profile_sheet` (`showStudentProfileSheet`: a student's profile as a modal, opened by tapping anywhere on a request card in the status screen (`_RequestCard`; the card's own buttons still work); request cards never show lifestyle info inline), `recommendation_detail_sheet` (`showRecommendationDetail`: score gauge, pattern/habit bars, reason and warning cards, side-by-side comparison with a weekday first-class table; small private widgets, liked state owned by `ResultScreen`), `roommate_status_screen`, `roommate_chat_screen`, `confirm_flow` (`handleRoommateConfirm`, button labels), `request_actions`. `lib/screens/teacher/`: login, dashboard and result pages.
-- `lib/student/config.dart` (gitignored API key) intentionally stays at its old path so existing local copies keep working.
+- `lib/config.dart` (gitignored API key) moved there from `lib/student/config.dart`; the old path is still in `.gitignore` so a leftover copy is never committed.
 
 **Data backend: Firebase (email/password auth + Firestore).** `UserStorageService` (`lib/services/user_storage_service.dart`) is the only data-access layer. Students log in with **학번 + password** on `StudentLoginScreen` (`lib/screens/student/student_login_screen.dart`); the 학번 is mapped to a synthetic email `<학번>@student.roomfit.app`, so the Email/Password provider must be enabled in the Firebase console. `UserStorageService.currentStudentId` reads the 학번 back from the email. Calls that need a user go through `_requireUid()`/`_requireStudentId()`, which throw if not logged in (old anonymous sessions count as logged out). Firestore persistence is turned off in `main()`.
 

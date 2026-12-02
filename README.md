@@ -13,7 +13,7 @@
    ```bash
    flutter pub get
    ```
-2. **Gemini API 키**: `lib/student/config.dart` 파일을 만들고 키를 넣습니다. 이 파일은 git에 올라가지 않습니다.
+2. **Gemini API 키**: `lib/config.dart` 파일을 만들고 키를 넣습니다(예전 위치 `lib/student/config.dart`에서 옮겨 주세요). 이 파일은 git에 올라가지 않습니다.
    ```dart
    const String apiKey = '여기에_Gemini_API_키';
    ```
