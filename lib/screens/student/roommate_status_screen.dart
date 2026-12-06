@@ -670,8 +670,8 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               ),
                               child: Text(
                                 _sentRequests.isEmpty
-                                    ? '아직 룸메이트 신청을 보낸 상대가 없습니다.\n학생 추천 화면에서 마음에 드는 후보에게 신청해보세요!'
-                                    : '보낸 신청은 모두 서로 신청한 경우라 위의 받은 신청에 함께 표시돼요.',
+                                    ? '아직 보낸 신청이 없어요.'
+                                    : '서로 신청한 경우는 위에 함께 보여요.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13.5,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
-import 'package:dorm_mate/screens/student/roommate_chat_screen.dart';
 import 'package:dorm_mate/screens/student/roommate_status_screen.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
@@ -70,47 +69,17 @@ class MatchedHomeScreen extends StatelessWidget {
               Center(
                 child: InfoPill(text: '룸메이트 $partnerName · 학번 ${partner.id}'),
               ),
-              const SizedBox(height: 12),
-              const Text(
-                '매칭이 끝나서 룸메이트 추천과 새로운 신청은 더 이상 이용할 수 없습니다.\n'
-                '확정된 룸메이트와의 쪽지는 계속 주고받을 수 있어요.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.muted,
-                  height: 1.5,
-                ),
-              ),
               const Spacer(),
+              // 확정 후에는 쪽지함 하나만 둔다 (룸메이트와의 쪽지도 여기서 연다)
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
+                  minimumSize: const Size.fromHeight(56),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                ),
-                onPressed: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => RoommateChatScreen(
-                        myId: myId,
-                        myName: myName,
-                        partnerId: partner.id,
-                        partnerName: partnerName,
-                      ),
-                    ),
-                  );
-                  await onReturnFromStatus();
-                },
-                icon: const Icon(Icons.chat_bubble_outline_rounded),
-                label: Text('$partnerName님과 쪽지하기'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                  textStyle: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 onPressed: () async {
@@ -121,19 +90,8 @@ class MatchedHomeScreen extends StatelessWidget {
                   );
                   await onReturnFromStatus();
                 },
-                icon: const Icon(Icons.mark_email_unread_outlined),
-                label: const Text('룸메이트 신청 현황 · 쪽지함'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('첫 화면으로 돌아가기'),
+                icon: const Icon(Icons.mail_outline_rounded),
+                label: const Text('쪽지함'),
               ),
             ],
           ),
