@@ -7,7 +7,6 @@ import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/role_selection_screen.dart';
 import 'package:dorm_mate/screens/student/matched_home_screen.dart';
-import 'package:dorm_mate/screens/student/nickname_screen.dart';
 import 'package:dorm_mate/screens/student/profile_register_screen.dart';
 import 'package:dorm_mate/screens/student/recommendation_dashboard_screen.dart';
 import 'package:dorm_mate/screens/student/recommendation_detail_sheet.dart';
@@ -118,7 +117,6 @@ Future<void> _noop() async {}
 final Map<String, Widget Function()> _screens = {
   '첫 화면': () => const RoleSelectionScreen(),
   '학생 로그인': () => StudentLoginScreen(onSignedIn: () {}),
-  '닉네임 설정': () => NicknameScreen(onSaved: () {}, onSignedOut: _noop),
   '선생님 로그인': () => const TeacherLoginPage(),
   '선생님 대시보드': () => TeacherDashboardPage(initialOverview: _overview()),
   '선생님 대시보드(배정 대상 없음)': () =>

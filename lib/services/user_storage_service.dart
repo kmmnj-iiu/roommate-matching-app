@@ -153,30 +153,6 @@ class UserStorageService {
     );
   }
 
-  /// 닉네임 형식 검사 (2~10자, 한글·영문·숫자). 문제가 없으면 null, 있으면 안내 문구.
-  static String? validateNickname(String nickname) {
-    if (!RegExp(r'^[가-힣a-zA-Z0-9]{2,10}$').hasMatch(nickname)) {
-      return '한글·영문·숫자 2~10자로 정해 주세요.';
-    }
-    return null;
-  }
-
-  // 닉네임 정하기: 다른 학생과 겹치면 안 되고, 실명은 쓸 수 없다
-  static Future<void> setNickname(String nickname) async {
-    final uid = _requireUid();
-    final error = validateNickname(nickname);
-    if (error != null) throw Exception(error);
-    final account = await getMyAccount();
-    if (account != null && account.name == nickname) {
-      throw Exception('실명은 쓸 수 없어요.');
-    }
-    final same = await _users.where('nickname', isEqualTo: nickname).get();
-    if (same.docs.any((d) => d.id != uid)) {
-      throw Exception('이미 쓰는 닉네임이에요.');
-    }
-    await _users.doc(uid).set({'nickname': nickname}, SetOptions(merge: true));
-  }
-
   // 내 생활 프로필 불러오기 (로그인 전이거나 아직 등록하지 않았으면 null)
   static Future<RegisteredUserProfile?> getMyProfile() async {
     if (!isSignedIn) return null;
