@@ -20,6 +20,7 @@ import 'package:dorm_mate/screens/teacher/teacher_login_page.dart';
 import 'package:dorm_mate/screens/teacher/teacher_result_page.dart';
 import 'package:dorm_mate/services/ai_matching_service.dart';
 import 'package:dorm_mate/services/teacher_matching_service.dart';
+import 'package:dorm_mate/ui/clean_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -103,6 +104,18 @@ final Map<String, Widget Function()> _screens = {
   '첫 화면': () => const RoleSelectionScreen(),
   '학생 로그인': () => StudentLoginScreen(onSignedIn: () {}),
   '선생님 로그인': () => const TeacherLoginPage(),
+  '불러오기 실패 화면(로그아웃 버튼 포함)': () => Scaffold(
+    appBar: AppBar(),
+    body: ErrorRetryView(
+      title: '정보를 불러오지 못했어요',
+      message: '서버에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.',
+      onRetry: () {},
+      extra: TextButton(
+        onPressed: () {},
+        child: const Text('로그아웃하고 다른 학번으로 로그인'),
+      ),
+    ),
+  ),
   '선생님 대시보드(불러오기 실패)': () => const TeacherDashboardPage(),
   '선생님 매칭 결과': () => TeacherResultPage(result: _teacherResult()),
   '학생 대시보드': () => RecommendationDashboardScreen(

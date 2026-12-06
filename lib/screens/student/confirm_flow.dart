@@ -45,13 +45,21 @@ Future<bool> handleRoommateConfirm({
 }) async {
   final messenger = ScaffoldMessenger.of(context);
 
-  Future<void> system(String text) => UserStorageService.sendChatMessage(
-    myId: myId,
-    myName: myName,
-    partnerId: partnerId,
-    system: true,
-    text: text,
-  );
+  // 상대에게 남기는 안내 쪽지. 요청·취소·확정 자체는 이미 끝난 뒤라
+  // 쪽지만 실패했을 때 그 동작이 실패한 것처럼 보이지 않게 오류는 기록만 한다
+  Future<void> system(String text) async {
+    try {
+      await UserStorageService.sendChatMessage(
+        myId: myId,
+        myName: myName,
+        partnerId: partnerId,
+        system: true,
+        text: text,
+      );
+    } catch (e) {
+      debugPrint('확정 안내 쪽지 전송 실패: $e');
+    }
+  }
 
   // ---- 내가 보낸 요청 → 취소
   if (requestedBy == myId) {

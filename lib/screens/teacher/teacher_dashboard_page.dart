@@ -120,7 +120,19 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
   }
 
   Future<void> _signOut() async {
-    await TeacherMatchingService.signOutTeacher();
+    try {
+      await TeacherMatchingService.signOutTeacher();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '로그아웃하지 못했어요. ${TeacherMatchingService.friendlyError(e)}',
+          ),
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     // 첫 화면(역할 선택)으로 돌아간다
     Navigator.of(context).popUntil((route) => route.isFirst);
@@ -180,34 +192,13 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
               child: CircularProgressIndicator(color: AppColors.blue),
             )
           : _error != null
-          ? _buildError()
+          ? ErrorRetryView(
+              title: '학생 정보를 불러오지 못했어요',
+              message: _error!,
+              onRetry: _load,
+            )
           : _buildBody(_overview!),
       bottomNavigationBar: _overview == null ? null : _buildBottomBar(),
-    );
-  }
-
-  Widget _buildError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              '학생 정보를 불러오지 못했어요.',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: _load, child: const Text('다시 시도')),
-          ],
-        ),
-      ),
     );
   }
 

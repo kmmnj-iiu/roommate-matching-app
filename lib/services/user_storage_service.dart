@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
@@ -149,7 +150,9 @@ class UserStorageService {
               ...doc.data()!,
               'student_id': currentStudentId,
             });
-    } catch (_) {
+    } catch (e) {
+      // 프로필 형식이 깨졌으면 미등록으로 보고 다시 등록하게 한다
+      debugPrint('내 프로필을 읽지 못함: $e');
       return null;
     }
   }
@@ -286,7 +289,9 @@ class UserStorageService {
             system: true,
             text: '$myName님이 $targetName님에게 보낸 룸메이트 신청을 취소했습니다.',
           );
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('신청 취소 안내 쪽지 전송 실패: $e');
+        }
       }
     } else {
       if (await isStudentMatched(targetId)) {
@@ -773,7 +778,9 @@ class UserStorageService {
       // (남은 신청은 수락·확정 단계의 isStudentMatched/트랜잭션 검사로 계속 막힘)
       try {
         await closeOtherRequests(myId, partnerId);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('확정 후 남은 신청 정리 실패: $e');
+      }
     }
     return result;
   }

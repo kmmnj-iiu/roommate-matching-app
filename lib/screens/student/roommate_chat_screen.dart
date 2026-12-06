@@ -29,7 +29,7 @@ class RoommateChatScreen extends StatefulWidget {
 class _RoommateChatScreenState extends State<RoommateChatScreen> {
   final TextEditingController _msgController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  late final Stream<List<ChatMessage>> _messageStream;
+  late Stream<List<ChatMessage>> _messageStream;
   int _lastMessageCount = 0;
   StudentRef? _confirmedPartner;
   ApplicationPeriod? _period;
@@ -45,13 +45,17 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
   Timer? _reloadDebounce;
   bool _sending = false; // 쪽지 전송 중 (중복 전송 방지)
 
+  // 두 사람의 쪽지를 실시간으로 구독한다 (불러오기 실패 후 '다시 시도'에서도 사용)
+  Stream<List<ChatMessage>> _watchMessages() =>
+      UserStorageService.watchChatMessages(
+        myId: widget.myId,
+        partnerId: widget.partnerId,
+      );
+
   @override
   void initState() {
     super.initState();
-    _messageStream = UserStorageService.watchChatMessages(
-      myId: widget.myId,
-      partnerId: widget.partnerId,
-    );
+    _messageStream = _watchMessages();
     _loadMatchState();
     _pairSub = UserStorageService.watchPairChanges(widget.partnerId).listen(
       (_) => _scheduleReload(),
@@ -349,18 +353,11 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
               stream: _messageStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        '쪽지를 불러오지 못했습니다.\n${friendlyError(snapshot.error!)}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ),
+                  return ErrorRetryView(
+                    title: '쪽지를 불러오지 못했어요',
+                    message: friendlyError(snapshot.error!),
+                    onRetry: () =>
+                        setState(() => _messageStream = _watchMessages()),
                   );
                 }
                 if (!snapshot.hasData) {

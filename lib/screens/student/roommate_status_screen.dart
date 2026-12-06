@@ -281,35 +281,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     );
   }
 
-  Widget _buildErrorView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              '신청 현황을 불러오지 못했습니다.',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppColors.text,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _error ?? '',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: _loadAllStatus, child: const Text('다시 시도')),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -331,7 +302,11 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
           : !_hasProfile
           ? _buildNoProfileView()
           : _error != null
-          ? _buildErrorView()
+          ? ErrorRetryView(
+              title: '신청 현황을 불러오지 못했어요',
+              message: _error!,
+              onRetry: _loadAllStatus,
+            )
           : RefreshIndicator(
               onRefresh: _loadAllStatus,
               child: SingleChildScrollView(

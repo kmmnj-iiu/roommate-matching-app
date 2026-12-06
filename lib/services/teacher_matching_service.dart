@@ -631,10 +631,14 @@ class TeacherMatchingService {
       // 확정은 끝났으므로 아래 정리/알림이 실패해도 확정 자체는 유지한다
       try {
         await UserStorageService.closeOtherRequests(a.id, b.id);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('배정 후 남은 신청 정리 실패 (${a.id}, ${b.id}): $e');
+      }
       try {
         await _sendAssignmentNotice(pair, teacherUid);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('배정 안내 쪽지 전송 실패 (${a.id}, ${b.id}): $e');
+      }
     }
 
     return TeacherConfirmSummary(saved: saved, skipped: skipped);

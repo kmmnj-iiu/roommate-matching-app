@@ -169,6 +169,57 @@ class ScrollFillColumn extends StatelessWidget {
   }
 }
 
+/// 불러오기 실패 화면: 아이콘, 제목, 원인 안내, '다시 시도' 버튼 (+ 그 아래 추가 버튼).
+/// [onRetry]가 없으면 버튼 없이 안내만 보여준다. 작은 화면에서는 스크롤된다
+class ErrorRetryView extends StatelessWidget {
+  final String title;
+  final String message;
+  final VoidCallback? onRetry;
+  final Widget? extra;
+
+  const ErrorRetryView({
+    super.key,
+    required this.title,
+    required this.message,
+    this.onRetry,
+    this.extra,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ScrollFillColumn(
+      padding: const EdgeInsets.all(24),
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        const Spacer(),
+        const Icon(Icons.cloud_off_rounded, size: 44, color: AppColors.danger),
+        const SizedBox(height: 14),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: AppColors.text,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 13, color: AppColors.muted),
+        ),
+        if (onRetry != null) ...[
+          const SizedBox(height: 18),
+          FilledButton(onPressed: onRetry, child: const Text('다시 시도')),
+        ],
+        ?extra,
+        const Spacer(),
+      ],
+    );
+  }
+}
+
 /// 노란 주의 박스 (마감 안내, 오류 안내 등). 글자 크기·여백만 화면에 맞게 바꿔 쓴다
 class WarningBanner extends StatelessWidget {
   final String text;
