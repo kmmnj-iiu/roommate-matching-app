@@ -52,7 +52,7 @@ flutter test             # run tests (no test/ directory yet; on this Windows ma
 
 **Matching preference on the dashboard**: when a student picks '알아서 매칭해 주세요' (`MatchingPreference.auto`), the bottom AI recommendation button is disabled (`_wantsAuto`) until they switch back.
 
-**Dorms**: `Roommate.dorms` (now just `101동`) is the single list of buildings. With one dorm the profile screen shows it instead of a choice. `Roommate.normalizeDorm` (used by both `fromJson`s) maps any stored value outside the list (old 102~105동 profiles) to the first dorm. The dorm-mismatch check in `toggleLikedRoommate` stays for a future multi-dorm setup.
+**Dorms**: `Roommate.dorms` is the single list of buildings: 101~106동 and 201~205동 (101동 first, the default; the demo students and GPS data are all 101동). The profile screen picks it with a `DropdownButtonFormField`. `Roommate.normalizeDorm` (used by both `fromJson`s) maps any stored value outside the list to the first dorm. Requests between different dorms are rejected in `toggleLikedRoommate`, and the hard filter and teacher groups use the dorm.
 
 **Candidate pool** = every Firestore `users` doc, deduplicated by `student_id` (`loadAllCandidates`), minus matched students. There is **no test mode or sample data any more**.
 

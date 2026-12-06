@@ -52,7 +52,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
   late List<String> _priorities;
 
   static const _roomOptions = ['O', 'X', '상관없음'];
-  static const _steps = ['1. 기본 조건', '2. 생활패턴', '3. 생활습관'];
+  static const _steps = ['1. 기본 조건', '2. 생활패턴', '3. 생활습관', '4. 중요도'];
 
   @override
   void initState() {
@@ -234,21 +234,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
           ),
         ),
         actions: [
-          Padding(
-            padding: EdgeInsets.only(
-              right: widget.onSignedOut != null ? 4 : 20,
-            ),
-            child: Center(
-              child: Text(
-                '${_step + 1} / 3',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.muted,
-                ),
-              ),
-            ),
-          ),
           if (widget.onSignedOut != null)
             TextButton(
               onPressed: _saving ? null : widget.onSignedOut,
@@ -260,7 +245,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 ),
               ),
             ),
-          if (widget.onSignedOut != null) const SizedBox(width: 4),
+          if (widget.onSignedOut != null) const SizedBox(width: 8),
         ],
       ),
       body: Column(
@@ -280,6 +265,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                   if (_step == 0) _buildStep1(),
                   if (_step == 1) _buildStep2(),
                   if (_step == 2) _buildStep3(),
+                  if (_step == 3) _buildStep4(),
                 ],
               ),
             ),
@@ -315,6 +301,8 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                     const SizedBox(height: 8),
                     Text(
                       _steps[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: current ? FontWeight.w700 : FontWeight.w500,
@@ -335,13 +323,19 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          '내 기본 프로필을\n등록해 주세요',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-            height: 1.32,
+        // 큰 글씨 설정에서도 한 줄로 (넘치면 글자를 줄인다)
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '기본 정보를 알려주세요',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              color: AppColors.text,
+              height: 1.32,
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -359,41 +353,23 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
-              // 운영 중인 동이 하나뿐이면 고르지 않고 보여주기만 한다
-              if (Roommate.dorms.length == 1)
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.apartment_rounded,
-                      size: 20,
-                      color: AppColors.blue,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '기숙사 ${Roommate.dorms.first}',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.blue,
-                      ),
-                    ),
-                  ],
-                )
-              else
-                ChoiceTiles<String>(
-                  value: _dorm,
-                  options: {for (final d in Roommate.dorms) d: d},
-                  onChanged: (v) => setState(() => _dorm = v),
-                ),
+              // 동이 많아서 타일 대신 드롭다운으로 고른다
+              _dropdown(
+                value: _dorm,
+                icon: Icons.apartment_rounded,
+                options: {for (final d in Roommate.dorms) d: '기숙사 $d'},
+                onChanged: (v) => setState(() => _dorm = v),
+              ),
               const SizedBox(height: 22),
               const Text(
                 '흡연 여부',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
-              ChoiceTiles<String>(
+              _dropdown(
                 value: _smoking,
-                options: const {'X': '비흡연 (X)', 'O': '흡연 (O)'},
+                icon: Icons.smoke_free_rounded,
+                options: const {'X': '비흡연', 'O': '흡연'},
                 onChanged: (v) => setState(() => _smoking = v),
               ),
             ],
@@ -403,23 +379,69 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     );
   }
 
+  /// 1단계 드롭다운 (기숙사 동·흡연 여부): 둥근 회색 상자 + 왼쪽 아이콘
+  Widget _dropdown({
+    required String value,
+    required IconData icon,
+    required Map<String, String> options,
+    required ValueChanged<String> onChanged,
+  }) {
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      menuMaxHeight: 360,
+      borderRadius: BorderRadius.circular(14),
+      icon: const Icon(Icons.expand_more_rounded, color: AppColors.muted),
+      decoration: InputDecoration(
+        prefixIcon: Icon(icon, color: AppColors.blue),
+        filled: true,
+        fillColor: AppColors.background,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        border: border(AppColors.border),
+        enabledBorder: border(AppColors.border),
+        focusedBorder: border(AppColors.blue, 1.5),
+      ),
+      style: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        color: AppColors.text,
+      ),
+      items: [
+        for (final e in options.entries)
+          DropdownMenuItem(value: e.key, child: Text(e.value)),
+      ],
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
+    );
+  }
+
   Widget _buildStep2() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          '하루 생활패턴을\n입력해 주세요',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-            height: 1.32,
+        // 큰 글씨 설정에서도 한 줄로 (넘치면 글자를 줄인다)
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '생활패턴을 알려주세요',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              color: AppColors.text,
+              height: 1.32,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          '시간을 눌러 시계 또는 키보드로 직접 시간을 선택할 수 있어요.',
-          style: TextStyle(fontSize: 14, color: AppColors.muted),
         ),
         const SizedBox(height: 20),
         WhitePanel(
@@ -457,7 +479,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '기숙사 체류 시간은 따로 입력하지 않아요. 지난 학기 위치(GPS) 기록을 AI가 분석해서 매칭에 반영해요.',
+                      '체류 시간은 GPS 기록으로 AI가 분석해요.',
                       style: TextStyle(fontSize: 13, color: AppColors.muted),
                     ),
                   ),
@@ -477,7 +499,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
               ),
               const SizedBox(height: 4),
               const Text(
-                '요일마다 시간을 눌러 선택하거나 공강(수업 없음)을 체크하세요.',
+                '수업이 없는 요일은 체크해 주세요.',
                 style: TextStyle(fontSize: 13, color: AppColors.muted),
               ),
               const SizedBox(height: 14),
@@ -650,19 +672,20 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          '생활습관과 우선순위를\n설정해 주세요',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-            height: 1.32,
+        // 큰 글씨 설정에서도 한 줄로 (넘치면 글자를 줄인다)
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '생활습관을 알려주세요',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              color: AppColors.text,
+              height: 1.32,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          '여기서 등록한 우선순위 그대로 AI 추천 점수가 산출됩니다.',
-          style: TextStyle(fontSize: 14, color: AppColors.muted),
         ),
         const SizedBox(height: 20),
         WhitePanel(
@@ -726,7 +749,36 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+      ],
+    );
+  }
+
+  /// 4단계: 생활습관 6가지의 중요도 순위 (AI 점수의 습관 가중치가 된다)
+  Widget _buildStep4() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 큰 글씨 설정에서도 한 줄로 (넘치면 글자를 줄인다)
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '중요한 순서를 정해주세요',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              color: AppColors.text,
+              height: 1.32,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          '이 순위대로 AI 추천 점수가 계산돼요.',
+          style: TextStyle(fontSize: 14, color: AppColors.muted),
+        ),
+        const SizedBox(height: 20),
         WhitePanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -761,11 +813,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                '항목을 길게 눌러 위아래로 끌어당겨 순위를 정해주세요.',
-                style: TextStyle(fontSize: 13, color: AppColors.muted),
               ),
               const SizedBox(height: 14),
               ReorderableListView.builder(
@@ -942,14 +989,14 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 onPressed: _saving
                     ? null
                     : () {
-                        if (_step < 2) {
+                        if (_step < _steps.length - 1) {
                           _goStep(_step + 1);
                         } else {
                           _saveAndFinish();
                         }
                       },
                 child: Text(
-                  _step < 2
+                  _step < _steps.length - 1
                       ? '다음'
                       : (_saving
                             ? '저장 중...'

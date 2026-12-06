@@ -1,9 +1,12 @@
 class Roommate {
-  /// 운영 중인 기숙사 동. 지금은 101동 하나뿐이다 (시연 학생·GPS 데이터 모두 101동).
-  /// 동을 늘리려면 여기에 추가하면 프로필 화면에 선택지가 생긴다.
-  static const dorms = ['101동'];
+  /// 운영 중인 기숙사 동 (프로필 화면의 드롭다운 순서). 첫 번째(101동)가 기본값이고,
+  /// 시연 학생·GPS 데이터는 모두 101동이다.
+  static const dorms = [
+    '101동', '102동', '103동', '104동', '105동', '106동', //
+    '201동', '202동', '203동', '204동', '205동',
+  ];
 
-  /// 저장된 동 값이 운영 중인 동이 아니면 (예전에 102동 등을 고른 경우) 첫 번째 동으로 맞춘다
+  /// 저장된 동 값이 목록에 없으면 첫 번째 동(101동)으로 맞춘다
   static String normalizeDorm(Object? value) {
     final s = value?.toString();
     return dorms.contains(s) ? s! : dorms.first;
@@ -20,7 +23,7 @@ class Roommate {
       nickname.isEmpty ? '닉네임 없음' : nickname;
 
   // 1순위 (필수 일치 필터)
-  final String dorm; // 기숙사 동 (Roommate.dorms 중 하나, 지금은 101동)
+  final String dorm; // 기숙사 동 (Roommate.dorms 중 하나)
   final String smoking; // O, X
 
   // 2순위 (수면 및 기숙사 거주 리듬)
