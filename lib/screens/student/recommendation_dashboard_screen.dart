@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
-import 'package:dorm_mate/screens/student/nickname_screen.dart';
 import 'package:dorm_mate/screens/student/profile_register_screen.dart';
 import 'package:dorm_mate/screens/student/result_screen.dart';
 import 'package:dorm_mate/screens/student/roommate_status_screen.dart';
@@ -73,20 +72,6 @@ class _RecommendationDashboardScreenState
   }
 
   // 체류는 GPS 기록을 AI가 분석한 값이라 저장된 결과만 읽는다 (여기서는 AI를 부르지 않음)
-  Future<void> _changeNickname() async {
-    final changed = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (context) => NicknameScreen(
-          current: widget.user.nickname,
-          onSaved: () => Navigator.pop(context, true),
-        ),
-      ),
-    );
-    // EntryGate가 내 정보를 다시 읽어 새 닉네임으로 인사말을 바꾼다
-    if (changed == true) await widget.onReturnFromStatus();
-  }
-
   Future<void> _loadMyStay() async {
     final me = (await DormStayService.withCachedStay([
       widget.user.toRoommate(),
@@ -328,14 +313,6 @@ class _RecommendationDashboardScreenState
                       fontWeight: FontWeight.w800,
                       color: AppColors.text,
                     ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: '닉네임 바꾸기',
-                  onPressed: _loading ? null : _changeNickname,
-                  icon: const Icon(
-                    Icons.drive_file_rename_outline_rounded,
-                    color: AppColors.muted,
                   ),
                 ),
                 IconButton(

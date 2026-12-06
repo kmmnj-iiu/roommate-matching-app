@@ -20,10 +20,6 @@ String twoDigits(int n) => n.toString().padLeft(2, '0');
 String formatHhmm(int hour, int minute) =>
     '${twoDigits(hour)}:${twoDigits(minute)}';
 
-/// 분 → "HH:MM" (24시간을 넘으면 다음 날 시각으로)
-String formatMinutes(int minutes) =>
-    formatHhmm((minutes ~/ 60) % 24, minutes % 60);
-
 /// "HH:MM" → [시, 분]. 형식이 틀리면 null
 List<int>? parseHhmm(String value) {
   final parts = value.split(':');

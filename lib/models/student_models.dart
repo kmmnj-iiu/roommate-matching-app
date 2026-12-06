@@ -104,19 +104,6 @@ class RegisteredUserProfile {
   }
 }
 
-/// 학교 명단으로 만든 학생 계정 (users 문서의 학번·실명·닉네임)
-class StudentAccount {
-  final String studentId;
-  final String name;
-  final String nickname;
-
-  const StudentAccount({
-    required this.studentId,
-    required this.name,
-    required this.nickname,
-  });
-}
-
 /// 학번 + 이름 한 쌍 (학번이 식별자, 이름은 화면 표시용)
 class StudentRef {
   final String id;
