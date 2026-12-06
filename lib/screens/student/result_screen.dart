@@ -167,13 +167,7 @@ class _ResultScreenState extends State<ResultScreen> {
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
-          if (list.isEmpty)
-            const WhitePanel(
-              child: Text(
-                '같은 기숙사 동과 흡연 여부가 일치하는 후보를 찾지 못했습니다.',
-                style: TextStyle(fontSize: 15, color: AppColors.muted),
-              ),
-            ),
+          // 후보가 없으면 대시보드가 안내하고 이 화면을 열지 않는다
           for (int i = 0; i < list.length; i++) ...[
             _RankCard(
               rank: i + 1,

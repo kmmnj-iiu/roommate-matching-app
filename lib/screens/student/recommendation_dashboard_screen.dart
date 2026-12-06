@@ -171,7 +171,7 @@ class _RecommendationDashboardScreenState
       if (response.recommendations.isEmpty) {
         setState(() {
           _error =
-              '아직 ${u.dorm} · 흡연(${u.smoking}) 조건이 같은 다른 학생이 등록하지 않았어요. '
+              '아직 ${u.dorm} · ${u.smoking == 'O' ? '흡연' : '비흡연'} 조건이 같은 다른 학생이 등록하지 않았어요. '
               '다른 학생이 프로필을 등록하면 다시 추천받아 보세요.';
         });
         return;

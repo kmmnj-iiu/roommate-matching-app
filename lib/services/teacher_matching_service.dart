@@ -209,19 +209,13 @@ class TeacherMatchingService {
   /// 관리자 로그아웃 (익명 세션 종료)
   static Future<void> signOutTeacher() => FirebaseAuth.instance.signOut();
 
-  /// Firebase 오류를 관리자에게 보여줄 한국어 안내로 바꾼다
+  /// 오류를 관리자에게 보여줄 한국어 안내로 바꾼다.
+  /// 관리자에게만 있는 경우(익명 로그인 꺼짐, AI 시간 초과)만 여기서, 나머지는 공통 안내로.
   static String friendlyError(Object error) {
-    if (error is FirebaseAuthException) {
-      switch (error.code) {
-        case 'network-request-failed':
-          return '인터넷에 연결되어 있지 않아요. Wi‑Fi나 모바일 데이터를 확인한 뒤 다시 시도해 주세요.';
-        case 'operation-not-allowed':
-        case 'admin-restricted-operation':
-          return 'Firebase 콘솔에서 익명 로그인이 꺼져 있어요. Authentication → 로그인 방법에서 "익명"을 켜 주세요.';
-        case 'too-many-requests':
-          return '시도가 너무 많아요. 잠시 후 다시 시도해 주세요.';
-      }
-      return '로그인에 실패했어요. (${error.code})';
+    if (error is FirebaseAuthException &&
+        (error.code == 'operation-not-allowed' ||
+            error.code == 'admin-restricted-operation')) {
+      return 'Firebase 콘솔에서 익명 로그인이 꺼져 있어요. Authentication → 로그인 방법에서 "익명"을 켜 주세요.';
     }
     if (error is TimeoutException) {
       return 'AI 응답이 너무 오래 걸려요. 잠시 후 다시 시도해 주세요.';

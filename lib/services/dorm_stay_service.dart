@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -171,7 +172,6 @@ class DormStayService {
     List<Roommate> people, {
     void Function(String message)? onProgress,
   }) async {
-    final list = people;
     final daily = await _loadDailyHours();
     final Map<String, StayAnalysis> cache;
     try {
@@ -182,7 +182,7 @@ class DormStayService {
     }
 
     final todo = <String>{
-      for (final r in list)
+      for (final r in people)
         if (daily.containsKey(r.studentId) && !cache.containsKey(r.studentId))
           r.studentId,
     }.toList()..sort();
@@ -225,7 +225,7 @@ class DormStayService {
     }
 
     return [
-      for (final r in list)
+      for (final r in people)
         if (cache[r.studentId] != null)
           _withAnalysis(r, cache[r.studentId]!)
         else if (!daily.containsKey(r.studentId))

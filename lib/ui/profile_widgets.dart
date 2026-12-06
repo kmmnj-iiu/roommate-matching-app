@@ -267,17 +267,19 @@ class HabitGrid extends StatelessWidget {
           if (i > 0) const SizedBox(height: 8),
           Row(
             children: [
-              for (final (icon, label, value) in habits.sublist(i, i + 2)) ...[
-                if (label != habits[i].$2) const SizedBox(width: 8),
-                Expanded(
-                  child: StatTile(icon: icon, label: label, value: value),
-                ),
-              ],
+              Expanded(child: _tile(habits[i])),
+              const SizedBox(width: 8),
+              Expanded(child: _tile(habits[i + 1])),
             ],
           ),
         ],
       ],
     );
+  }
+
+  Widget _tile((IconData, String, String) habit) {
+    final (icon, label, value) = habit;
+    return StatTile(icon: icon, label: label, value: value);
   }
 }
 

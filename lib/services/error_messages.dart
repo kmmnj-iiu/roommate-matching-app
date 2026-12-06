@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
-
 
 /// 화면에 그대로 보여줘도 되는 오류 (toString이 이미 한국어 안내 문구)
 abstract interface class UserFacingException implements Exception {}
@@ -19,6 +19,13 @@ String friendlyError(Object error) {
 
   if (error is FirebaseAuthException) {
     switch (error.code) {
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+      case 'invalid-login-credentials':
+        return '학번 또는 생년월일이 올바르지 않아요.';
+      case 'invalid-email':
+        return '학번을 다시 확인해 주세요.';
       case 'network-request-failed':
         return _networkMessage;
       case 'too-many-requests':

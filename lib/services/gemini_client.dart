@@ -259,8 +259,16 @@ class AiRequestException implements UserFacingException {
     if (isNetwork) {
       return 'AI 서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
     }
-    if (statusCode == 400 || statusCode == 401 || statusCode == 403) {
+    final keyProblem =
+        statusCode == 401 ||
+        statusCode == 403 ||
+        (statusCode == 400 &&
+            detail.contains(RegExp('API.?key', caseSensitive: false)));
+    if (keyProblem) {
       return 'AI 사용 설정(API 키)에 문제가 있어요. 관리자에게 문의해 주세요. (오류 $statusCode)';
+    }
+    if (statusCode == 400) {
+      return 'AI가 요청을 처리하지 못했어요. 다시 시도해 보고, 계속되면 관리자에게 문의해 주세요. (오류 400)';
     }
     if (statusCode != null && statusCode! >= 500) {
       return 'AI 서버가 잠시 응답하지 않아요. 잠시 후 다시 시도해 주세요. (오류 $statusCode)';

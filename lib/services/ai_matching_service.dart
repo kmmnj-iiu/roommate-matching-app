@@ -72,20 +72,7 @@ class AiMatchingService {
   static Future<AiMatchResponse> findTop5Matches(
     RegisteredUserProfile myProfile,
   ) async {
-    // 프롬프트에 넣을 내 정보
-    final myStudentId = myProfile.studentId;
-    final myDorm = myProfile.dorm;
-    final mySmoking = myProfile.smoking;
-    final mySleep = myProfile.sleep;
-    final myWake = myProfile.wake;
-    final myFirstClass = myProfile.firstClass;
-    final myDrinking = myProfile.drinkingPerWeek;
-    final myCleaning = myProfile.cleaningPerWeek;
-    final myEatInRoom = myProfile.eatInRoom;
-    final myCallInRoom = myProfile.callInRoom;
-    final myLightSleeper = myProfile.lightSleeper;
-    final mySnoring = myProfile.snoring;
-    final rank3Priorities = myProfile.rank3Priorities;
+    final p = myProfile;
 
     // ★ 룸메이트가 이미 확정된 학생은 추천을 받을 수 없음
     await UserStorageService.ensureNotMatched();
@@ -99,9 +86,9 @@ class AiMatchingService {
     final candidates = allCandidates
         .where(
           (r) =>
-              r.dorm == myDorm &&
-              r.smoking == mySmoking &&
-              r.studentId != myStudentId,
+              r.dorm == p.dorm &&
+              r.smoking == p.smoking &&
+              r.studentId != p.studentId,
         )
         .toList();
 
@@ -141,11 +128,11 @@ class AiMatchingService {
         )
         .toList();
 
-    final weightText = weightsText(priorityWeights(rank3Priorities));
+    final weightText = weightsText(priorityWeights(p.rank3Priorities));
     final myInfo =
-        '취침 $mySleep, 기상 $myWake, 첫수업 $myFirstClass, 체류 $myStay$myStayPattern, '
-        '음주 $myDrinking, 청소 $myCleaning, 식사 $myEatInRoom, 통화 $myCallInRoom, '
-        '잠귀예민 $myLightSleeper, 코골이 $mySnoring';
+        '취침 ${p.sleep}, 기상 ${p.wake}, 첫수업 ${p.firstClass}, 체류 $myStay$myStayPattern, '
+        '음주 ${p.drinkingPerWeek}, 청소 ${p.cleaningPerWeek}, 식사 ${p.eatInRoom}, 통화 ${p.callInRoom}, '
+        '잠귀예민 ${p.lightSleeper}, 코골이 ${p.snoring}';
 
     // 1단계: 후보 전원의 점수만 받는다 (이유까지 쓰게 하면 응답이 길어져 몇 분씩 걸림)
     final scorePrompt =

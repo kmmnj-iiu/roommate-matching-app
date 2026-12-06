@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
 
-
 class AppColors {
   AppColors._();
 
@@ -40,10 +39,7 @@ class WhitePanel extends StatelessWidget {
         side: const BorderSide(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: padding,
-        child: child,
-      ),
+      child: Padding(padding: padding, child: child),
     );
   }
 }
@@ -79,16 +75,11 @@ class ChoiceTiles<T> extends StatelessWidget {
             color: selected ? AppColors.blue : AppColors.text,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
-          side: BorderSide(
-            color: selected ? AppColors.blue : AppColors.border,
-          ),
+          side: BorderSide(color: selected ? AppColors.blue : AppColors.border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 10,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           onSelected: (_) => onChanged(entry.key),
         );
       }).toList(),
@@ -99,10 +90,7 @@ class ChoiceTiles<T> extends StatelessWidget {
 class InfoPill extends StatelessWidget {
   final String text;
 
-  const InfoPill({
-    super.key,
-    required this.text,
-  });
+  const InfoPill({super.key, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -213,32 +201,36 @@ class _FoldableCardState extends State<FoldableCard> {
               const SizedBox(width: 8),
             ],
             Expanded(
-              child: widget.header ?? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.title,
-                    style: TextStyle(
-                      fontSize: inline ? 13 : 16,
-                      fontWeight: inline ? FontWeight.w700 : FontWeight.w800,
-                      color: inline ? AppColors.muted : AppColors.text,
-                    ),
-                  ),
-                  if (!_open && widget.summary != null) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      widget.summary!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: inline ? 12.5 : 13,
-                        color: inline ? AppColors.text : AppColors.muted,
-                        fontWeight: FontWeight.w500,
+              child:
+                  widget.header ??
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.title,
+                        style: TextStyle(
+                          fontSize: inline ? 13 : 16,
+                          fontWeight: inline
+                              ? FontWeight.w700
+                              : FontWeight.w800,
+                          color: inline ? AppColors.muted : AppColors.text,
+                        ),
                       ),
-                    ),
-                  ],
-                ],
-              ),
+                      if (!_open && widget.summary != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          widget.summary!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: inline ? 12.5 : 13,
+                            color: inline ? AppColors.text : AppColors.muted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
             ),
             ?widget.trailing,
             AnimatedRotation(

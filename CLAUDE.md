@@ -14,7 +14,7 @@ flutter run              # run (pick a device with -d <id>)
 python tools/demo_accounts.py create   # (re)create the 60 demo student accounts in Firebase (password = each student's birthdate)
 python tools/demo_accounts.py reset    # delete demo students' matches, requests and chats, and restore their profiles, so a demo can be rerun
 flutter analyze          # lint (flutter_lints; platform folders and build/ are excluded)
-flutter test             # run tests (no test/ directory yet; on this Windows machine flutter test may fail to bind a localhost socket, errno 10014)
+flutter test --concurrency=1   # tests in test/: parseDailyHours, Blossom matching vs brute force, priority weights. On this Windows machine a test file sometimes fails to load (localhost socket bind, errno 10014); just rerun
 ```
 
 ## Required local config (not in git)

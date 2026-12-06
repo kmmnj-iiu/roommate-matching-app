@@ -246,7 +246,8 @@ List<int> maxWeightMatching(
         jstep = -1;
         endptrick = 1;
       }
-      int at(List<int> list, int idx) => list[idx < 0 ? idx + list.length : idx];
+      int at(List<int> list, int idx) =>
+          list[idx < 0 ? idx + list.length : idx];
       var p = labelend[b];
       while (j != 0) {
         label[endpoint[p ^ 1]] = 0;

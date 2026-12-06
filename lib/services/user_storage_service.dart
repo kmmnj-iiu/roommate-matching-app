@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -27,7 +28,6 @@ class UserStorageService {
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   static const _emailDomain = 'student.roomfit.app';
-
 
   static CollectionReference<Map<String, dynamic>> get _users =>
       _db.collection('users');
@@ -94,24 +94,11 @@ class UserStorageService {
 
   /// Firebase 로그인 오류를 학생에게 보여줄 한국어 문구로 바꾼다
   static String authErrorMessage(Object error) {
-    if (error is FirebaseAuthException) {
-      switch (error.code) {
-        case 'user-not-found':
-        case 'wrong-password':
-        case 'invalid-credential':
-        case 'invalid-login-credentials':
-          return '학번 또는 생년월일이 올바르지 않습니다.';
-        case 'too-many-requests':
-          return '시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
-        case 'network-request-failed':
-          return '네트워크 연결을 확인해 주세요.';
-        case 'invalid-email':
-          return '학번을 다시 확인해 주세요.';
-        case 'operation-not-allowed':
-          return 'Firebase 콘솔에서 이메일/비밀번호 로그인이 꺼져 있습니다. 관리자에게 문의해 주세요.';
-      }
+    // 학생 로그인에만 있는 경우만 여기서, 나머지(비밀번호 틀림·네트워크 등)는 공통 안내로
+    if (error is FirebaseAuthException &&
+        error.code == 'operation-not-allowed') {
+      return 'Firebase 콘솔에서 이메일/비밀번호 로그인이 꺼져 있어요. 관리자에게 문의해 주세요.';
     }
-    // 그 밖의 오류는 원문 대신 공통 한국어 안내로 (원문은 로그에만)
     return friendlyError(error);
   }
 
@@ -328,13 +315,14 @@ class UserStorageService {
       await docRef.delete();
       if (wasAccepted) {
         // 수락했던 상대에게 취소 사실을 알린다 (실패해도 취소는 유지)
+        final myName = myProfile?.displayName ?? '상대방';
         try {
           await sendChatMessage(
             myId: myId,
-            myName: myProfile?.displayName ?? '',
+            myName: myName,
             partnerId: targetId,
             system: true,
-            text: '${myProfile?.displayName}님이 $targetName님에게 보낸 룸메이트 신청을 취소했습니다.',
+            text: '$myName님이 $targetName님에게 보낸 룸메이트 신청을 취소했습니다.',
           );
         } catch (_) {}
       }
@@ -844,9 +832,7 @@ class UserStorageService {
     }
 
     // 이미 AI가 분석해 둔 GPS 기숙사 체류 결과를 붙인다 (여기서는 AI를 새로 부르지 않음)
-    final withStay = await DormStayService.withCachedStay(
-      byId.values.toList(),
-    );
+    final withStay = await DormStayService.withCachedStay(byId.values.toList());
 
     final matchedIds = (await _matches.get()).docs.map((d) => d.id).toSet();
     return withStay.where((r) => !matchedIds.contains(r.studentId)).toList();
