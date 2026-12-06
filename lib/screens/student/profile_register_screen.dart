@@ -512,12 +512,16 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                     children: [
                       SizedBox(
                         width: 52,
-                        child: Text(
-                          weekdayLong[i],
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.text,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            weekdayLong[i],
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                            ),
                           ),
                         ),
                       ),
@@ -546,18 +550,27 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  isNoClass
-                                      ? noClassText
-                                      : _formatTimeOfDay(_dailyClassTimes[i]),
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: isNoClass
-                                        ? AppColors.muted
-                                        : AppColors.blue,
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      isNoClass
+                                          ? noClassText
+                                          : _formatTimeOfDay(
+                                              _dailyClassTimes[i],
+                                            ),
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: isNoClass
+                                            ? AppColors.muted
+                                            : AppColors.blue,
+                                      ),
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 4),
                                 Icon(
                                   Icons.access_time_rounded,
                                   size: 18,
@@ -616,44 +629,50 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     required VoidCallback onTap,
   }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Icon(icon, size: 20, color: AppColors.blue),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-          ],
+        Icon(icon, size: 20, color: AppColors.blue),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
         ),
-        InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: AppColors.lightBlue,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Text(
-                  timeText,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
+        const SizedBox(width: 8),
+        Flexible(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                color: AppColors.lightBlue,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        timeText,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.edit_outlined,
+                    size: 16,
                     color: AppColors.blue,
                   ),
-                ),
-                const SizedBox(width: 6),
-                const Icon(
-                  Icons.edit_outlined,
-                  size: 16,
-                  color: AppColors.blue,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -787,21 +806,26 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                       ),
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.lightBlue,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text(
-                      '드래그로 순서 변경',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.blue,
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.lightBlue,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        '드래그로 순서 변경',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.blue,
+                        ),
                       ),
                     ),
                   ),
@@ -913,15 +937,18 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     required ValueChanged<int> onChanged,
   }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
         ),
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.remove_circle_outline),
               onPressed: value > 0 ? () => onChanged(value - 1) : null,
             ),
@@ -930,6 +957,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.add_circle_outline),
               onPressed: value < 7 ? () => onChanged(value + 1) : null,
             ),

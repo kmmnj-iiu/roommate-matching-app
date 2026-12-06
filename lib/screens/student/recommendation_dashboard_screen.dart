@@ -346,7 +346,13 @@ class _RecommendationDashboardScreenState
                         ),
                       ),
                       SizedBox(width: 10),
-                      Text('AI가 룸메이트를 분석하고 있어요...'),
+                      Flexible(
+                        child: Text(
+                          'AI가 룸메이트를 분석하고 있어요...',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   )
                 : Text(

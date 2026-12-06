@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
@@ -46,6 +48,42 @@ class AppBrandTitle extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 화면을 세로로 꽉 채우는 Column (Spacer로 위아래를 벌릴 수 있다).
+/// 작은 화면이나 큰 글씨 설정에서 내용이 화면보다 길어지면 넘치지 않고 스크롤된다
+class ScrollFillColumn extends StatelessWidget {
+  final EdgeInsetsGeometry padding;
+  final CrossAxisAlignment crossAxisAlignment;
+  final List<Widget> children;
+
+  const ScrollFillColumn({
+    super.key,
+    this.padding = EdgeInsets.zero,
+    this.crossAxisAlignment = CrossAxisAlignment.center,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final vertical = padding.resolve(Directionality.of(context)).vertical;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: padding,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(0, constraints.maxHeight - vertical),
+          ),
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: crossAxisAlignment,
+              children: children,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

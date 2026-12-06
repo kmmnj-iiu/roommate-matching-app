@@ -412,12 +412,14 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                '받은 신청 (${_receivedRequests.length}건)',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.text,
+                              Expanded(
+                                child: Text(
+                                  '받은 신청 (${_receivedRequests.length}건)',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.text,
+                                  ),
                                 ),
                               ),
                             ],
@@ -469,22 +471,30 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Row(
-                                          children: [
-                                            _Avatar(name: sender),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              isMutual
-                                                  ? '$sender님과 서로 신청'
-                                                  : '$sender님의 신청',
-                                              style: const TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w800,
-                                                color: AppColors.text,
+                                        Expanded(
+                                          child: Row(
+                                            children: [
+                                              _Avatar(name: sender),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  isMutual
+                                                      ? '$sender님과 서로 신청'
+                                                      : '$sender님의 신청',
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppColors.text,
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
+                                        const SizedBox(width: 6),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 8,
@@ -649,12 +659,14 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                 size: 19,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                '보낸 신청 (${_visibleSent.length}명)',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.text,
+                              Expanded(
+                                child: Text(
+                                  '보낸 신청 (${_visibleSent.length}명)',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.text,
+                                  ),
                                 ),
                               ),
                             ],

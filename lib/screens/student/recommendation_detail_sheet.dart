@@ -308,18 +308,26 @@ class _ScoreBar extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.text,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                ),
               ),
             ),
             const SizedBox(width: 6),
-            Text(
-              '반영 $weight',
-              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+            Flexible(
+              child: Text(
+                '반영 $weight',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+              ),
             ),
             const Spacer(),
             Text(

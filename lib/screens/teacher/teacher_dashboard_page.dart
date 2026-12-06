@@ -6,7 +6,11 @@ import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 생활관 관리자 대시보드: 남은 학생 현황 → AI 최적 매칭 실행
 class TeacherDashboardPage extends StatefulWidget {
-  const TeacherDashboardPage({super.key});
+  /// 테스트용: 주어지면 Firebase에서 불러오지 않고 이 현황을 바로 보여준다
+  @visibleForTesting
+  final TeacherOverview? initialOverview;
+
+  const TeacherDashboardPage({super.key, this.initialOverview});
 
   @override
   State<TeacherDashboardPage> createState() => _TeacherDashboardPageState();
@@ -25,7 +29,14 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    final preset = widget.initialOverview;
+    if (preset == null) {
+      _load();
+    } else {
+      _overview = preset;
+      _selectedGroups = preset.groups.keys.toSet();
+      _loading = false;
+    }
   }
 
   Future<void> _load() async {
@@ -206,21 +217,29 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
           const SizedBox(height: 22),
           Row(
             children: [
-              const Text(
-                '배정 대상 학생',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text,
+              // 큰 글씨에서는 배지가 제목 아래로 내려간다
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text(
+                      '배정 대상 학생',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    _Chip(
+                      text: '${_selectedGroups.length}/${groups.length}개 그룹 선택',
+                      color: AppColors.blue,
+                      background: AppColors.lightBlue,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              _Chip(
-                text: '${_selectedGroups.length}/${groups.length}개 그룹 선택',
-                color: AppColors.blue,
-                background: AppColors.lightBlue,
-              ),
-              const Spacer(),
               if (groups.isNotEmpty)
                 TextButton(
                   onPressed: _matching

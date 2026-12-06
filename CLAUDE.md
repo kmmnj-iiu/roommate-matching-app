@@ -14,7 +14,7 @@ flutter run              # run (pick a device with -d <id>)
 python tools/demo_accounts.py create   # (re)create the 60 demo student accounts in Firebase (password = each student's birthdate)
 python tools/demo_accounts.py reset    # delete demo students' matches, requests and chats so a demo can be rerun
 flutter analyze          # lint (flutter_lints; platform folders and build/ are excluded)
-flutter test             # run tests (no test/ directory yet; on this Windows machine flutter test may fail to bind a localhost socket, errno 10014)
+flutter test             # run tests (test/layout_overflow_test.dart; on this Windows machine flutter test may fail to bind a localhost socket, errno 10014)
 ```
 
 ## Required local config (not in git)
@@ -25,10 +25,11 @@ flutter test             # run tests (no test/ directory yet; on this Windows ma
 ## Architecture
 
 **Code layout** (imports use `package:dorm_mate/...`):
-- `lib/main.dart`: `main()` and the app theme only.
+- `lib/main.dart`: `main()` and the app theme (`appTheme()`, also used by the tests) only.
 - `lib/models/`: `roommate.dart` (`Roommate`, dorm list) and `student_models.dart` (`RegisteredUserProfile`, `StudentRef`, `RequestStatus`, `RoommateRequest`, `ChatMessage`, `MatchingPreference`, `ApplicationPeriod`, confirm result enums, `PairConfirmState`, `AcceptedRequestCancelException`).
 - `lib/services/`: `user_storage_service.dart` (Firestore/Auth for students), `gemini_client.dart` (`GeminiClient.generateJson`, model discovery, 429/503 handling, `AiRequestException`/`AiRateLimitException`), `ai_matching_service.dart` (student TOP5 + rank weights), `dorm_stay_service.dart`, `error_messages.dart`, `teacher_matching_service.dart`, `max_weight_matching.dart` (pure Dart).
 - `lib/models/profile_constants.dart` (pure Dart) is the single place for `habitItems` (habit order, also the default priority order), `noClassText`/`isNoClass` (the old value '오전수업 없음' still counts), the weekday names, the time helpers (`formatHhmm`, `formatMinutes`, `parseHhmm`, `minutesFromNoon`) and the display labels (`roomOptionLabel`, `lightSleeperLabel`, `snoringLabel`, `firstClassLabel`, `firstClassesFromSummary`). Don't redefine these in screens or services.
+- Layout must not overflow on small phones or large font settings. `test/layout_overflow_test.dart` renders every screen that can be built without Firebase (plus the register steps, the teacher pair sheet, the recommendation and profile sheets, and the teacher dashboard through its test-only `initialOverview`) at 320x568 to 412x915 with text scale 1.0–2.0 and fails on any RenderFlex overflow. Rules: text in a `Row` goes in `Expanded`/`Flexible` (or `FittedBox(fit: BoxFit.scaleDown)` for short labels like times), and full-screen layouts that spread content with `Spacer` use `ScrollFillColumn` (fills the screen, scrolls when too tall). Add new screens to the test.
 - UI rules: use `AppColors` names (`danger`, `dangerLight`, `caution`, `cautionLight`, `notice`, `warning`, …) instead of `Color(0x…)` in screens; use `WarningBanner` for the yellow notice box; `FilledButton` is blue with white text through `filledButtonTheme` in `main.dart`, so only set colors for a different look (tonal light blue, red 초기화).
 - Keep screens short enough to see at a glance: put detailed per-student info in a collapsed `FoldableCard` (`inline: true` inside another card), with a one-line `summary` such as `profileSummary(r)`; keep guidance text to one short line.
 - `lib/ui/clean_ui.dart`: shared colors and widgets (`AppBrandTitle`: the icon + 'Dorm Mate' title used on every `AppBar`, student and teacher; `ScoreRing` circular score gauge, `FoldableCard`, `WarningBanner`, `keepWords`, `profileSummary`).
