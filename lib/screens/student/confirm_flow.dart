@@ -62,10 +62,7 @@ Future<bool> handleRoommateConfirm({
           '확정 요청 취소',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
-        content: Text(
-          '$partnerName님의 승인을 기다리는 중이에요.\n확정 요청을 취소할까요?',
-          style: const TextStyle(height: 1.45),
-        ),
+        content: Text('확정 요청을 취소할까요?', style: const TextStyle(height: 1.45)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -81,10 +78,10 @@ Future<bool> handleRoommateConfirm({
     if (cancel != true) return false;
     try {
       await UserStorageService.clearConfirmRequest(partnerId: partnerId);
-      await system('$myName님이 최종 룸메이트 확정 요청을 취소했습니다.');
+      await system('$myName님이 확정 요청을 취소했어요.');
       _snack(messenger, '확정 요청을 취소했어요.');
     } catch (e) {
-      _snack(messenger, '요청 취소에 실패했습니다: ${friendlyError(e)}');
+      _snack(messenger, '취소하지 못했어요. ${friendlyError(e)}');
     }
     return true;
   }
@@ -99,11 +96,8 @@ Future<bool> handleRoommateConfirm({
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: Text(
-          '$partnerName님이 최종 룸메이트 확정을 요청했어요.\n\n'
-          '• 승인하면 바로 최종 룸메이트로 확정됩니다.\n'
-          '• 확정 후에는 다른 사람과 중복 확정할 수 없습니다.\n'
-          '• 두 사람은 다른 학생의 추천 목록에서 제외됩니다.'
-          '${closed ? '\n\n신청 기간이 끝나서 지금은 거절만 할 수 있어요.' : ''}',
+          '$partnerName님과 룸메이트로 확정할까요?'
+          '${closed ? '\n신청 기간이 끝나 거절만 할 수 있어요.' : ''}',
           style: const TextStyle(height: 1.45),
         ),
         actions: [
@@ -118,7 +112,7 @@ Future<bool> handleRoommateConfirm({
           if (!closed)
             FilledButton(
               onPressed: () => Navigator.pop(ctx, 'approve'),
-              child: const Text('승인하고 확정'),
+              child: const Text('승인'),
             ),
         ],
       ),
@@ -128,10 +122,10 @@ Future<bool> handleRoommateConfirm({
     if (answer == 'reject') {
       try {
         await UserStorageService.clearConfirmRequest(partnerId: partnerId);
-        await system('$myName님이 최종 룸메이트 확정 요청을 거절했습니다. 쪽지로 더 이야기해 보세요.');
+        await system('$myName님이 확정 요청을 거절했어요.');
         _snack(messenger, '확정 요청을 거절했어요.');
       } catch (e) {
-        _snack(messenger, '거절에 실패했습니다: ${friendlyError(e)}');
+        _snack(messenger, '거절하지 못했어요. ${friendlyError(e)}');
       }
       return true;
     }
@@ -140,30 +134,28 @@ Future<bool> handleRoommateConfirm({
     try {
       result = await UserStorageService.confirmMatch(partnerId: partnerId);
     } catch (e) {
-      _snack(messenger, '확정에 실패했습니다: ${friendlyError(e)}');
+      _snack(messenger, '확정하지 못했어요. ${friendlyError(e)}');
       return false;
     }
     switch (result) {
       case ConfirmMatchResult.success:
-        await system(
-          '🎉 $partnerName님의 확정 요청을 $myName님이 승인해 최종 룸메이트로 확정되었습니다.',
-        );
-        _snack(messenger, '$partnerName님과 최종 룸메이트 확정 완료!');
+        await system('🎉 룸메이트로 확정됐어요!');
+        _snack(messenger, '룸메이트 확정 완료!');
         return true;
       case ConfirmMatchResult.iAmAlreadyMatched:
-        _snack(messenger, '이미 다른 사람과 최종 룸메이트로 확정되어 있습니다.');
+        _snack(messenger, '이미 룸메이트가 확정돼 있어요.');
         return true;
       case ConfirmMatchResult.partnerAlreadyMatched:
-        _snack(messenger, '$partnerName님은 이미 다른 사람과 룸메이트로 확정되었습니다.');
+        _snack(messenger, '$partnerName님은 이미 확정됐어요.');
         return true;
       case ConfirmMatchResult.notAccepted:
-        _snack(messenger, '두 사람 사이의 룸메이트 신청이 수락된 상태가 아니에요.');
+        _snack(messenger, '신청이 아직 수락되지 않았어요.');
         return true;
       case ConfirmMatchResult.notRequested:
-        _snack(messenger, '$partnerName님의 확정 요청이 취소되었어요.');
+        _snack(messenger, '확정 요청이 취소됐어요.');
         return true;
       case ConfirmMatchResult.noProfile:
-        _snack(messenger, '먼저 내 프로필을 등록해 주세요.');
+        _snack(messenger, '먼저 프로필을 등록해 주세요.');
         return false;
     }
   }
@@ -173,15 +165,9 @@ Future<bool> handleRoommateConfirm({
   final send = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text(
-        '최종 룸메이트 확정 요청',
-        style: TextStyle(fontWeight: FontWeight.w800),
-      ),
+      title: const Text('확정 요청', style: TextStyle(fontWeight: FontWeight.w800)),
       content: Text(
-        '$partnerName님에게 최종 룸메이트 확정을 요청할까요?\n\n'
-        '• $partnerName님이 승인하면 최종 룸메이트로 확정됩니다.\n'
-        '• 승인 전까지는 요청을 취소할 수 있어요.\n'
-        '• 확정 후에는 다른 사람과 중복 확정할 수 없습니다.',
+        '$partnerName님에게 확정을 요청할까요?',
         style: const TextStyle(height: 1.45),
       ),
       actions: [
@@ -191,7 +177,7 @@ Future<bool> handleRoommateConfirm({
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('확정 요청 보내기'),
+          child: const Text('요청'),
         ),
       ],
     ),
@@ -202,28 +188,28 @@ Future<bool> handleRoommateConfirm({
   try {
     result = await UserStorageService.requestConfirm(partnerId: partnerId);
   } catch (e) {
-    _snack(messenger, '확정 요청에 실패했습니다: ${friendlyError(e)}');
+    _snack(messenger, '요청하지 못했어요. ${friendlyError(e)}');
     return false;
   }
   switch (result) {
     case ConfirmRequestResult.requested:
-      await system('$myName님이 최종 룸메이트 확정을 요청했습니다. $partnerName님이 승인하면 확정됩니다.');
-      _snack(messenger, '$partnerName님에게 확정 요청을 보냈어요. 승인을 기다려 주세요.');
+      await system('$myName님이 확정을 요청했어요.');
+      _snack(messenger, '확정 요청을 보냈어요.');
       return true;
     case ConfirmRequestResult.alreadyRequested:
-      _snack(messenger, '이미 확정 요청을 보냈어요. $partnerName님의 승인을 기다려 주세요.');
+      _snack(messenger, '이미 확정 요청을 보냈어요.');
       return true;
     case ConfirmRequestResult.partnerRequested:
-      _snack(messenger, '$partnerName님이 먼저 확정을 요청했어요. [확정 승인]을 눌러 주세요.');
+      _snack(messenger, '상대가 먼저 요청했어요. [확정 승인]을 눌러 주세요.');
       return true;
     case ConfirmRequestResult.iAmAlreadyMatched:
-      _snack(messenger, '이미 다른 사람과 최종 룸메이트로 확정되어 있습니다.');
+      _snack(messenger, '이미 룸메이트가 확정돼 있어요.');
       return true;
     case ConfirmRequestResult.partnerAlreadyMatched:
-      _snack(messenger, '$partnerName님은 이미 다른 사람과 룸메이트로 확정되었습니다.');
+      _snack(messenger, '$partnerName님은 이미 확정됐어요.');
       return true;
     case ConfirmRequestResult.notAccepted:
-      _snack(messenger, '$partnerName님이 룸메이트 신청을 수락해야 확정을 요청할 수 있어요.');
+      _snack(messenger, '신청이 수락돼야 요청할 수 있어요.');
       return true;
   }
 }

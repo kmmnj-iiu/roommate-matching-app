@@ -28,9 +28,7 @@ Future<Set<String>?> toggleRoommateRequest(
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: Text(
-          '$targetName님이 이미 수락한 신청이에요.\n\n'
-          '취소하면 $targetName님과는 다시 신청하고 수락받아야 확정할 수 있어요. '
-          '$targetName님에게는 쪽지로 취소 안내가 전달돼요.\n\n신청을 취소할까요?',
+          '이미 수락된 신청이에요. 취소할까요?',
           style: const TextStyle(height: 1.45),
         ),
         actions: [

@@ -115,7 +115,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
   }
 
   void _showClosedWarning() {
-    _showSnack('신청 기간이 끝나서 신청·수락·확정을 할 수 없습니다. (마감: ${_period?.deadlineText})');
+    _showSnack('신청 기간이 끝났어요.');
   }
 
   Future<void> _cancelSentRequest(String targetId, String targetName) async {
@@ -134,7 +134,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
         targetName: targetName,
       );
       if (updated == null) return; // 확인 창에서 그만둠
-      _showSnack('$targetName님에게 보낸 신청을 취소했어요.');
+      _showSnack('신청을 취소했어요.');
     } catch (e) {
       _showSnack(friendlyError(e));
     }
@@ -161,8 +161,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
           myName: _myName,
           partnerId: request.fromId,
           system: true,
-          text:
-              '$_myName님이 ${request.fromName}님의 룸메이트 신청을 수락했습니다. 쪽지로 생활 패턴을 맞춰보세요!',
+          text: '$_myName님이 신청을 수락했어요.',
         );
       }
     } catch (e) {
@@ -171,17 +170,11 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
       return;
     }
     await _loadAllStatus();
-    _showSnack(
-      accept
-          ? '${request.fromName}님의 신청을 수락했습니다. 이제 쪽지를 주고받을 수 있어요.'
-          : '${request.fromName}님의 신청을 거절했습니다.',
-    );
+    _showSnack(accept ? '신청을 수락했어요.' : '신청을 거절했어요.');
   }
 
   void _showAlreadyMatchedWarning() {
-    _showSnack(
-      '이미 ${_confirmedPartner?.name}님과 최종 룸메이트로 확정되어 다른 신청을 변경할 수 없습니다.',
-    );
+    _showSnack('이미 룸메이트가 확정됐어요.');
   }
 
   Future<void> _confirmPartnerDirectly(
@@ -252,7 +245,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
             ),
             const SizedBox(height: 14),
             const Text(
-              '먼저 로그인하고 프로필을 등록해 주세요',
+              '먼저 프로필을 등록해 주세요',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
@@ -261,8 +254,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              '룸메이트 신청과 쪽지는 학번으로 로그인하고 프로필을 등록한 학생만 이용할 수 있습니다.\n'
-              '[학생으로 시작하기]에서 로그인과 프로필 등록을 마친 뒤 다시 들어와 주세요.',
+              '프로필을 등록하면 신청과 쪽지를 쓸 수 있어요.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,
@@ -289,7 +281,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              '신청 현황을 불러오지 못했습니다.',
+              '불러오지 못했어요.',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -332,9 +324,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                   children: [
                     if (_closed && !_isMatched) ...[
                       WarningBanner(
-                        '룸메이트 신청 기간이 끝났습니다 (마감: ${_period!.deadlineText}).\n'
-                        '새 신청·수락·확정은 할 수 없고, 아직 룸메이트가 정해지지 않은 학생은 '
-                        '기숙사에서 AI로 매칭합니다. 쪽지는 계속 볼 수 있어요.',
+                        '신청 기간이 끝났어요. 쪽지만 볼 수 있어요.',
                         fontSize: 13,
                         padding: 16,
                         radius: 16,
@@ -365,7 +355,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    '${_confirmedPartner!.name}님과 최종 룸메이트 매칭 완료!',
+                                    '${_confirmedPartner!.name}님과 매칭 완료!',
                                     style: const TextStyle(
                                       fontSize: 15.5,
                                       fontWeight: FontWeight.w800,
@@ -392,7 +382,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   Icons.chat_bubble_outline_rounded,
                                   size: 18,
                                 ),
-                                label: const Text('확정된 룸메이트와 쪽지 기록 보기'),
+                                label: const Text('룸메이트와 쪽지'),
                               ),
                             ),
                           ],
@@ -434,7 +424,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: const Text(
-                                '아직 받은 룸메이트 신청이 없습니다.',
+                                '아직 받은 신청이 없어요.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13.5,
@@ -541,7 +531,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                             senderId,
                                             sender,
                                           ),
-                                          child: const Text('내가 보낸 신청 취소'),
+                                          child: const Text('내 신청 취소'),
                                         ),
                                       ),
                                     const SizedBox(height: 12),
@@ -729,20 +719,20 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   ? '수락 대기'
                                   : '확정 불가';
                               final statusText = isThisPartnerConfirmed
-                                  ? '최종 룸메이트 확정 완료'
+                                  ? '확정 완료'
                                   : isClosedRequest
                                   ? (_isMatched
-                                        ? '내 룸메이트가 확정되어 종료된 신청이에요'
-                                        : '상대방이 다른 학생과 룸메이트가 확정됐어요')
+                                        ? '내 룸메이트가 정해져 종료됐어요'
+                                        : '상대가 다른 학생과 확정됐어요')
                                   : isRejected
-                                  ? '상대방이 신청을 거절했습니다'
+                                  ? '상대가 거절했어요'
                                   : isAccepted
                                   ? (requestedBy == null
-                                        ? '상대방이 수락했어요'
+                                        ? '상대가 수락했어요'
                                         : requestedBy == _myId
-                                        ? '상대방 수락 대기 중..'
-                                        : '상대방이 확정을 요청했어요')
-                                  : '상대방 확정 대기 중..';
+                                        ? '수락 대기 중'
+                                        : '상대가 확정을 요청했어요')
+                                  : '확정 대기 중';
 
                               return _RequestCard(
                                 highlighted: isThisPartnerConfirmed,

@@ -46,7 +46,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '저장에 실패했어요: ${TeacherMatchingService.friendlyError(e)}',
+            '저장하지 못했어요. ${TeacherMatchingService.friendlyError(e)}',
           ),
         ),
       );
@@ -109,7 +109,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                 if (r.crossGroupPairs.isNotEmpty)
                   _section(
                     title: '남은 학생끼리 (같은 동)',
-                    note: '조건이 같은 짝이 없어 같은 동의 남은 학생끼리 맞췄어요.',
+                    note: '흡연 여부가 달라도 같은 동끼리 맞췄어요.',
                     pairs: r.crossGroupPairs,
                   ),
                 if (r.leftovers.isNotEmpty) _leftoverPanel(r.leftovers),
@@ -227,7 +227,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
           ),
           const SizedBox(height: 6),
           const Text(
-            '같은 동에 남은 학생이 없어 자동 배정하지 못했어요. 생활관에서 직접 배정해 주세요.',
+            '직접 배정해 주세요.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
           const SizedBox(height: 10),
@@ -331,7 +331,7 @@ class _PairRankCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     const Text(
-                      '눌러서 AI 코멘트 · 두 학생 비교 보기',
+                      '눌러서 자세히 보기',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11.5, color: AppColors.blue),
@@ -778,7 +778,7 @@ class _WeekdayCompare extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            '요일별 첫 수업 (윗줄 왼쪽 학생 · 아랫줄 오른쪽 학생)',
+            '요일별 첫 수업 (위: 왼쪽 학생, 아래: 오른쪽 학생)',
             style: TextStyle(fontSize: 12.5, color: AppColors.muted),
           ),
           const SizedBox(height: 8),

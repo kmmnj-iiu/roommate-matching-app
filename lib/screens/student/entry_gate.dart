@@ -58,7 +58,7 @@ class _EntryGateState extends State<EntryGate> {
         const Duration(seconds: 20),
       );
       if (account == null) {
-        throw Exception('기숙사 신청 명단에 없는 학번이에요. 기숙사 사무실에 문의해 주세요.');
+        throw Exception('명단에 없는 학번이에요.');
       }
       final user = await UserStorageService.getMyProfile().timeout(
         const Duration(seconds: 20),
@@ -109,7 +109,7 @@ class _EntryGateState extends State<EntryGate> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Firebase 연결에 실패했습니다',
+                  '서버에 연결하지 못했어요',
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),

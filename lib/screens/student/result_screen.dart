@@ -82,9 +82,7 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  wasLiked
-                      ? '$candidateName님에게 보낸 룸메이트 신청을 취소했어요.'
-                      : '$candidateName님에게 룸메이트 신청을 보냈어요!',
+                  wasLiked ? '신청을 취소했어요.' : '신청을 보냈어요!',
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     color: Colors.white,
@@ -156,14 +154,14 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            '카드를 누르면 추천 이유와 상세 비교를 볼 수 있어요.',
+            '카드를 누르면 자세히 볼 수 있어요.',
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
           if (list.isEmpty)
             const WhitePanel(
               child: Text(
-                '같은 기숙사 동과 흡연 여부가 일치하는 후보를 찾지 못했습니다.',
+                '조건이 맞는 후보가 없어요.',
                 style: TextStyle(fontSize: 15, color: AppColors.muted),
               ),
             ),

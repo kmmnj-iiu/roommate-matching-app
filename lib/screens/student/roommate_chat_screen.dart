@@ -125,11 +125,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              '전송이 확인되지 않았어요. 연결이 돌아오면 늦게 전송될 수 있으니, 잠시 뒤 대화에 나타나지 않으면 다시 보내 주세요.',
-            ),
-          ),
+          const SnackBar(content: Text('전송이 확인되지 않았어요. 안 보이면 다시 보내 주세요.')),
         );
     } catch (e) {
       debugPrint('쪽지 전송 실패: $e');
@@ -137,11 +133,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              '쪽지를 보내지 못했어요. 인터넷 연결을 확인한 뒤 다시 보내 주세요. (쓴 글은 그대로 남아 있어요)',
-            ),
-          ),
+          const SnackBar(content: Text('보내지 못했어요. 인터넷을 확인해 주세요.')),
         );
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -150,13 +142,8 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
 
   Future<void> _confirmFinalRoommate() async {
     if (_matched) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '이미 ${_confirmedPartner?.name}님과 최종 룸메이트로 확정되어 중복 확정할 수 없습니다.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('이미 룸메이트가 확정됐어요.')));
       return;
     }
 
@@ -246,19 +233,19 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
             child: Text(
               _matched
                   ? (isThisPartnerConfirmed
-                        ? '✅ ${widget.partnerName}님과 최종 룸메이트로 확정되었습니다.'
-                        : '🔒 이미 ${_confirmedPartner?.name}님과 룸메이트가 확정되어 추가 확정은 불가합니다.')
+                        ? '✅ 룸메이트로 확정됐어요.'
+                        : '🔒 이미 다른 룸메이트가 확정됐어요.')
                   : _partnerMatchedElsewhere
-                  ? '🔒 ${widget.partnerName}님은 이미 다른 학생과 룸메이트가 확정됐어요. 이전 쪽지는 계속 볼 수 있어요.'
+                  ? '🔒 상대가 다른 학생과 확정됐어요.'
                   : (_closed && _requestedBy == null)
-                  ? '⏰ 신청 기간이 끝나 룸메이트 확정은 할 수 없어요. 쪽지는 계속 주고받을 수 있어요.'
+                  ? '⏰ 신청 기간이 끝나 확정할 수 없어요.'
                   : !_accepted
-                  ? '💬 신청이 수락되면 확정 요청을 보낼 수 있어요. 그 전에도 쪽지로 생활 패턴을 이야기해 보세요.'
+                  ? '💬 신청이 수락되면 확정을 요청할 수 있어요.'
                   : _requestedBy == widget.myId
-                  ? '⏳ 확정 요청을 보냈어요. ${widget.partnerName}님이 승인하면 최종 룸메이트로 확정돼요.'
+                  ? '⏳ 확정 요청을 보냈어요. 승인을 기다려요.'
                   : _requestedBy == widget.partnerId
-                  ? '📩 ${widget.partnerName}님이 최종 확정을 요청했어요. 우측 상단 [확정 승인]에서 승인하거나 거절할 수 있어요.'
-                  : '💡 대화로 생활 패턴을 확인한 뒤, 우측 상단 [확정 요청]을 보내세요. 상대가 승인하면 최종 확정돼요.',
+                  ? '📩 확정 요청이 왔어요. [확정 승인]을 눌러 주세요.'
+                  : '💡 잘 맞으면 [확정 요청]을 눌러 보세요.',
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.blue,
@@ -276,7 +263,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        '쪽지를 불러오지 못했습니다.\n${friendlyError(snapshot.error!)}',
+                        '불러오지 못했어요.\n${friendlyError(snapshot.error!)}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 13,
@@ -301,7 +288,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                 if (messages.isEmpty) {
                   return const Center(
                     child: Text(
-                      '첫 쪽지를 보내 인사를 건네보세요!',
+                      '첫 인사를 건네 보세요!',
                       style: TextStyle(fontSize: 14, color: AppColors.muted),
                     ),
                   );
@@ -403,9 +390,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                   Expanded(
                     child: TextField(
                       controller: _msgController,
-                      decoration: const InputDecoration(
-                        hintText: '상대방에게 보낼 쪽지를 입력하세요...',
-                      ),
+                      decoration: const InputDecoration(hintText: '쪽지 입력'),
                       onSubmitted: (_) => _sendMessage(),
                     ),
                   ),

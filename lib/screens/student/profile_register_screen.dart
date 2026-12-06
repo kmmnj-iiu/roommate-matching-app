@@ -333,7 +333,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
         ),
         const SizedBox(height: 8),
         const Text(
-          '기숙사 동과 흡연 여부는 1순위 필수 조건으로 저장됩니다.',
+          '같은 동, 같은 흡연 여부끼리 매칭돼요.',
           style: TextStyle(fontSize: 14, color: AppColors.muted),
         ),
         const SizedBox(height: 20),
@@ -487,7 +487,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                '요일별 첫 수업 시작 시간',
+                '요일별 첫 수업',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),

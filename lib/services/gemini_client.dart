@@ -257,15 +257,15 @@ class AiRequestException implements UserFacingException {
   @override
   String toString() {
     if (isNetwork) {
-      return 'AI 서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+      return 'AI 서버에 연결하지 못했어요.';
     }
     if (statusCode == 400 || statusCode == 401 || statusCode == 403) {
-      return 'AI 사용 설정(API 키)에 문제가 있어요. 관리자에게 문의해 주세요. (오류 $statusCode)';
+      return 'AI 키에 문제가 있어요. (오류 $statusCode)';
     }
     if (statusCode != null && statusCode! >= 500) {
-      return 'AI 서버가 잠시 응답하지 않아요. 잠시 후 다시 시도해 주세요. (오류 $statusCode)';
+      return 'AI 서버가 바빠요. (오류 $statusCode)';
     }
-    return 'AI 분석에 실패했어요. 잠시 후 다시 시도해 주세요.';
+    return 'AI 분석에 실패했어요.';
   }
 }
 
@@ -279,9 +279,8 @@ class AiRateLimitException implements UserFacingException {
   AiRateLimitException(this.detail, {required this.isDailyLimit});
 
   @override
-  String toString() => isDailyLimit
-      ? '오늘 사용할 수 있는 무료 AI 사용량을 모두 썼어요. 내일 다시 시도하거나 다른 Gemini API 키를 사용해 주세요.'
-      : '무료 AI 사용량 한도(분당 요청 수)를 넘었어요. 1분 정도 기다린 뒤 다시 시도해 주세요.';
+  String toString() =>
+      isDailyLimit ? '오늘 AI 사용량을 다 썼어요.' : 'AI 요청이 많아요. 1분 뒤 다시 시도해 주세요.';
 }
 
 /// Gemini 오류 응답에서 메시지, 재시도 대기 시간, 하루 한도 여부를 읽는다

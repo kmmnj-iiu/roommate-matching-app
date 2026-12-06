@@ -237,7 +237,7 @@ class AcceptedRequestCancelException implements UserFacingException {
   AcceptedRequestCancelException(this.targetName);
 
   @override
-  String toString() => '$targetName님이 이미 수락한 신청이에요. 취소하려면 한 번 더 확인해 주세요.';
+  String toString() => '이미 수락된 신청이에요.';
 }
 
 /// 최종 매칭 확정(승인) 결과

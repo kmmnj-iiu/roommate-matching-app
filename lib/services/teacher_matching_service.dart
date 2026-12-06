@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -184,7 +185,7 @@ class TeacherMatchingService {
   /// (학생 계정으로 배정이 기록되거나, 관리자 작업이 학생 이름으로 남지 않게).
   static Future<void> signInAsTeacher(String code) async {
     if (code.trim() != demoAdminCode) {
-      throw Exception('관리자 코드가 올바르지 않습니다.');
+      throw Exception('관리자 코드가 틀렸어요.');
     }
     final auth = FirebaseAuth.instance;
     try {
@@ -208,17 +209,17 @@ class TeacherMatchingService {
     if (error is FirebaseAuthException) {
       switch (error.code) {
         case 'network-request-failed':
-          return '인터넷에 연결되어 있지 않아요. Wi‑Fi나 모바일 데이터를 확인한 뒤 다시 시도해 주세요.';
+          return '인터넷 연결을 확인해 주세요.';
         case 'operation-not-allowed':
         case 'admin-restricted-operation':
-          return 'Firebase 콘솔에서 익명 로그인이 꺼져 있어요. Authentication → 로그인 방법에서 "익명"을 켜 주세요.';
+          return '익명 로그인이 꺼져 있어요.';
         case 'too-many-requests':
-          return '시도가 너무 많아요. 잠시 후 다시 시도해 주세요.';
+          return '잠시 후 다시 시도해 주세요.';
       }
       return '로그인에 실패했어요. (${error.code})';
     }
     if (error is TimeoutException) {
-      return 'AI 응답이 너무 오래 걸려요. 잠시 후 다시 시도해 주세요.';
+      return 'AI 응답이 늦어요.';
     }
     return messages.friendlyError(error);
   }
@@ -260,7 +261,9 @@ class TeacherMatchingService {
     final profiles = await DormStayService.withCachedStay([
       for (final s in raw) s.profile,
     ]);
-    final all = [for (var i = 0; i < raw.length; i++) raw[i].withProfile(profiles[i])];
+    final all = [
+      for (var i = 0; i < raw.length; i++) raw[i].withProfile(profiles[i]),
+    ];
     final unmatched = all.where((s) => !matchedIds.contains(s.id)).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 
@@ -314,9 +317,9 @@ class TeacherMatchingService {
     final scores = await _scorePairsWithAi(
       groupPairs,
       onProgress: (done, total) =>
-          onProgress?.call('AI가 모든 항목을 비교해 궁합을 분석 중이에요 ($done/$total 묶음 완료)'),
+          onProgress?.call('AI 궁합 분석 중 ($done/$total)'),
     );
-    onProgress?.call('점수 합이 가장 큰 조합을 계산 중...');
+    onProgress?.call('최적 조합 계산 중...');
 
     final groupResults = <TeacherGroupResult>[];
     final leftovers = <TeacherStudent>[];
@@ -344,7 +347,7 @@ class TeacherMatchingService {
       for (final members in byDorm.values) ..._allPairsOf(members),
     ];
     if (leftoverPairs.isNotEmpty) {
-      onProgress?.call('남은 학생끼리 궁합을 분석 중이에요...');
+      onProgress?.call('남은 학생 분석 중...');
       scores.addAll(await _scorePairsWithAi(leftoverPairs));
     }
 
@@ -368,7 +371,7 @@ class TeacherMatchingService {
             b,
             scores,
             warning: a.profile.smoking != b.profile.smoking
-                ? '흡연 여부가 서로 달라요. 같은 조건의 남은 학생이 없어 같은 동끼리 짝지었어요.'
+                ? '흡연 여부가 서로 달라요.'
                 : null,
           ),
         );
@@ -455,7 +458,7 @@ class TeacherMatchingService {
         final reason = lastError == null
             ? 'AI가 ${missing.length}개 쌍의 점수를 주지 않았어요.'
             : friendlyError(lastError);
-        throw Exception('AI 분석에 실패했어요. $reason 잠시 후 다시 시도해 주세요.');
+        throw Exception('AI 분석에 실패했어요. $reason');
       }
       done++;
       onProgress?.call(done, batches.length);
@@ -575,10 +578,9 @@ class TeacherMatchingService {
       (i) => List.generate(n, (j) => i == j ? 0.0 : weight(i, j)),
     );
     final result = await compute(bestPairingOfCompleteGraph, w);
-    return _Pairing(
-      [for (final p in result['pairs'] as List) List<int>.from(p as List)],
-      result['leftover'] as int?,
-    );
+    return _Pairing([
+      for (final p in result['pairs'] as List) List<int>.from(p as List),
+    ], result['leftover'] as int?);
   }
 
   // ---------------------------------------------------------------------------
@@ -649,9 +651,7 @@ class TeacherMatchingService {
     TeacherPair pair,
     String? teacherUid,
   ) async {
-    final text =
-        '🏠 기숙사에서 AI 매칭으로 ${pair.a.name}님과 ${pair.b.name}님을 룸메이트로 배정했습니다. '
-        '(궁합 점수 ${pair.score.toStringAsFixed(1)}점) ${pair.reason}';
+    final text = '🏠 기숙사에서 룸메이트로 배정했어요.';
 
     await UserStorageService.addChatMessage(
       idA: pair.a.id,
@@ -662,7 +662,6 @@ class TeacherMatchingService {
       text: text,
     );
   }
-
 }
 
 class _PairScore {

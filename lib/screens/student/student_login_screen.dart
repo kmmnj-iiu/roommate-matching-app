@@ -78,7 +78,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                '학번과 생년월일로\n로그인해 주세요',
+                '학번으로 로그인해 주세요',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
@@ -88,7 +88,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                '계정은 기숙사 신청 명단으로 미리 만들어져 있어요.',
+                '비밀번호는 생년월일 6자리예요.',
                 style: TextStyle(fontSize: 13.5, color: AppColors.muted),
               ),
               const SizedBox(height: 20),

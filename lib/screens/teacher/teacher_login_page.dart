@@ -88,9 +88,7 @@ class _TeacherLoginPageState extends State<TeacherLoginPage> {
                       controller: _code,
                       obscureText: true,
                       onSubmitted: (_) => _login(),
-                      decoration: const InputDecoration(
-                        hintText: '생활관에서 안내받은 관리자 코드',
-                      ),
+                      decoration: const InputDecoration(hintText: '관리자 코드'),
                     ),
                   ],
                 ),

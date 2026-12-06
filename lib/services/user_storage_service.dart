@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -26,7 +27,6 @@ class UserStorageService {
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   static const _emailDomain = 'student.roomfit.app';
-
 
   static CollectionReference<Map<String, dynamic>> get _users =>
       _db.collection('users');
@@ -70,7 +70,7 @@ class UserStorageService {
     final month = int.tryParse(m?.group(1) ?? '') ?? 0;
     final day = int.tryParse(m?.group(2) ?? '') ?? 0;
     if (m == null || month < 1 || month > 12 || day < 1 || day > 31) {
-      return '생년월일은 6자리(YYMMDD)로 입력해 주세요. 예: 070315';
+      return '생년월일 6자리로 입력해 주세요.';
     }
     return null;
   }
@@ -99,13 +99,13 @@ class UserStorageService {
         case 'wrong-password':
         case 'invalid-credential':
         case 'invalid-login-credentials':
-          return '학번 또는 생년월일이 올바르지 않습니다.';
+          return '학번 또는 생년월일이 틀렸어요.';
         case 'too-many-requests':
-          return '시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+          return '잠시 후 다시 시도해 주세요.';
         case 'network-request-failed':
-          return '네트워크 연결을 확인해 주세요.';
+          return '인터넷 연결을 확인해 주세요.';
         case 'operation-not-allowed':
-          return 'Firebase 콘솔에서 이메일/비밀번호 로그인이 꺼져 있습니다. 관리자에게 문의해 주세요.';
+          return '로그인 기능이 꺼져 있어요.';
       }
       return '로그인 오류: ${error.message ?? error.code}';
     }
@@ -116,7 +116,7 @@ class UserStorageService {
   static String _requireUid() {
     final user = _auth.currentUser;
     if (user == null || user.isAnonymous) {
-      throw Exception('학번으로 로그인한 뒤 이용해 주세요.');
+      throw Exception('먼저 로그인해 주세요.');
     }
     return user.uid;
   }
@@ -126,7 +126,7 @@ class UserStorageService {
     _requireUid();
     final id = currentStudentId;
     if (id == null) {
-      throw Exception('학번으로 로그인한 뒤 이용해 주세요.');
+      throw Exception('먼저 로그인해 주세요.');
     }
     return id;
   }
@@ -156,7 +156,7 @@ class UserStorageService {
   /// 닉네임 형식 검사 (2~10자, 한글·영문·숫자). 문제가 없으면 null, 있으면 안내 문구.
   static String? validateNickname(String nickname) {
     if (!RegExp(r'^[가-힣a-zA-Z0-9]{2,10}$').hasMatch(nickname)) {
-      return '닉네임은 띄어쓰기 없이 한글·영문·숫자 2~10자로 정해 주세요.';
+      return '한글·영문·숫자 2~10자로 정해 주세요.';
     }
     return null;
   }
@@ -168,11 +168,11 @@ class UserStorageService {
     if (error != null) throw Exception(error);
     final account = await getMyAccount();
     if (account != null && account.name == nickname) {
-      throw Exception('실명은 닉네임으로 쓸 수 없어요. 다른 닉네임을 정해 주세요.');
+      throw Exception('실명은 쓸 수 없어요.');
     }
     final same = await _users.where('nickname', isEqualTo: nickname).get();
     if (same.docs.any((d) => d.id != uid)) {
-      throw Exception('이미 다른 학생이 쓰는 닉네임이에요. 다른 닉네임을 정해 주세요.');
+      throw Exception('이미 쓰는 닉네임이에요.');
     }
     await _users.doc(uid).set({'nickname': nickname}, SetOptions(merge: true));
   }
@@ -237,10 +237,7 @@ class UserStorageService {
   static Future<void> ensureApplicationOpen() async {
     final period = await getApplicationPeriod();
     if (!period.isOpen) {
-      throw Exception(
-        '룸메이트 신청 기간이 끝났습니다 (마감: ${period.deadlineText}). '
-        '아직 룸메이트가 정해지지 않은 학생은 기숙사에서 AI로 매칭합니다.',
-      );
+      throw Exception('신청 기간이 끝났어요.');
     }
   }
 
@@ -304,7 +301,7 @@ class UserStorageService {
     final uid = _requireUid();
     final myId = _requireStudentId();
     if (targetId == myId) {
-      throw Exception('자기 자신에게는 신청할 수 없습니다.');
+      throw Exception('자신에게는 신청할 수 없어요.');
     }
     final myProfile = await getMyProfile();
     final docRef = _likes.doc('${myId}_$targetId');
@@ -313,10 +310,7 @@ class UserStorageService {
     if (snap.exists) {
       final data = snap.data() ?? const <String, dynamic>{};
       if (data['confirmRequestedBy'] != null) {
-        throw Exception(
-          '$targetName님과 최종 확정 요청이 진행 중이라 신청을 취소할 수 없어요. '
-          '쪽지 화면에서 확정 요청을 먼저 취소하거나 거절해 주세요.',
-        );
+        throw Exception('확정 요청 중이라 취소할 수 없어요.');
       }
       final wasAccepted = data['status'] == RequestStatus.accepted;
       if (wasAccepted && !confirmCancelAccepted) {
@@ -331,24 +325,21 @@ class UserStorageService {
             myName: myProfile?.displayName ?? '',
             partnerId: targetId,
             system: true,
-            text: '${myProfile?.displayName}님이 $targetName님에게 보낸 룸메이트 신청을 취소했습니다.',
+            text: '${myProfile?.displayName}님이 신청을 취소했어요.',
           );
         } catch (_) {}
       }
     } else {
       if (await isStudentMatched(targetId)) {
-        throw Exception('$targetName님은 이미 다른 학생과 룸메이트가 확정되어 신청할 수 없어요.');
+        throw Exception('$targetName님은 이미 확정됐어요.');
       }
       final target = await findStudentById(targetId);
       if (target == null) {
-        throw Exception('프로필을 등록한 학생에게만 신청할 수 있어요.');
+        throw Exception('프로필이 없는 학생이에요.');
       }
       // 같은 방을 쓰려면 같은 동이어야 함 (흡연 여부가 다른 건 화면에서 경고만 함)
       if (myProfile != null && myProfile.dorm != target.dorm) {
-        throw Exception(
-          '$targetName님의 희망 동(${target.dorm})이 내 희망 동(${myProfile.dorm})과 달라요. '
-          '같은 동이어야 룸메이트가 될 수 있어요.',
-        );
+        throw Exception('같은 동 학생에게만 신청할 수 있어요.');
       }
       await docRef.set({
         'fromId': myId,
@@ -421,9 +412,7 @@ class UserStorageService {
     if (accept) {
       await ensureApplicationOpen();
       if (await isStudentMatched(request.fromId)) {
-        throw Exception(
-          '${request.fromName}님은 이미 다른 학생과 룸메이트가 확정되어 수락할 수 없어요.',
-        );
+        throw Exception('${request.fromName}님은 이미 확정됐어요.');
       }
     }
     await _likes.doc('${request.fromId}_${request.toId}').update({
@@ -717,9 +706,7 @@ class UserStorageService {
   static Future<void> ensureNotMatched() async {
     final partner = await getConfirmedPartner();
     if (partner != null) {
-      throw Exception(
-        '이미 ${partner.name}님과 최종 룸메이트로 확정되어 추천과 신청 기능을 이용할 수 없습니다.',
-      );
+      throw Exception('이미 룸메이트가 확정됐어요.');
     }
   }
 
@@ -841,9 +828,7 @@ class UserStorageService {
     }
 
     // 이미 AI가 분석해 둔 GPS 기숙사 체류 결과를 붙인다 (여기서는 AI를 새로 부르지 않음)
-    final withStay = await DormStayService.withCachedStay(
-      byId.values.toList(),
-    );
+    final withStay = await DormStayService.withCachedStay(byId.values.toList());
 
     final matchedIds = (await _matches.get()).docs.map((d) => d.id).toSet();
     return withStay.where((r) => !matchedIds.contains(r.studentId)).toList();

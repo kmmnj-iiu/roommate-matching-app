@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -138,10 +139,7 @@ class DormStayService {
   /// Firestore 오류를 안내 문구로 바꾼다 (보안 규칙이 아직 반영되지 않은 경우 등)
   static Exception _storeError(Object e) {
     if (e is FirebaseException && e.code == 'permission-denied') {
-      return Exception(
-        '기숙사 체류 분석 결과를 저장할 권한이 없어요. '
-        'Firebase 콘솔의 Firestore 보안 규칙에 stay_analysis 규칙을 추가해 주세요.',
-      );
+      return Exception('체류 분석을 저장할 권한이 없어요.');
     }
     return e is Exception ? e : Exception(e.toString());
   }
@@ -193,7 +191,7 @@ class DormStayService {
         i,
         i + batchSize > todo.length ? todo.length : i + batchSize,
       );
-      onProgress?.call('AI가 GPS 기록으로 기숙사 체류 시간을 분석 중이에요 (${batch.length}명)');
+      onProgress?.call('AI 체류 분석 중 (${batch.length}명)');
       final result = await _requestAnalysis([
         for (final id in batch) _summaryFor(id, daily[id]!),
       ]);
@@ -208,9 +206,7 @@ class DormStayService {
       }
       final stillMissing = batch.where((id) => !result.containsKey(id));
       if (stillMissing.isNotEmpty) {
-        throw Exception(
-          'AI가 일부 학생(${stillMissing.length}명)의 기숙사 체류 분석을 하지 못했어요. 잠시 후 다시 시도해 주세요.',
-        );
+        throw Exception('체류 분석에 실패했어요 (${stillMissing.length}명).');
       }
       final fresh = {
         for (final id in batch)

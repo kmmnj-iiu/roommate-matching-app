@@ -81,7 +81,7 @@ class _NicknameScreenState extends State<NicknameScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Dorm Mate에서 쓸\n닉네임을 정해 주세요',
+                '닉네임을 정해 주세요',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
@@ -91,7 +91,7 @@ class _NicknameScreenState extends State<NicknameScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                '다른 학생에게는 이름·학번 대신 닉네임만 보여요.',
+                '다른 학생에게는 닉네임만 보여요.',
                 style: TextStyle(fontSize: 13.5, color: AppColors.muted),
               ),
               const SizedBox(height: 20),
@@ -119,7 +119,7 @@ class _NicknameScreenState extends State<NicknameScreen> {
                       decoration: const InputDecoration(hintText: '예: 조용한고양이'),
                     ),
                     const Text(
-                      '한글·영문·숫자 2~10자 · 실명은 쓸 수 없어요 · 확정되면 룸메이트에게만 실명이 공개돼요',
+                      '한글·영문·숫자 2~10자, 실명 불가',
                       style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ],
@@ -138,7 +138,7 @@ class _NicknameScreenState extends State<NicknameScreen> {
                   ),
                 ),
                 onPressed: _busy ? null : _save,
-                child: Text(_busy ? '확인 중...' : '이 닉네임으로 시작하기'),
+                child: Text(_busy ? '확인 중...' : '시작하기'),
               ),
             ],
           ),

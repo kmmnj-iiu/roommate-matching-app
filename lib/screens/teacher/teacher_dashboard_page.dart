@@ -127,8 +127,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: Text(
-          '${TeacherMatchingService.friendlyError(e)}\n\n'
-          '매칭 점수는 AI로만 계산하기 때문에, AI 분석이 끝나야 결과를 볼 수 있어요.',
+          TeacherMatchingService.friendlyError(e),
           style: const TextStyle(height: 1.45),
         ),
         actions: [
@@ -594,7 +593,7 @@ class _GroupCard extends StatelessWidget {
       ),
       summary:
           '${members.length}명 · 자동 희망 $auto명'
-          '${members.length.isOdd ? ' · 홀수라 1명은 다른 그룹과 맞춰요' : ''}',
+          '${members.length.isOdd ? ' · 홀수' : ''}',
       child: Column(
         children: [
           for (final (i, s) in members.indexed) ...[

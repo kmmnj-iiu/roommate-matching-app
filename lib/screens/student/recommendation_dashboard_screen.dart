@@ -90,8 +90,8 @@ class _RecommendationDashboardScreenState
           SnackBar(
             content: Text(
               preference == MatchingPreference.auto
-                  ? '자동 매칭 희망으로 바꿨어요. 마감 후 기숙사에서 룸메이트를 배정해 드려요.'
-                  : '직접 선택으로 바꿨어요. 추천을 보고 마음에 드는 학생에게 신청해 보세요.',
+                  ? '자동 매칭으로 바꿨어요.'
+                  : '직접 선택으로 바꿨어요.',
             ),
           ),
         );
@@ -137,9 +137,7 @@ class _RecommendationDashboardScreenState
 
       if (response.recommendations.isEmpty) {
         setState(() {
-          _error =
-              '아직 ${u.dorm} · 흡연(${u.smoking}) 조건이 같은 다른 학생이 등록하지 않았어요. '
-              '다른 학생이 프로필을 등록하면 다시 추천받아 보세요.';
+          _error = '아직 조건이 같은 학생이 없어요.';
         });
         return;
       }
@@ -207,14 +205,13 @@ class _RecommendationDashboardScreenState
           Text(
             period == null
                 ? '신청 기간을 불러오는 중...'
-                : '룸메이트 신청 마감: ${period.deadlineText}',
+                : '신청 마감 ${period.deadlineText}',
             style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 12),
           if (_applicationClosed)
             const WarningBanner(
-              '신청 기간이 끝났어요. 아직 룸메이트가 정해지지 않았다면 '
-              '기숙사에서 AI로 생활패턴이 잘 맞는 룸메이트를 배정해 드려요.',
+              '신청 기간이 끝났어요. 남은 학생은 AI로 배정돼요.',
               lineHeight: 1.45,
             )
           else ...[
@@ -231,8 +228,8 @@ class _RecommendationDashboardScreenState
             const SizedBox(height: 8),
             Text(
               _preference == MatchingPreference.auto
-                  ? '마감 후 기숙사에서 AI로 룸메이트를 배정해 드려요.'
-                  : '마감까지 못 정하면 기숙사에서 자동으로 매칭돼요.',
+                  ? '마감 후 AI로 배정해 드려요.'
+                  : '마감까지 못 정하면 자동 배정돼요.',
               style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
             ),
           ],
@@ -359,8 +356,8 @@ class _RecommendationDashboardScreenState
                     _applicationClosed
                         ? '신청 기간이 끝났어요'
                         : _wantsAuto
-                        ? '자동 매칭을 신청해서 추천은 쉬고 있어요'
-                        : '내 조건으로 바로 AI 룸메이트 추천받기',
+                        ? '자동 매칭 신청 중이에요'
+                        : 'AI 룸메이트 추천받기',
                   ),
           ),
         ),
