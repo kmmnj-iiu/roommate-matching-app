@@ -2,12 +2,14 @@
 
 학교 명단으로 계정을 미리 만드는 것처럼, tools/demo_students.json 의 학생들을
 Firebase Auth 이메일/비밀번호 계정(학번@student.roomfit.app, 비밀번호 = 생년월일 6자리 YYMMDD)으로 만들고,
-각자 로그인한 상태로 users/{uid} 에 학교 명단 정보(학번·실명·생년월일)와 닉네임, 생활 프로필을 저장한다.
+각자 로그인한 상태로 users/{uid} 에 학교 명단 정보(학번·실명)와 닉네임, 생활 프로필을 저장한다.
+(생년월일은 비밀번호라 Firestore에는 저장하지 않는다)
 (별도 관리자 키 없이 lib/config/firebase_config.dart 의 웹 API 키만 쓴다. Firestore 보안 규칙도 그대로 지킨다)
 
 사용법 (프로젝트 폴더에서):
   python tools/demo_accounts.py create   # 계정 만들기 (이미 있으면 로그인해서 프로필만 다시 저장)
   python tools/demo_accounts.py reset    # 시연 기록 지우기: 시연 학생들의 확정(matches)·신청(likes)·쪽지(chats)
+                                         # + 매칭 방식·프로필·닉네임을 처음 상태로 되돌리기
 예전 비밀번호로 만든 계정이 있으면 create 가 그 비밀번호를 한 번 물어보고 생년월일로 바꾼다.
 """
 import getpass
@@ -112,7 +114,7 @@ def profile_fields(student, uid, rng):
     data = {
         'student_id': student['student_id'],
         'name': student['name'],
-        'birth_date': student['birth'],
+        # 생년월일은 로그인 비밀번호라 users 문서에 넣지 않는다 (로그인한 학생 누구나 읽을 수 있음)
         'nickname': student['nickname'],
         'dorm': student['dorm'],
         'smoking': student['smoking'],
@@ -135,13 +137,18 @@ def profile_fields(student, uid, rng):
     return fields
 
 
+def write_profile(student, uid, token, rng):
+    # updateMask 없는 PATCH = 문서를 통째로 바꾼다 (학생이 바꾼 매칭 방식·프로필, 예전 필드까지 처음 상태로)
+    request('PATCH', f'{FIRESTORE}/users/{uid}', {'fields': profile_fields(student, uid, rng)}, token)
+
+
 def create():
     students = json.load(open(STUDENTS, encoding='utf-8'))
     rng = random.Random(20261)
     made = existed = 0
     for i, s in enumerate(students, 1):
         token, uid, is_new = sign_up_or_in(s['student_id'], s['birth'])
-        request('PATCH', f'{FIRESTORE}/users/{uid}', {'fields': profile_fields(s, uid, rng)}, token)
+        write_profile(s, uid, token, rng)
         made += is_new
         existed += not is_new
         print(f"[{i:2d}/{len(students)}] {s['student_id']} {s['name']} {'가입' if is_new else '이미 있음 → 프로필 갱신'}")
@@ -192,6 +199,14 @@ def reset():
             request('DELETE', f"https://firestore.googleapis.com/v1/{doc['name']}", token=token)
             deleted['chats'] += 1
     print(f"지운 기록: 확정 {deleted['matches']}건, 신청 {deleted['likes']}건, 쪽지방 {deleted['chats']}개")
+
+    # 시연 중에 바뀐 매칭 방식('알아서 매칭')·프로필·닉네임도 demo_students.json 상태로 되돌린다
+    # (create와 같은 시드라 중요도 순위도 처음과 똑같다)
+    rng = random.Random(20261)
+    for s in students:
+        token, uid = sign_in(s['student_id'], s['birth'])
+        write_profile(s, uid, token, rng)
+    print(f'프로필 되돌림: {len(students)}명')
 
 
 def main():
