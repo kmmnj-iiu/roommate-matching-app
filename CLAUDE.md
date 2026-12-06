@@ -10,10 +10,10 @@ Dorm Mate (dorm_mate, formerly 룸핏): a Flutter app for dormitory roommate mat
 
 ```bash
 flutter pub get          # install dependencies
-flutter run              # run (pick a device with -d <id>)
+flutter run              # run on an Android device or emulator (pick one with -d <id>). Only android/ is kept; the ios/web/windows/macos/linux folders were removed on purpose (2026-12-06), recreate one with `flutter create --platforms=<name> .` if needed
 python tools/demo_accounts.py create   # (re)create the 60 demo student accounts in Firebase (password = each student's birthdate)
 python tools/demo_accounts.py reset    # delete demo students' matches, requests and chats, and restore their profiles, so a demo can be rerun
-flutter analyze          # lint (flutter_lints; platform folders and build/ are excluded)
+flutter analyze          # lint (flutter_lints; android/ and build/ are excluded)
 flutter test --concurrency=1   # tests in test/: parseDailyHours, Blossom matching vs brute force, priority weights. On this Windows machine a test file sometimes fails to load (localhost socket bind, errno 10014); just rerun
 ```
 
