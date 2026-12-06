@@ -112,6 +112,25 @@ class InfoPill extends StatelessWidget {
   }
 }
 
+/// 아래에서 올라오는 시트 맨 위의 회색 손잡이 막대
+class SheetHandle extends StatelessWidget {
+  const SheetHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 40,
+        height: 4,
+        decoration: BoxDecoration(
+          color: AppColors.border,
+          borderRadius: BorderRadius.circular(99),
+        ),
+      ),
+    );
+  }
+}
+
 /// 노란 주의 박스 (마감 안내, 오류 안내 등). 글자 크기·여백만 화면에 맞게 바꿔 쓴다
 class WarningBanner extends StatelessWidget {
   final String text;

@@ -24,7 +24,7 @@ Future<void> showStudentProfileSheet(BuildContext context, Roommate student) {
         controller: controller,
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
         children: [
-          const _Handle(),
+          const SheetHandle(),
           const SizedBox(height: 14),
           WhitePanel(
             padding: const EdgeInsets.all(16),
@@ -51,24 +51,6 @@ Future<void> showStudentProfileSheet(BuildContext context, Roommate student) {
       ),
     ),
   );
-}
-
-class _Handle extends StatelessWidget {
-  const _Handle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 40,
-        height: 4,
-        decoration: BoxDecoration(
-          color: AppColors.border,
-          borderRadius: BorderRadius.circular(99),
-        ),
-      ),
-    );
-  }
 }
 
 /// 생활패턴 카드: 취침·기상·체류 타일, 체류 패턴 한 줄, 요일별 첫 수업

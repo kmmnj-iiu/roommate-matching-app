@@ -81,7 +81,7 @@ class _RecommendationDetailSheetState
         controller: scrollController,
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
         children: [
-          const _SheetHandle(),
+          const SheetHandle(),
           const SizedBox(height: 14),
           _Header(
             item: item,
@@ -123,24 +123,6 @@ class _RecommendationDetailSheetState
 }
 
 // ---------------------------------------------------------------- 머리: 점수 게이지 · 이름 · 신청 버튼
-
-class _SheetHandle extends StatelessWidget {
-  const _SheetHandle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 40,
-        height: 4,
-        decoration: BoxDecoration(
-          color: AppColors.border,
-          borderRadius: BorderRadius.circular(99),
-        ),
-      ),
-    );
-  }
-}
 
 class _Header extends StatelessWidget {
   final AiRecommendation item;
