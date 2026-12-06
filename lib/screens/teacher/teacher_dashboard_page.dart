@@ -50,34 +50,6 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     final overview = _overview;
     if (overview == null || overview.unmatched.length < 2) return;
 
-    if (overview.period.isOpen) {
-      final goOn = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text(
-            '아직 신청 기간이에요',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          content: Text(
-            '신청 마감(${overview.period.deadlineText}) 전이라 학생들이 아직 직접 룸메이트를 고르는 중일 수 있어요.\n\n'
-            '지금 매칭 결과를 미리 볼까요? (확정하기 전까지는 저장되지 않아요)',
-            style: const TextStyle(height: 1.45),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('취소'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('미리 보기'),
-            ),
-          ],
-        ),
-      );
-      if (goOn != true) return;
-    }
-
     // AI 분석이 실패하면 사용자가 '다시 시도'를 고르는 동안 반복한다
     while (mounted) {
       final TeacherMatchResult result;

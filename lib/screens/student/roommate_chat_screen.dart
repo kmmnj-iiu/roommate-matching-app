@@ -388,17 +388,8 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                   controller: _scrollController,
                   padding: const EdgeInsets.all(16),
                   itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    final msg = messages[index];
-                    final newDay =
-                        index == 0 || messages[index - 1].day != msg.day;
-                    final bubble = _buildMessage(msg);
-                    if (!newDay) return bubble;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [_DayDivider(msg.dayText), bubble],
-                    );
-                  },
+                  itemBuilder: (context, index) =>
+                      _buildMessage(messages[index]),
                 );
               },
             ),
@@ -447,33 +438,6 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 쪽지 목록에서 날짜가 바뀌는 곳에 넣는 구분선
-class _DayDivider extends StatelessWidget {
-  final String text;
-
-  const _DayDivider(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          const Expanded(child: Divider(color: AppColors.border)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              text,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
-            ),
-          ),
-          const Expanded(child: Divider(color: AppColors.border)),
         ],
       ),
     );
