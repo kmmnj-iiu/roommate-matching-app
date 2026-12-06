@@ -28,56 +28,15 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
     final selected = _selected;
     if (selected.isEmpty) return;
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          '룸메이트 배정 확정',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        content: Text(
-          '선택한 ${selected.length}쌍(${selected.length * 2}명)을 룸메이트로 확정할까요?\n\n'
-          '• 학생 앱에 바로 매칭 완료로 표시되고, 쪽지로 배정 안내가 전달돼요.\n'
-          '• 두 학생의 다른 룸메이트 신청은 자동으로 종료돼요.\n'
-          '• 그 사이 학생이 직접 확정한 쌍은 건너뛰어요.',
-          style: const TextStyle(height: 1.45),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('확정'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-
+    // 확인 창 없이 바로 저장한다 (하단 버튼에 쌍 수가 이미 보인다)
     setState(() => _saving = true);
     try {
       final summary = await TeacherMatchingService.confirmPairs(selected);
       if (!mounted) return;
-      final skippedText = summary.skipped.isEmpty
-          ? ''
-          : '\n이미 확정되어 건너뛴 쌍: ${summary.skipped.join(', ')}';
       await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text(
-            '배정 완료',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          content: Text('${summary.saved}쌍을 룸메이트로 확정했어요.$skippedText'),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('확인'),
-            ),
-          ],
-        ),
+        builder: (ctx) =>
+            _DoneDialog(saved: summary.saved, skipped: summary.skipped.length),
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -120,60 +79,78 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
         : all.map((p) => p.score).reduce((a, b) => a + b) / all.length;
     final selectedCount = _selected.length;
 
-    return Scaffold(
-      appBar: AppBar(titleSpacing: 8, title: const AppBrandTitle()),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    // 저장하는 동안에는 뒤로 가기를 막는다 (진행 표시는 하단 버튼에)
+    return PopScope(
+      canPop: !_saving,
+      child: Stack(
         children: [
-          Text(
-            '${all.length}쌍 배정 · 평균 궁합 ${avg.toStringAsFixed(1)}점',
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: AppColors.text,
+          Scaffold(
+            appBar: AppBar(titleSpacing: 8, title: const AppBrandTitle()),
+            body: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              children: [
+                Text(
+                  '${all.length}쌍 배정 · 평균 궁합 ${avg.toStringAsFixed(1)}점',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  '카드를 누르면 자세히 볼 수 있어요.',
+                  style: TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+                const SizedBox(height: 16),
+                for (final g in r.groups)
+                  if (g.pairs.isNotEmpty)
+                    _section(title: g.groupKey, pairs: g.pairs),
+                if (r.crossGroupPairs.isNotEmpty)
+                  _section(
+                    title: '남은 학생끼리 (같은 동)',
+                    note: '조건이 같은 짝이 없어 같은 동의 남은 학생끼리 맞췄어요.',
+                    pairs: r.crossGroupPairs,
+                  ),
+                if (r.leftovers.isNotEmpty) _leftoverPanel(r.leftovers),
+              ],
+            ),
+            bottomNavigationBar: Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(54),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: (_saving || selectedCount == 0) ? null : _confirm,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.check_circle_rounded),
+                  label: Text(_saving ? '저장 중...' : '선택한 $selectedCount쌍 확정하기'),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          const Text(
-            '카드를 누르면 AI 코멘트와 두 학생 비교를 볼 수 있어요. 확정하지 않을 쌍은 체크를 해제하세요.',
-            style: TextStyle(fontSize: 13, color: AppColors.muted),
-          ),
-          const SizedBox(height: 16),
-          for (final g in r.groups)
-            if (g.pairs.isNotEmpty) _section(title: g.groupKey, pairs: g.pairs),
-          if (r.crossGroupPairs.isNotEmpty)
-            _section(
-              title: '남은 학생끼리 (같은 동)',
-              note: '조건이 같은 짝이 없어 같은 동의 남은 학생끼리 맞췄어요.',
-              pairs: r.crossGroupPairs,
-            ),
-          if (r.leftovers.isNotEmpty) _leftoverPanel(r.leftovers),
         ],
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            onPressed: (_saving || selectedCount == 0) ? null : _confirm,
-            icon: const Icon(Icons.check_circle_rounded),
-            label: Text(_saving ? '저장 중...' : '선택한 $selectedCount쌍 확정하기'),
-          ),
-        ),
       ),
     );
   }
@@ -695,23 +672,13 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 2),
-      // 비교표 1열 너비 안에서 가운데 (2·3열 값과 같은 방식)
-      child: Row(
-        children: [
-          Expanded(
-            flex: 4,
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: AppColors.blue,
-              ),
-            ),
-          ),
-          const Spacer(flex: 10),
-        ],
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: AppColors.blue,
+        ),
       ),
     );
   }
@@ -772,7 +739,6 @@ class _CompareRow extends StatelessWidget {
             flex: 4,
             child: Text(
               label,
-              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: header ? 16 : 13,
                 fontWeight: header ? FontWeight.w800 : FontWeight.w500,
@@ -868,6 +834,73 @@ class _DayCell extends StatelessWidget {
             child: Text(bottom, style: style(true)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- 확정 완료
+
+/// 확정 완료 창: 체크 아이콘 · 확정한 쌍 수 · (있으면) 건너뛴 쌍 수 · 확인
+class _DoneDialog extends StatelessWidget {
+  final int saved;
+  final int skipped;
+
+  const _DoneDialog({required this.saved, required this.skipped});
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: SizedBox(
+        width: 260,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircleAvatar(
+                radius: 20,
+                backgroundColor: AppColors.lightBlue,
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 24,
+                  color: AppColors.blue,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '$saved쌍 확정 완료',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text,
+                ),
+              ),
+              if (skipped > 0) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '이미 확정된 $skipped쌍은 건너뛰었어요',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  '확인',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
