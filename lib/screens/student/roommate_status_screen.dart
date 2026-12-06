@@ -669,7 +669,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '보낸 신청 (${_visibleSent.length}명)',
+                                '보낸 신청 (${_visibleSent.length}건)',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,

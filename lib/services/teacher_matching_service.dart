@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -41,6 +42,9 @@ class TeacherStudent {
 
   String get id => profile.studentId;
   String get name => profile.name;
+
+  /// 동명이인도 구분되게 이름 뒤에 학번을 붙인 표시용 이름
+  String get label => '$name ($id)';
   bool get wantsAuto => preference == MatchingPreference.auto;
 
   /// 같은 방 배정이 가능한 그룹 (동 + 흡연 여부)
@@ -80,6 +84,8 @@ class TeacherOverview {
   });
 
   int get autoCount => unmatched.where((s) => s.wantsAuto).length;
+
+  /// 직접 고르기로 했지만 아직 룸메이트가 정해지지 않은 학생 (신청을 보냈어도 포함)
   int get notAppliedCount => unmatched.length - autoCount;
 
   /// 그룹(동 · 흡연)별 배정 대상, 그룹 이름순
@@ -260,7 +266,9 @@ class TeacherMatchingService {
     final profiles = await DormStayService.withCachedStay([
       for (final s in raw) s.profile,
     ]);
-    final all = [for (var i = 0; i < raw.length; i++) raw[i].withProfile(profiles[i])];
+    final all = [
+      for (var i = 0; i < raw.length; i++) raw[i].withProfile(profiles[i]),
+    ];
     final unmatched = all.where((s) => !matchedIds.contains(s.id)).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 
@@ -575,10 +583,9 @@ class TeacherMatchingService {
       (i) => List.generate(n, (j) => i == j ? 0.0 : weight(i, j)),
     );
     final result = await compute(bestPairingOfCompleteGraph, w);
-    return _Pairing(
-      [for (final p in result['pairs'] as List) List<int>.from(p as List)],
-      result['leftover'] as int?,
-    );
+    return _Pairing([
+      for (final p in result['pairs'] as List) List<int>.from(p as List),
+    ], result['leftover'] as int?);
   }
 
   // ---------------------------------------------------------------------------
@@ -662,7 +669,6 @@ class TeacherMatchingService {
       text: text,
     );
   }
-
 }
 
 class _PairScore {

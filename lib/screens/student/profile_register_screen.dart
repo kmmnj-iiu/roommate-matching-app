@@ -145,11 +145,9 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     }
   }
 
+  // onReorderItem은 꺼낸 항목을 뺀 뒤의 위치를 newIndex로 준다
   void _onReorderPriority(int oldIndex, int newIndex) {
     setState(() {
-      if (newIndex > oldIndex) {
-        newIndex -= 1;
-      }
       final item = _priorities.removeAt(oldIndex);
       _priorities.insert(newIndex, item);
     });
@@ -572,18 +570,18 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     required VoidCallback onTap,
   }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Icon(icon, size: 20, color: AppColors.blue),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-          ],
+        Icon(icon, size: 20, color: AppColors.blue),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
         ),
+        const SizedBox(width: 8),
         InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
@@ -653,30 +651,30 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
               ),
               const Divider(height: 24, color: AppColors.border),
               const Text(
-                '방 안 식사 허용',
+                '방 안 식사',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
               ChoiceTiles<String>(
                 value: _eat,
-                options: {for (final o in _roomOptions) o: o},
+                options: {for (final o in _roomOptions) o: roomOptionLabel(o)},
                 onChanged: (v) => setState(() => _eat = v),
               ),
               const SizedBox(height: 20),
               const Text(
-                '방 안 통화 허용',
+                '방 안 통화',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
               ChoiceTiles<String>(
                 value: _call,
-                options: {for (final o in _roomOptions) o: o},
+                options: {for (final o in _roomOptions) o: roomOptionLabel(o)},
                 onChanged: (v) => setState(() => _call = v),
               ),
               const Divider(height: 24, color: AppColors.border),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                activeColor: AppColors.blue,
+                activeThumbColor: AppColors.blue,
                 title: const Text(
                   '잠귀가 예민한 편이에요',
                   style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
@@ -686,7 +684,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                activeColor: AppColors.blue,
+                activeThumbColor: AppColors.blue,
                 title: const Text(
                   '코골이가 있는 편이에요',
                   style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
@@ -744,7 +742,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 physics: const NeverScrollableScrollPhysics(),
                 buildDefaultDragHandles: false,
                 itemCount: _priorities.length,
-                onReorder: _onReorderPriority,
+                onReorderItem: _onReorderPriority,
                 proxyDecorator: (child, index, animation) {
                   return AnimatedBuilder(
                     animation: animation,
@@ -844,13 +842,17 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     required ValueChanged<int> onChanged,
   }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
         ),
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
               icon: const Icon(Icons.remove_circle_outline),

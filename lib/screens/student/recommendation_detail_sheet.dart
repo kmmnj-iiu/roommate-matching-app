@@ -443,6 +443,7 @@ class _ComparisonCard extends StatelessWidget {
             theirs: Roommate.shortStay(p.stayLabel),
           ),
           _WeekdayClassTable(
+            partnerName: p.displayName,
             mine: [for (final v in me.dailyFirstClasses) firstClassLabel(v)],
             theirs: firstClassesFromSummary(p.firstClass),
           ),
@@ -621,10 +622,15 @@ class _CompareRow extends StatelessWidget {
 
 /// 요일별 첫 수업: 월~금을 한 줄씩 나와 상대로 나란히 (같은 요일이 같으면 파랗게)
 class _WeekdayClassTable extends StatelessWidget {
+  final String partnerName;
   final List<String> mine;
   final List<String> theirs;
 
-  const _WeekdayClassTable({required this.mine, required this.theirs});
+  const _WeekdayClassTable({
+    required this.partnerName,
+    required this.mine,
+    required this.theirs,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -634,9 +640,35 @@ class _WeekdayClassTable extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '요일별 첫 수업',
-            style: TextStyle(fontSize: 13.5, color: AppColors.muted),
+          // 칸마다 윗줄이 나, 아랫줄(파랑)이 상대
+          Row(
+            children: [
+              const Text(
+                '요일별 첫 수업',
+                style: TextStyle(fontSize: 13.5, color: AppColors.muted),
+              ),
+              const Spacer(),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(text: '윗줄 나 · 아랫줄 '),
+                      TextSpan(
+                        text: partnerName,
+                        style: const TextStyle(color: AppColors.blue),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Row(

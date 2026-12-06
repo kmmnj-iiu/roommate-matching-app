@@ -189,6 +189,18 @@ class ChatMessage {
     final t = createdAt ?? DateTime.now();
     return formatHhmm(t.hour, t.minute);
   }
+
+  /// 날짜 구분선용 날짜 (보내는 중이라 시각이 아직 없으면 오늘)
+  DateTime get day {
+    final t = createdAt ?? DateTime.now();
+    return DateTime(t.year, t.month, t.day);
+  }
+
+  /// 날짜 구분선 문구, 예: 12월 6일 (토)
+  String get dayText {
+    final d = day;
+    return '${d.month}월 ${d.day}일 (${weekdayShort[d.weekday - 1]})';
+  }
 }
 
 /// 학생이 고른 매칭 방식 (users 문서의 matching_preference 필드에 저장)

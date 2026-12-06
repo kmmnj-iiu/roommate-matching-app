@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
+import 'package:dorm_mate/screens/student/nickname_screen.dart';
 import 'package:dorm_mate/screens/student/profile_register_screen.dart';
 import 'package:dorm_mate/screens/student/result_screen.dart';
 import 'package:dorm_mate/screens/student/roommate_status_screen.dart';
+import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/services/ai_matching_service.dart';
+import 'package:dorm_mate/services/dorm_stay_service.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
@@ -42,6 +45,7 @@ class _RecommendationDashboardScreenState
   String _preference = MatchingPreference.choose;
   bool _savingPreference = false;
   int _actionCount = 0; // 쪽지 아이콘 배지: 내가 처리해야 할 신청·확정 요청 수
+  String? _myStay; // 이미 분석된 내 기숙사 체류 (예: 중간 (42%)), 아직 없으면 null
 
   bool get _applicationClosed => _period != null && !_period!.isOpen;
 
@@ -61,10 +65,39 @@ class _RecommendationDashboardScreenState
         _preference = preference;
       });
       await _loadActionCount();
+      await _loadMyStay();
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = friendlyError(e));
     }
+  }
+
+  // 체류는 GPS 기록을 AI가 분석한 값이라 저장된 결과만 읽는다 (여기서는 AI를 부르지 않음)
+  Future<void> _changeNickname() async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => NicknameScreen(
+          current: widget.user.nickname,
+          onSaved: () => Navigator.pop(context, true),
+        ),
+      ),
+    );
+    // EntryGate가 내 정보를 다시 읽어 새 닉네임으로 인사말을 바꾼다
+    if (changed == true) await widget.onReturnFromStatus();
+  }
+
+  Future<void> _loadMyStay() async {
+    final me = (await DormStayService.withCachedStay([
+      widget.user.toRoommate(),
+    ])).first;
+    final label = me.stayLabel;
+    if (!mounted) return;
+    setState(
+      () => _myStay = label == Roommate.unanalyzedStay
+          ? null
+          : Roommate.shortStay(label),
+    );
   }
 
   // 배지 숫자만 못 불러온 것은 화면에 오류로 보여줄 정도가 아니라서 로그만 남긴다
@@ -298,6 +331,14 @@ class _RecommendationDashboardScreenState
                   ),
                 ),
                 IconButton(
+                  tooltip: '닉네임 바꾸기',
+                  onPressed: _loading ? null : _changeNickname,
+                  icon: const Icon(
+                    Icons.drive_file_rename_outline_rounded,
+                    color: AppColors.muted,
+                  ),
+                ),
+                IconButton(
                   tooltip: '신청 현황 · 쪽지함',
                   onPressed: _loading ? null : _openStatus,
                   icon: Badge(
@@ -320,7 +361,11 @@ class _RecommendationDashboardScreenState
             _buildMatchingStatusPanel(),
             const SizedBox(height: 14),
             // 내 프로필: 접혀 있을 때는 머리만, 누르면 생활패턴·생활습관까지 펼쳐진다
-            _MyProfileCard(profile: u, onEdit: _loading ? null : _editProfile),
+            _MyProfileCard(
+              profile: u,
+              stayText: _myStay,
+              onEdit: _loading ? null : _editProfile,
+            ),
           ],
         ),
       ),
@@ -380,9 +425,14 @@ class _RecommendationDashboardScreenState
 /// 접혀 있을 때는 프로필 머리만, 펼치면 생활패턴·요일별 첫 수업·생활습관·중요 순위까지 보인다.
 class _MyProfileCard extends StatelessWidget {
   final RegisteredUserProfile profile;
+  final String? stayText; // 분석 전이면 null ('GPS 자동 분석'으로 표시)
   final VoidCallback? onEdit;
 
-  const _MyProfileCard({required this.profile, required this.onEdit});
+  const _MyProfileCard({
+    required this.profile,
+    required this.stayText,
+    required this.onEdit,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -403,7 +453,7 @@ class _MyProfileCard extends StatelessWidget {
         children: [
           const SectionTitle('생활패턴'),
           const SizedBox(height: 10),
-          PatternTiles(student: me, stayText: 'GPS 자동 분석'),
+          PatternTiles(student: me, stayText: stayText ?? 'GPS 자동 분석'),
           const SizedBox(height: 10),
           WeekdayClassRow(
             classes: [

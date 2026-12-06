@@ -156,6 +156,23 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    // AI 매칭 중에는 뒤로 가기로 화면을 벗어나지 않게 막는다 (결과를 잃지 않도록)
+    return PopScope(
+      canPop: !_matching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text('AI 매칭이 끝날 때까지 기다려 주세요.')),
+            );
+        }
+      },
+      child: _buildScaffold(),
+    );
+  }
+
+  Widget _buildScaffold() {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 8,
@@ -236,11 +253,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
               const SizedBox(width: 10),
               _statTile('확정 완료', '${o.matchedCount}명', AppColors.blue),
               const SizedBox(width: 10),
-              _statTile(
-                '배정 대상',
-                '${o.unmatched.length}명',
-                AppColors.caution,
-              ),
+              _statTile('배정 대상', '${o.unmatched.length}명', AppColors.caution),
             ],
           ),
           const SizedBox(height: 14),
@@ -274,7 +287,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '마감: ${o.period.deadlineText}  ·  배정 대상 중 자동 매칭 희망 ${o.autoCount}명, 미신청 ${o.notAppliedCount}명',
+                  '마감: ${o.period.deadlineText}  ·  배정 대상 중 자동 매칭 희망 ${o.autoCount}명, 직접 선택(미확정) ${o.notAppliedCount}명',
                   style: const TextStyle(
                     fontSize: 12.5,
                     color: AppColors.muted,
@@ -379,7 +392,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
                   ),
                 ),
                 title: Text(
-                  s.name,
+                  s.label,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text(
@@ -395,7 +408,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
   }
 
   Widget _preferenceChip(TeacherStudent s) {
-    final label = s.wantsAuto ? '자동 매칭 희망' : '미신청';
+    final label = s.wantsAuto ? '자동 매칭 희망' : '직접 선택 · 미확정';
     final color = s.wantsAuto ? AppColors.blue : AppColors.muted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

@@ -4,24 +4,28 @@ import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
-/// 첫 로그인 때 닉네임을 정하는 화면.
+/// 첫 로그인 때 닉네임을 정하는 화면. [current]를 주면 이미 정한 닉네임을 바꾸는 화면이 된다.
 /// 학생끼리는 실명·학번 대신 닉네임으로만 서로를 본다 (확정된 뒤에만 실명 공개).
 class NicknameScreen extends StatefulWidget {
   final VoidCallback onSaved;
-  final Future<void> Function() onSignedOut;
+  final Future<void> Function()? onSignedOut; // 첫 설정 때만 (바꾸기 모드에는 뒤로 가기가 있음)
+  final String? current;
 
   const NicknameScreen({
     super.key,
     required this.onSaved,
-    required this.onSignedOut,
+    this.onSignedOut,
+    this.current,
   });
+
+  bool get isChange => current != null;
 
   @override
   State<NicknameScreen> createState() => _NicknameScreenState();
 }
 
 class _NicknameScreenState extends State<NicknameScreen> {
-  final _nickname = TextEditingController();
+  late final _nickname = TextEditingController(text: widget.current);
   bool _busy = false;
   String? _error;
 
@@ -33,6 +37,10 @@ class _NicknameScreenState extends State<NicknameScreen> {
 
   Future<void> _save() async {
     final nickname = _nickname.text.trim();
+    if (nickname == widget.current) {
+      widget.onSaved(); // 그대로면 저장할 것 없음
+      return;
+    }
     final error = UserStorageService.validateNickname(nickname);
     if (error != null) {
       setState(() => _error = error);
@@ -60,16 +68,17 @@ class _NicknameScreenState extends State<NicknameScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
-          TextButton(
-            onPressed: widget.onSignedOut,
-            child: const Text(
-              '로그아웃',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontWeight: FontWeight.w600,
+          if (widget.onSignedOut != null)
+            TextButton(
+              onPressed: widget.onSignedOut,
+              child: const Text(
+                '로그아웃',
+                style: TextStyle(
+                  color: AppColors.muted,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
           const SizedBox(width: 8),
         ],
       ),
@@ -79,9 +88,11 @@ class _NicknameScreenState extends State<NicknameScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Dorm Mate에서 쓸\n닉네임을 정해 주세요',
-                style: TextStyle(
+              Text(
+                widget.isChange
+                    ? '새 닉네임을\n정해 주세요'
+                    : 'Dorm Mate에서 쓸\n닉네임을 정해 주세요',
+                style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                   color: AppColors.text,
@@ -89,9 +100,11 @@ class _NicknameScreenState extends State<NicknameScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                '다른 학생에게는 이름·학번 대신 닉네임만 보여요.',
-                style: TextStyle(fontSize: 13.5, color: AppColors.muted),
+              Text(
+                widget.isChange
+                    ? '바꾸면 추천·신청·쪽지에 새 닉네임이 보여요. 이미 보낸 쪽지는 그대로예요.'
+                    : '다른 학생에게는 이름·학번 대신 닉네임만 보여요.',
+                style: const TextStyle(fontSize: 13.5, color: AppColors.muted),
               ),
               const SizedBox(height: 20),
               if (_error != null) ...[
@@ -137,7 +150,13 @@ class _NicknameScreenState extends State<NicknameScreen> {
                   ),
                 ),
                 onPressed: _busy ? null : _save,
-                child: Text(_busy ? '확인 중...' : '이 닉네임으로 시작하기'),
+                child: Text(
+                  _busy
+                      ? '확인 중...'
+                      : widget.isChange
+                      ? '닉네임 바꾸기'
+                      : '이 닉네임으로 시작하기',
+                ),
               ),
             ],
           ),

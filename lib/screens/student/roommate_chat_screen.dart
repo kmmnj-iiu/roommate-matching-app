@@ -181,6 +181,74 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
     super.dispose();
   }
 
+  Widget _buildMessage(ChatMessage msg) {
+    final text = msg.text;
+    final time = msg.timeText;
+
+    if (msg.isSystem) {
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.blue,
+          ),
+        ),
+      );
+    }
+
+    final isMe = msg.senderId == widget.myId;
+    return Align(
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.72,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: isMe ? AppColors.blue : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: isMe ? null : Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: isMe
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            Text(
+              text,
+              style: TextStyle(
+                fontSize: 14.5,
+                color: isMe ? Colors.white : AppColors.text,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              time,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: isMe
+                    ? Colors.white.withValues(alpha: 0.75)
+                    : AppColors.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isThisPartnerConfirmed = _confirmedPartner?.id == widget.partnerId;
@@ -190,6 +258,8 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
         titleSpacing: 4,
         title: Text(
           '${widget.partnerName}님과의 쪽지',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
@@ -320,83 +390,20 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                   itemCount: messages.length,
                   itemBuilder: (context, index) {
                     final msg = messages[index];
-                    final text = msg.text;
-                    final time = msg.timeText;
-
-                    if (msg.isSystem) {
-                      return Container(
-                        margin: const EdgeInsets.symmetric(vertical: 10),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Text(
-                          text,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.blue,
-                          ),
-                        ),
-                      );
-                    }
-
-                    final isMe = msg.senderId == widget.myId;
-                    return Align(
-                      alignment: isMe
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.72,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isMe ? AppColors.blue : Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: isMe
-                              ? null
-                              : Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: isMe
-                              ? CrossAxisAlignment.end
-                              : CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              text,
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                color: isMe ? Colors.white : AppColors.text,
-                                height: 1.35,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              time,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: isMe
-                                    ? Colors.white.withValues(alpha: 0.75)
-                                    : AppColors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    final newDay =
+                        index == 0 || messages[index - 1].day != msg.day;
+                    final bubble = _buildMessage(msg);
+                    if (!newDay) return bubble;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [_DayDivider(msg.dayText), bubble],
                     );
                   },
                 );
               },
             ),
           ),
+
           Container(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             decoration: const BoxDecoration(
@@ -440,6 +447,33 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 쪽지 목록에서 날짜가 바뀌는 곳에 넣는 구분선
+class _DayDivider extends StatelessWidget {
+  final String text;
+
+  const _DayDivider(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          const Expanded(child: Divider(color: AppColors.border)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+            ),
+          ),
+          const Expanded(child: Divider(color: AppColors.border)),
         ],
       ),
     );
