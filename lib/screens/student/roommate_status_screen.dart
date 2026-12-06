@@ -313,17 +313,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 8,
-        title: const Text(
-          '쪽지함',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
-      ),
+      appBar: AppBar(titleSpacing: 8, title: const AppBrandTitle()),
       body: _loading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.blue),

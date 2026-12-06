@@ -225,14 +225,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
-        title: Text(
-          isEdit ? '내 정보 수정' : '내 정보 등록',
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
+        title: const AppBrandTitle(),
         actions: [
           if (widget.onSignedOut != null)
             TextButton(

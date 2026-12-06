@@ -21,6 +21,35 @@ class AppColors {
   static const notice = Color(0xFFFF8F00); // 알림 아이콘
 }
 
+/// 모든 화면 위쪽 바(AppBar)의 제목: 앱 아이콘 + 'Dorm Mate'
+class AppBrandTitle extends StatelessWidget {
+  const AppBrandTitle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.meeting_room_outlined, color: AppColors.blue),
+        SizedBox(width: 8),
+        // 오른쪽 버튼이 많은 화면(쪽지)에서도 넘치지 않게 줄임표로 줄인다
+        Flexible(
+          child: Text(
+            'Dorm Mate',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+              color: AppColors.text,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class WhitePanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;

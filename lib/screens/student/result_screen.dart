@@ -104,14 +104,7 @@ class _ResultScreenState extends State<ResultScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 8,
-        title: const Text(
-          '추천 결과',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
+        title: const AppBrandTitle(),
         actions: [
           if (_likedIds.isNotEmpty)
             Padding(

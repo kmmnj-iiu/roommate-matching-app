@@ -95,7 +95,7 @@ class _EntryGateState extends State<EntryGate> {
 
     if (_initError != null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(title: const AppBrandTitle()),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(24),

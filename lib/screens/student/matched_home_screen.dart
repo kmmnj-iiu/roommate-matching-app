@@ -27,6 +27,7 @@ class MatchedHomeScreen extends StatelessWidget {
     final partnerName = partner.name;
     return Scaffold(
       appBar: AppBar(
+        title: const AppBrandTitle(),
         actions: [
           TextButton(
             onPressed: onSignedOut,

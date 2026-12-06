@@ -59,6 +59,7 @@ class _NicknameScreenState extends State<NicknameScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        title: const AppBrandTitle(),
         actions: [
           TextButton(
             onPressed: widget.onSignedOut,

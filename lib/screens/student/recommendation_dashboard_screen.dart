@@ -251,20 +251,7 @@ class _RecommendationDashboardScreenState
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 8,
-        title: const Row(
-          children: [
-            Icon(Icons.meeting_room_outlined, color: AppColors.blue),
-            SizedBox(width: 8),
-            Text(
-              'Dorm Mate',
-              style: TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w800,
-                color: AppColors.text,
-              ),
-            ),
-          ],
-        ),
+        title: const AppBrandTitle(),
         actions: [
           TextButton(
             onPressed: _loading ? null : widget.onSignedOut,

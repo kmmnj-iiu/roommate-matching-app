@@ -14,6 +14,9 @@ class TeacherDashboardPage extends StatefulWidget {
 
 class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
   TeacherOverview? _overview;
+
+  /// AI 매칭을 돌릴 그룹 (groupKey). 불러올 때마다 모든 그룹이 선택된 상태로 시작한다
+  Set<String> _selectedGroups = {};
   bool _loading = true;
   bool _matching = false;
   String? _progress;
@@ -35,6 +38,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
       if (!mounted) return;
       setState(() {
         _overview = overview;
+        _selectedGroups = overview.groups.keys.toSet();
         _loading = false;
       });
     } catch (e) {
@@ -48,7 +52,9 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
 
   Future<void> _runMatching() async {
     final overview = _overview;
-    if (overview == null || overview.unmatched.length < 2) return;
+    if (overview == null) return;
+    final targets = _selectedStudents;
+    if (targets.length < 2) return;
 
     // AI 분석이 실패하면 사용자가 '다시 시도'를 고르는 동안 반복한다
     while (mounted) {
@@ -59,7 +65,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
       });
       try {
         result = await TeacherMatchingService.generateMatches(
-          overview.unmatched,
+          targets,
           onProgress: (msg) {
             if (mounted) setState(() => _progress = msg);
           },
@@ -81,6 +87,17 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
       if (confirmed == true) await _load();
       return;
     }
+  }
+
+  /// 선택한 그룹의 학생만 (AI 매칭 대상)
+  List<TeacherStudent> get _selectedStudents => [
+    for (final e in (_overview?.groups ?? const {}).entries)
+      if (_selectedGroups.contains(e.key)) ...e.value,
+  ];
+
+  void _toggleGroup(String key, bool on) {
+    if (_matching) return;
+    setState(() => on ? _selectedGroups.add(key) : _selectedGroups.remove(key));
   }
 
   void _stopMatching() {
@@ -118,48 +135,26 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     return retry == true;
   }
 
-  Future<void> _signOut() async {
-    await TeacherMatchingService.signOutTeacher();
-    if (!mounted) return;
-    // 첫 화면(역할 선택)으로 돌아간다
-    Navigator.of(context).popUntil((route) => route.isFirst);
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 8,
-        title: const Text(
-          '생활관 관리자',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: _matching ? null : _signOut,
-            child: const Text(
-              '로그아웃',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
+    // 로그아웃 버튼 대신 뒤로 가기(첫 화면으로)가 곧 로그아웃이다.
+    // 다시 들어오려면 관리자 코드를 또 입력해야 하므로 익명 세션도 여기서 끝낸다
+    return PopScope(
+      canPop: !_matching, // AI 매칭 중에는 나가지 않는다
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) TeacherMatchingService.signOutTeacher();
+      },
+      child: Scaffold(
+        appBar: AppBar(titleSpacing: 8, title: const AppBrandTitle()),
+        body: _loading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.blue),
+              )
+            : _error != null
+            ? _buildError()
+            : _buildBody(_overview!),
+        bottomNavigationBar: _overview == null ? null : _buildBottomBar(),
       ),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.blue),
-            )
-          : _error != null
-          ? _buildError()
-          : _buildBody(_overview!),
-      bottomNavigationBar: _overview == null ? null : _buildBottomBar(),
     );
   }
 
@@ -221,10 +216,26 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
               ),
               const SizedBox(width: 8),
               _Chip(
-                text: '${groups.length}개 그룹',
+                text: '${_selectedGroups.length}/${groups.length}개 그룹 선택',
                 color: AppColors.blue,
                 background: AppColors.lightBlue,
               ),
+              const Spacer(),
+              if (groups.isNotEmpty)
+                TextButton(
+                  onPressed: _matching
+                      ? null
+                      : () => setState(() {
+                          _selectedGroups =
+                              _selectedGroups.length == groups.length
+                              ? {}
+                              : groups.keys.toSet();
+                        }),
+                  child: Text(
+                    _selectedGroups.length == groups.length ? '전체 해제' : '전체 선택',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -248,7 +259,12 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
               ),
             ),
           for (final entry in groups.entries) ...[
-            _GroupCard(groupKey: entry.key, members: entry.value),
+            _GroupCard(
+              groupKey: entry.key,
+              members: entry.value,
+              selected: _selectedGroups.contains(entry.key),
+              onSelected: _matching ? null : (v) => _toggleGroup(entry.key, v),
+            ),
             const SizedBox(height: 10),
           ],
         ],
@@ -257,7 +273,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
   }
 
   Widget _buildBottomBar() {
-    final count = _overview!.unmatched.length;
+    final count = _selectedStudents.length;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       decoration: const BoxDecoration(
@@ -535,8 +551,15 @@ class _Chip extends StatelessWidget {
 class _GroupCard extends StatelessWidget {
   final String groupKey;
   final List<TeacherStudent> members;
+  final bool selected; // AI 매칭에 넣을지
+  final ValueChanged<bool>? onSelected;
 
-  const _GroupCard({required this.groupKey, required this.members});
+  const _GroupCard({
+    required this.groupKey,
+    required this.members,
+    required this.selected,
+    required this.onSelected,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -544,6 +567,12 @@ class _GroupCard extends StatelessWidget {
     return FoldableCard(
       icon: Icons.apartment_rounded,
       title: groupKey,
+      // 체크한 그룹만 AI 최적 매칭에 넣는다
+      trailing: Checkbox(
+        value: selected,
+        activeColor: AppColors.blue,
+        onChanged: onSelected == null ? null : (v) => onSelected!(v ?? false),
+      ),
       summary:
           '${members.length}명 · 자동 희망 $auto명'
           '${members.length.isOdd ? ' · 홀수라 1명은 다른 그룹과 맞춰요' : ''}',

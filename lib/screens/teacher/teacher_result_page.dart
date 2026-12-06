@@ -121,17 +121,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
     final selectedCount = _selected.length;
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 8,
-        title: const Text(
-          'AI 최적 매칭 결과',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
-      ),
+      appBar: AppBar(titleSpacing: 8, title: const AppBrandTitle()),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [

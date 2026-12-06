@@ -188,14 +188,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 4,
-        title: Text(
-          '${widget.partnerName}님과의 쪽지',
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
+        title: const AppBrandTitle(),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
