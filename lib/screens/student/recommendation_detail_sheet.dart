@@ -164,7 +164,7 @@ class _Header extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${p.dorm} · ${p.smoking == 'O' ? '흡연' : '비흡연'} · '
+                  '${p.dorm} · ${smokingLabel(p.smoking)} · '
                   '궁합 ${item.totalScore.toStringAsFixed(1)}점',
                   style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
@@ -178,6 +178,7 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// '추천 N위' 배지 (1위는 진한 파랑)
 class _RankChip extends StatelessWidget {
   final int rank;
 
@@ -193,7 +194,7 @@ class _RankChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        top ? '추천 1위' : '추천 $rank위',
+        '추천 $rank위',
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w800,
@@ -204,6 +205,7 @@ class _RankChip extends StatelessWidget {
   }
 }
 
+/// 하트 신청 버튼 + '신청/신청함' 글자
 class _LikeButton extends StatelessWidget {
   final bool liked;
   final bool busy;
@@ -272,6 +274,7 @@ class _ScoreBreakdown extends StatelessWidget {
   }
 }
 
+/// 점수 막대 한 줄: 항목 · 반영 비율 · 점수
 class _ScoreBar extends StatelessWidget {
   final String label;
   final String weight;
@@ -331,6 +334,7 @@ class _ScoreBar extends StatelessWidget {
 
 // ---------------------------------------------------------------- 추천 이유 · 주의할 점
 
+/// 아이콘과 제목이 있는 색 상자. 줄이 여러 개면 '·'를 붙여 나열한다
 class _NoteCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -410,6 +414,18 @@ class _ComparisonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = partner;
+    final habits = [
+      ('음주', '주 ${me.drinkingPerWeek}회', '주 ${p.drinkingPerWeek}회'),
+      ('청소', '주 ${me.cleaningPerWeek}회', '주 ${p.cleaningPerWeek}회'),
+      ('방 안 식사', roomOptionLabel(me.eatInRoom), roomOptionLabel(p.eatInRoom)),
+      ('방 안 통화', roomOptionLabel(me.callInRoom), roomOptionLabel(p.callInRoom)),
+      (
+        '잠귀',
+        lightSleeperLabel(me.lightSleeper),
+        lightSleeperLabel(p.lightSleeper),
+      ),
+      ('코골이', snoringLabel(me.snoring), snoringLabel(p.snoring)),
+    ];
     return WhitePanel(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
       child: Column(
@@ -426,41 +442,17 @@ class _ComparisonCard extends StatelessWidget {
           ),
           _WeekdayClassTable(
             partnerName: p.displayName,
-            mine: [for (final v in me.dailyFirstClasses) firstClassLabel(v)],
+            mine: me.dailyFirstClassLabels,
             theirs: firstClassesFromSummary(p.firstClass),
           ),
           const _SectionLabel('생활습관'),
-          _CompareRow(
-            label: '음주',
-            mine: '주 ${me.drinkingPerWeek}회',
-            theirs: '주 ${p.drinkingPerWeek}회',
-          ),
-          _CompareRow(
-            label: '청소',
-            mine: '주 ${me.cleaningPerWeek}회',
-            theirs: '주 ${p.cleaningPerWeek}회',
-          ),
-          _CompareRow(
-            label: '방 안 식사',
-            mine: roomOptionLabel(me.eatInRoom),
-            theirs: roomOptionLabel(p.eatInRoom),
-          ),
-          _CompareRow(
-            label: '방 안 통화',
-            mine: roomOptionLabel(me.callInRoom),
-            theirs: roomOptionLabel(p.callInRoom),
-          ),
-          _CompareRow(
-            label: '잠귀',
-            mine: lightSleeperLabel(me.lightSleeper),
-            theirs: lightSleeperLabel(p.lightSleeper),
-          ),
-          _CompareRow(
-            label: '코골이',
-            mine: snoringLabel(me.snoring),
-            theirs: snoringLabel(p.snoring),
-            last: true,
-          ),
+          for (final (i, (label, mine, theirs)) in habits.indexed)
+            _CompareRow(
+              label: label,
+              mine: mine,
+              theirs: theirs,
+              last: i == habits.length - 1,
+            ),
         ],
       ),
     );
@@ -512,6 +504,7 @@ class _CompareHeader extends StatelessWidget {
   }
 }
 
+/// 비교표 안의 작은 파란 구역 제목
 class _SectionLabel extends StatelessWidget {
   final String text;
 
@@ -671,6 +664,7 @@ class _WeekdayClassTable extends StatelessWidget {
   }
 }
 
+/// 요일 한 칸: 요일, 내 첫 수업, 상대 첫 수업
 class _DayCell extends StatelessWidget {
   final String day;
   final String mine;

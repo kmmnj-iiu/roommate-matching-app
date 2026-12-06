@@ -30,7 +30,7 @@ Future<void> showStudentProfileSheet(BuildContext context, Roommate student) {
             padding: const EdgeInsets.all(16),
             child: ProfileHeaderRow(
               name: student.displayName,
-              pills: [student.dorm, student.smoking == 'O' ? '흡연' : '비흡연'],
+              pills: [student.dorm, smokingLabel(student.smoking)],
             ),
           ),
           const SizedBox(height: 12),

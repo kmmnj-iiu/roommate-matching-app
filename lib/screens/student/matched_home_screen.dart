@@ -25,19 +25,21 @@ class MatchedHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final partnerName = partner.name;
+    final outlined = OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(54),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    );
+
+    // 쪽지·신청 현황에서 돌아오면 상태를 다시 확인한다
+    Future<void> open(Widget page) async {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+      await onReturnFromStatus();
+    }
+
     return Scaffold(
       appBar: AppBar(
         actions: [
-          TextButton(
-            onPressed: onSignedOut,
-            child: const Text(
-              '로그아웃',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
+          SignOutButton(onPressed: onSignedOut),
           const SizedBox(width: 8),
         ],
       ),
@@ -82,49 +84,27 @@ class MatchedHomeScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
               ),
-              onPressed: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => RoommateChatScreen(
-                      myId: myId,
-                      myName: myName,
-                      partnerId: partner.id,
-                      partnerName: partnerName,
-                    ),
-                  ),
-                );
-                await onReturnFromStatus();
-              },
+              onPressed: () => open(
+                RoommateChatScreen(
+                  myId: myId,
+                  myName: myName,
+                  partnerId: partner.id,
+                  partnerName: partnerName,
+                ),
+              ),
               icon: const Icon(Icons.chat_bubble_outline_rounded),
               label: Text('$partnerName님과 쪽지하기'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              onPressed: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const RoommateStatusScreen(),
-                  ),
-                );
-                await onReturnFromStatus();
-              },
+              style: outlined,
+              onPressed: () => open(const RoommateStatusScreen()),
               icon: const Icon(Icons.mark_email_unread_outlined),
               label: const Text('룸메이트 신청 현황 · 쪽지함'),
             ),
             const SizedBox(height: 10),
             OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
+              style: outlined,
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('첫 화면으로 돌아가기'),
             ),

@@ -91,7 +91,7 @@ TeacherPair _pair(int i, {String? warning}) => TeacherPair(
 
 TeacherMatchResult _teacherResult() => TeacherMatchResult(
   groups: [
-    TeacherGroupResult(groupKey: '101동|X', pairs: [_pair(1), _pair(3)]),
+    TeacherGroupResult(groupKey: '101동 · 비흡연', pairs: [_pair(1), _pair(3)]),
   ],
   crossGroupPairs: [_pair(5, warning: '흡연 여부가 서로 달라요')],
   leftovers: [_student(7)],
@@ -142,6 +142,14 @@ final Map<String, Widget Function()> _screens = {
   ),
 };
 
+/// 애니메이션이 끝나도록 잠깐씩 다섯 번 그린다
+/// (불러오기 중 원형 로딩이 계속 돌아서 pumpAndSettle은 쓰지 않는다)
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
 /// 위젯을 그리고, 그동안 생긴 넘침(overflow) 오류를 모아 돌려준다
 Future<List<String>> _collectOverflows(
   WidgetTester tester,
@@ -179,9 +187,7 @@ Future<List<String>> _collectOverflows(
         home: home,
       ),
     );
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 300));
-    }
+    await _settle(tester);
     if (afterPump != null) await afterPump(tester);
     // 남은 타이머(시간 제한, 스낵바)를 흘려보낸다
     await tester.pump(const Duration(seconds: 30));
@@ -216,11 +222,10 @@ Future<void> _openAllFolds(WidgetTester tester) async {
   }
 }
 
+/// 시트 여는 버튼을 누르고 시트가 다 올라올 때까지 기다린다
 Future<void> _tapOpen(WidgetTester tester) async {
   await tester.tap(find.text('열기'));
-  for (var i = 0; i < 5; i++) {
-    await tester.pump(const Duration(milliseconds: 300));
-  }
+  await _settle(tester);
 }
 
 void main() {
@@ -250,9 +255,7 @@ void main() {
           ProfileRegisterScreen(initialProfile: _me()),
           afterPump: (tester) async {
             await tester.tap(find.text(step));
-            for (var i = 0; i < 5; i++) {
-              await tester.pump(const Duration(milliseconds: 300));
-            }
+            await _settle(tester);
           },
         );
         expect(errors, isEmpty);

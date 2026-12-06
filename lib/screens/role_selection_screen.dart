@@ -16,62 +16,10 @@ class RoleSelectionScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
           children: [
             const Spacer(flex: 3),
-            Center(
-              child: Container(
-                width: 92,
-                height: 92,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: AppColors.border),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.blue.withValues(alpha: 0.08),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.meeting_room_rounded,
-                  color: AppColors.blue,
-                  size: 46,
-                ),
-              ),
-            ),
-            const SizedBox(height: 28),
-            Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.lightBlue,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: const Text(
-                  'DORM MATE',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.blue,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              '나와 딱 맞는\n기숙사 룸메이트, Dorm Mate',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: AppColors.text,
-                height: 1.35,
-                letterSpacing: -0.6,
-              ),
+            const AppHero(
+              badge: 'DORM MATE',
+              title: '나와 딱 맞는\n기숙사 룸메이트, Dorm Mate',
+              titleSize: 28,
             ),
             const SizedBox(height: 10),
             const Text(

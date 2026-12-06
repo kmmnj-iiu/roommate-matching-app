@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -38,6 +39,12 @@ class UserStorageService {
       _db.collection('matches');
   static DocumentReference<Map<String, dynamic>> get _applicationSettings =>
       _db.collection('settings').doc('application');
+
+  /// [fromId]가 [toId]에게 보낸 신청 문서 (likes/{fromId}_{toId})
+  static DocumentReference<Map<String, dynamic>> _likeRef(
+    String fromId,
+    String toId,
+  ) => _likes.doc('${fromId}_$toId');
 
   // ---------------------------------------------------------------------------
   // 로그인 (학번 + 생년월일 6자리). 계정은 학교 명단으로 미리 만들어 두며 앱에서는 가입하지 않는다
@@ -103,7 +110,7 @@ class UserStorageService {
     return friendlyError(error);
   }
 
-  // 로그인 확인 후 uid 반환 (로그인 전이면 예외)
+  /// 로그인 확인 후 uid 반환 (로그인 전이면 예외)
   static String _requireUid() {
     final user = _auth.currentUser;
     if (user == null || user.isAnonymous) {
@@ -112,7 +119,7 @@ class UserStorageService {
     return user.uid;
   }
 
-  // 로그인 확인 후 내 학번 반환 (로그인 전이면 예외)
+  /// 로그인 확인 후 내 학번 반환 (로그인 전이면 예외)
   static String _requireStudentId() {
     _requireUid();
     final id = currentStudentId;
@@ -122,7 +129,7 @@ class UserStorageService {
     return id;
   }
 
-  // 두 사람의 학번으로 항상 같은 채팅방 ID를 만든다 (A-B, B-A 모두 같은 방)
+  /// 두 사람의 학번으로 항상 같은 채팅방 ID를 만든다 (A-B, B-A 모두 같은 방)
   static String chatPairKey(String a, String b) {
     final ids = [a.trim(), b.trim()]..sort();
     return ids.join('__');
@@ -132,24 +139,17 @@ class UserStorageService {
   // 프로필
   // ---------------------------------------------------------------------------
 
-  // 내 생활 프로필 불러오기 (로그인 전이거나 아직 등록하지 않았으면 null)
+  /// 내 생활 프로필 불러오기 (로그인 전이거나 아직 등록하지 않았으면 null)
   static Future<RegisteredUserProfile?> getMyProfile() async {
     if (!isSignedIn) return null;
-    final uid = _requireUid();
-    final doc = await _users.doc(uid).get();
-    if (doc.data() == null ||
-        !RegisteredUserProfile.isRegistered(doc.data()!)) {
-      return null;
-    }
+    final data = (await _users.doc(_requireUid()).get()).data();
+    if (data == null || !RegisteredUserProfile.isRegistered(data)) return null;
     try {
-      final profile = RegisteredUserProfile.fromJson(doc.data()!);
       // 학번은 항상 로그인 계정 기준으로 맞춘다
-      return profile.studentId == currentStudentId
-          ? profile
-          : RegisteredUserProfile.fromJson({
-              ...doc.data()!,
-              'student_id': currentStudentId,
-            });
+      return RegisteredUserProfile.fromJson({
+        ...data,
+        'student_id': currentStudentId,
+      });
     } catch (e) {
       // 프로필 형식이 깨졌으면 미등록으로 보고 다시 등록하게 한다
       debugPrint('내 프로필을 읽지 못함: $e');
@@ -157,8 +157,8 @@ class UserStorageService {
     }
   }
 
-  // 내 생활 프로필 저장하기 (merge: 학교 명단 정보·닉네임 같은 다른 필드는 유지).
-  // 실명·닉네임은 여기서 쓰지 않는다. 저장된 결과(실명·닉네임 포함)를 돌려준다.
+  /// 내 생활 프로필 저장하기 (merge: 학교 명단 정보·닉네임 같은 다른 필드는 유지).
+  /// 실명·닉네임은 여기서 쓰지 않는다. 저장된 결과(실명·닉네임 포함)를 돌려준다.
   static Future<RegisteredUserProfile> saveMyProfile(
     RegisteredUserProfile profile,
   ) async {
@@ -178,7 +178,7 @@ class UserStorageService {
   // 신청 기간 (settings/application)
   // ---------------------------------------------------------------------------
 
-  // 신청 기간 불러오기. 문서나 deadline 필드가 없으면 마감일 미정(신청 가능)
+  /// 신청 기간 불러오기. 문서나 deadline 필드가 없으면 마감일 미정(신청 가능)
   static Future<ApplicationPeriod> getApplicationPeriod() async {
     _requireUid();
     final data = (await _applicationSettings.get()).data();
@@ -188,7 +188,7 @@ class UserStorageService {
     );
   }
 
-  // 신청 기간이 끝났으면 예외를 던진다 (추천·신청·수락·확정·매칭 방식 변경 차단용)
+  /// 신청 기간이 끝났으면 예외를 던진다 (추천·신청·수락·확정·매칭 방식 변경 차단용)
   static Future<void> ensureApplicationOpen() async {
     final period = await getApplicationPeriod();
     if (!period.isOpen) {
@@ -203,7 +203,7 @@ class UserStorageService {
   // 매칭 방식 / 상태
   // ---------------------------------------------------------------------------
 
-  // 내가 고른 매칭 방식 (기본값: 직접 선택)
+  /// 내가 고른 매칭 방식 (기본값: 직접 선택)
   static Future<String> getMatchingPreference() async {
     final uid = _requireUid();
     final data = (await _users.doc(uid).get()).data();
@@ -212,7 +212,7 @@ class UserStorageService {
         : MatchingPreference.choose;
   }
 
-  // 매칭 방식 변경 (확정 후나 마감 후에는 바꿀 수 없음)
+  /// 매칭 방식 변경 (확정 후나 마감 후에는 바꿀 수 없음)
   static Future<void> setMatchingPreference(String preference) async {
     final uid = _requireUid();
     await ensureNotMatched();
@@ -229,13 +229,12 @@ class UserStorageService {
   // 룸메이트 신청 (likes)
   // ---------------------------------------------------------------------------
 
-  // 내가 신청한 상대 학번 목록 (추천 화면의 하트 표시용)
+  /// 내가 신청한 상대 학번 목록 (추천 화면의 하트 표시용)
   static Future<Set<String>> getLikedRoommates() async {
-    final sent = await getSentRequests();
-    return sent.map((r) => r.toId).where((id) => id.isNotEmpty).toSet();
+    return {for (final r in await getSentRequests()) r.toId};
   }
 
-  // 내가 보낸 신청 목록 (상대의 수락/거절 상태 포함)
+  /// 내가 보낸 신청 목록 (상대의 수락/거절 상태 포함)
   static Future<List<RoommateRequest>> getSentRequests() async {
     final myId = _requireStudentId();
     final snap = await _likes.where('fromId', isEqualTo: myId).get();
@@ -248,7 +247,7 @@ class UserStorageService {
   // 룸메이트 신청 보내기 또는 취소 (토글). 내가 신청한 상대 학번 목록을 반환
   // - 확정 요청이 진행 중인 신청은 취소할 수 없다 (먼저 확정 요청을 취소·거절해야 함).
   // - 상대가 이미 수락한 신청은 confirmCancelAccepted가 true일 때만 취소한다
-  //   (아니면 AcceptedRequestCancelException → 화면에서 확인 창을 띄움).
+  ///   (아니면 AcceptedRequestCancelException → 화면에서 확인 창을 띄움).
   static Future<Set<String>> toggleLikedRoommate({
     required String targetId,
     required String targetName,
@@ -262,7 +261,7 @@ class UserStorageService {
       throw Exception('자기 자신에게는 신청할 수 없습니다.');
     }
     final myProfile = await getMyProfile();
-    final docRef = _likes.doc('${myId}_$targetId');
+    final docRef = _likeRef(myId, targetId);
 
     final snap = await docRef.get();
     if (snap.exists) {
@@ -297,12 +296,12 @@ class UserStorageService {
       if (await isStudentMatched(targetId)) {
         throw Exception('$targetName님은 이미 다른 학생과 룸메이트가 확정되어 신청할 수 없어요.');
       }
-      final targetData = await _userDataById(targetId);
+      final targetData = (await _userDocById(targetId))?.data();
       final target = _roommateOrNull(targetData);
-      if (target == null) {
+      if (targetData == null || target == null) {
         throw Exception('프로필을 등록한 학생에게만 신청할 수 있어요.');
       }
-      if (targetData!['matching_preference'] == MatchingPreference.auto) {
+      if (targetData['matching_preference'] == MatchingPreference.auto) {
         throw Exception('$targetName님은 기숙사 자동 매칭을 기다리고 있어서 신청할 수 없어요.');
       }
       // 같은 방을 쓰려면 같은 동이어야 함 (흡연 여부가 다른 건 화면에서 경고만 함)
@@ -325,16 +324,19 @@ class UserStorageService {
     return getLikedRoommates();
   }
 
-  // 학번으로 users 문서 하나 읽기 (없으면 null)
-  static Future<Map<String, dynamic>?> _userDataById(String studentId) async {
+  /// 학번으로 users 문서 하나 찾기 (없으면 null)
+  static Future<QueryDocumentSnapshot<Map<String, dynamic>>?> _userDocById(
+    String studentId,
+  ) async {
     _requireUid();
     final snap = await _users
         .where('student_id', isEqualTo: studentId)
         .limit(1)
         .get();
-    return snap.docs.isEmpty ? null : snap.docs.first.data();
+    return snap.docs.isEmpty ? null : snap.docs.first;
   }
 
+  /// users 문서 → [Roommate]. 문서가 없거나 필드가 빠졌으면 null
   static Roommate? _roommateOrNull(Map<String, dynamic>? data) {
     if (data == null) return null;
     try {
@@ -344,13 +346,14 @@ class UserStorageService {
     }
   }
 
-  // 내가 처리해야 할 일의 수 (대시보드 쪽지 아이콘의 배지):
-  // 수락을 기다리는 받은 신청 + 상대가 보내 온 확정 요청(사람 수)
+  /// 내가 처리해야 할 일의 수 (대시보드 쪽지 아이콘의 배지):
+  /// 수락을 기다리는 받은 신청 + 상대가 보내 온 확정 요청(사람 수)
   static Future<int> countActionNeeded() async {
     final myId = _requireStudentId();
-    final lists = await Future.wait([getReceivedRequests(), getSentRequests()]);
-    final received = lists[0];
-    final sent = lists[1];
+    final (received, sent) = await (
+      getReceivedRequests(),
+      getSentRequests(),
+    ).wait;
     final pending = received
         .where((r) => r.status == RequestStatus.pending)
         .length;
@@ -364,7 +367,7 @@ class UserStorageService {
     return pending + confirmFrom.length;
   }
 
-  // 다른 학생이 나에게 보낸 신청 목록 (거절했거나 자동 종료된 신청은 제외)
+  /// 다른 학생이 나에게 보낸 신청 목록 (거절했거나 자동 종료된 신청은 제외)
   static Future<List<RoommateRequest>> getReceivedRequests() async {
     final myId = _requireStudentId();
     final snap = await _likes.where('toId', isEqualTo: myId).get();
@@ -378,7 +381,7 @@ class UserStorageService {
         .toList();
   }
 
-  // 받은 신청 수락 또는 거절 (마감 후에는 수락만 막고 거절은 허용)
+  /// 받은 신청 수락 또는 거절 (마감 후에는 수락만 막고 거절은 허용)
   static Future<void> respondReceivedRequest(
     RoommateRequest request,
     bool accept,
@@ -392,13 +395,13 @@ class UserStorageService {
         );
       }
     }
-    await _likes.doc('${request.fromId}_${request.toId}').update({
+    await _likeRef(request.fromId, request.toId).update({
       'status': accept ? RequestStatus.accepted : RequestStatus.rejected,
       'respondedAt': FieldValue.serverTimestamp(),
     });
   }
 
-  // 두 사람 사이에 수락된 신청이 있는지 (어느 쪽이 보냈든 상관없음)
+  /// 두 사람 사이에 수락된 신청이 있는지 (어느 쪽이 보냈든 상관없음)
   static bool _hasAcceptedRequest(
     DocumentSnapshot<Map<String, dynamic>> mineToTheirs,
     DocumentSnapshot<Map<String, dynamic>> theirsToMine,
@@ -407,7 +410,7 @@ class UserStorageService {
         theirsToMine.data()?['status'] == RequestStatus.accepted;
   }
 
-  // 두 사람 사이의 신청 문서에 적힌 확정 요청자 (어느 방향 문서든)
+  /// 두 사람 사이의 신청 문서에 적힌 확정 요청자 (어느 방향 문서든)
   static String? _confirmRequester(
     DocumentSnapshot<Map<String, dynamic>> a,
     DocumentSnapshot<Map<String, dynamic>> b,
@@ -419,14 +422,13 @@ class UserStorageService {
     return null;
   }
 
-  // 상대와의 수락 여부 + 확정 요청 상태 (쪽지 화면의 확정 버튼용)
-  // 두 사람의 확정 진행 상태가 바뀔 수 있는 문서(서로의 신청 2개, 두 사람의 확정 문서)를
-  // 실시간으로 지켜보다가 하나라도 바뀌면 알린다. (쪽지 화면이 상태를 다시 읽는 신호)
+  /// 두 사람의 확정 진행 상태가 바뀔 수 있는 문서(서로의 신청 2개, 두 사람의 확정 문서)를
+  /// 실시간으로 지켜보다가 하나라도 바뀌면 알린다. (쪽지 화면이 상태를 다시 읽는 신호)
   static Stream<void> watchPairChanges(String partnerId) {
     final myId = _requireStudentId();
     final refs = [
-      _likes.doc('${myId}_$partnerId'),
-      _likes.doc('${partnerId}_$myId'),
+      _likeRef(myId, partnerId),
+      _likeRef(partnerId, myId),
       _matches.doc(myId),
       _matches.doc(partnerId),
     ];
@@ -452,25 +454,28 @@ class UserStorageService {
     return controller.stream;
   }
 
+  /// 상대와의 수락 여부 + 확정 요청 상태 (쪽지 화면·신청 카드의 확정 버튼용)
   static Future<PairConfirmState> getPairConfirmState(String partnerId) async {
     final myId = _requireStudentId();
-    final mine = await _likes.doc('${myId}_$partnerId').get();
-    final theirs = await _likes.doc('${partnerId}_$myId').get();
+    final (mine, theirs) = await (
+      _likeRef(myId, partnerId).get(),
+      _likeRef(partnerId, myId).get(),
+    ).wait;
     return PairConfirmState(
       accepted: _hasAcceptedRequest(mine, theirs),
       requestedBy: _confirmRequester(mine, theirs),
     );
   }
 
-  // 최종 확정 1단계: 상대에게 확정을 요청한다 (상대가 승인해야 확정됨)
-  // 요청은 두 사람 사이의 신청(likes) 문서에 confirmRequestedBy로 기록한다.
+  /// 최종 확정 1단계: 상대에게 확정을 요청한다 (상대가 승인해야 확정됨)
+  /// 요청은 두 사람 사이의 신청(likes) 문서에 confirmRequestedBy로 기록한다.
   static Future<ConfirmRequestResult> requestConfirm({
     required String partnerId,
   }) async {
     await ensureApplicationOpen();
     final myId = _requireStudentId();
-    final myLikeRef = _likes.doc('${myId}_$partnerId');
-    final theirLikeRef = _likes.doc('${partnerId}_$myId');
+    final myLikeRef = _likeRef(myId, partnerId);
+    final theirLikeRef = _likeRef(partnerId, myId);
 
     return _db.runTransaction<ConfirmRequestResult>((tx) async {
       final myLike = await tx.get(myLikeRef);
@@ -499,14 +504,11 @@ class UserStorageService {
     });
   }
 
-  // 확정 요청 지우기: 요청한 사람의 '요청 취소' 또는 받은 사람의 '거절'
-  // (마감 후에도 가능)
+  /// 확정 요청 지우기: 요청한 사람의 '요청 취소' 또는 받은 사람의 '거절'
+  /// (마감 후에도 가능)
   static Future<void> clearConfirmRequest({required String partnerId}) async {
     final myId = _requireStudentId();
-    for (final ref in [
-      _likes.doc('${myId}_$partnerId'),
-      _likes.doc('${partnerId}_$myId'),
-    ]) {
+    for (final ref in [_likeRef(myId, partnerId), _likeRef(partnerId, myId)]) {
       final doc = await ref.get();
       if (!doc.exists || doc.data()?['confirmRequestedBy'] == null) continue;
       await ref.update({
@@ -520,7 +522,7 @@ class UserStorageService {
   // 쪽지 (chats)
   // ---------------------------------------------------------------------------
 
-  // 상대방과의 쪽지를 실시간으로 받아오기
+  /// 상대방과의 쪽지를 실시간으로 받아오기
   static Stream<List<ChatMessage>> watchChatMessages({
     required String myId,
     required String partnerId,
@@ -543,7 +545,7 @@ class UserStorageService {
         );
   }
 
-  // 쪽지 보내기 (system: true 이면 시스템 메시지로 보냄)
+  /// 쪽지 보내기 (system: true 이면 시스템 메시지로 보냄)
   static Future<void> sendChatMessage({
     required String myId,
     required String myName,
@@ -562,8 +564,8 @@ class UserStorageService {
     );
   }
 
-  // 두 사람의 쪽지방에 메시지 한 건을 저장한다 (학생 쪽지와 선생님 배정 안내 공용).
-  // 쪽지방 문서(members, lastMessage)도 함께 갱신한다. 로그인 확인은 부르는 쪽에서 한다.
+  /// 두 사람의 쪽지방에 메시지 한 건을 저장한다 (학생 쪽지와 선생님 배정 안내 공용).
+  /// 쪽지방 문서(members, lastMessage)도 함께 갱신한다. 로그인 확인은 부르는 쪽에서 한다.
   static Future<void> addChatMessage({
     required String idA,
     required String idB,
@@ -591,7 +593,7 @@ class UserStorageService {
   // 최종 매칭 확정 (matches)
   // ---------------------------------------------------------------------------
 
-  // 나와 확정된 룸메이트 (없으면 null)
+  /// 나와 확정된 룸메이트 (없으면 null)
   static Future<StudentRef?> getConfirmedPartner() async {
     final myId = currentStudentId;
     if (!isSignedIn || myId == null) return null;
@@ -604,22 +606,19 @@ class UserStorageService {
     );
   }
 
-  // Firestore의 whereIn은 한 번에 30개까지만 받을 수 있어서 나눠서 조회한다
+  /// Firestore의 whereIn은 한 번에 30개까지만 받을 수 있어서 나눠서 조회한다
   static const _whereInLimit = 30;
 
   static List<List<String>> _chunks(Iterable<String> ids) {
     final list = ids.toSet().where((id) => id.isNotEmpty).toList();
     return [
       for (var i = 0; i < list.length; i += _whereInLimit)
-        list.sublist(
-          i,
-          i + _whereInLimit > list.length ? list.length : i + _whereInLimit,
-        ),
+        list.sublist(i, math.min(i + _whereInLimit, list.length)),
     ];
   }
 
-  // 주어진 학번들의 프로필만 불러온다 (신청 현황처럼 몇 명만 필요할 때 전체 학생을 읽지 않도록).
-  // 이미 분석해 둔 GPS 체류 결과도 붙인다. 프로필이 없는 학번은 결과에 없다.
+  /// 주어진 학번들의 프로필만 불러온다 (신청 현황처럼 몇 명만 필요할 때 전체 학생을 읽지 않도록).
+  /// 이미 분석해 둔 GPS 체류 결과도 붙인다. 프로필이 없는 학번은 결과에 없다.
   static Future<Map<String, Roommate>> loadProfilesByIds(
     Iterable<String> studentIds,
   ) async {
@@ -628,29 +627,23 @@ class UserStorageService {
       for (final chunk in _chunks(studentIds))
         _users.where('student_id', whereIn: chunk).get(),
     ]);
-    final profiles = <Roommate>[];
-    for (final snap in snaps) {
-      for (final doc in snap.docs) {
-        try {
-          profiles.add(Roommate.fromJson(doc.data()));
-        } catch (_) {
-          // 필드가 빠진 문서는 건너뜀
-        }
-      }
-    }
+    final profiles = [
+      for (final snap in snaps)
+        for (final doc in snap.docs) ?_roommateOrNull(doc.data()),
+    ];
     final withStay = await DormStayService.withCachedStay(profiles);
     return {for (final r in withStay) r.studentId: r};
   }
 
-  // 해당 학번의 학생이 이미 누군가와 확정됐는지
+  /// 해당 학번의 학생이 이미 누군가와 확정됐는지
   static Future<bool> isStudentMatched(String studentId) async {
     _requireUid();
     return (await _matches.doc(studentId).get()).exists;
   }
 
-  // 확정된 두 사람이 얽힌 나머지 신청을 모두 'closed'로 바꾼다
-  // (두 사람끼리의 신청은 그대로 둠). 쿼리는 트랜잭션 안에서 쓸 수 없어서
-  // 확정 트랜잭션이 끝난 뒤 따로 실행한다.
+  /// 확정된 두 사람이 얽힌 나머지 신청을 모두 'closed'로 바꾼다
+  /// (두 사람끼리의 신청은 그대로 둠). 쿼리는 트랜잭션 안에서 쓸 수 없어서
+  /// 확정 트랜잭션이 끝난 뒤 따로 실행한다.
   static Future<void> closeOtherRequests(String idA, String idB) async {
     final pairDocIds = {'${idA}_$idB', '${idB}_$idA'};
     final snaps = await Future.wait([
@@ -678,7 +671,7 @@ class UserStorageService {
     if (updates > 0) await batch.commit();
   }
 
-  // 이미 룸메이트가 확정된 학생이면 예외를 던진다 (추천·신청 기능 차단용)
+  /// 이미 룸메이트가 확정된 학생이면 예외를 던진다 (추천·신청 기능 차단용)
   static Future<void> ensureNotMatched() async {
     final partner = await getConfirmedPartner();
     if (partner != null) {
@@ -706,23 +699,16 @@ class UserStorageService {
     final myId = profile.studentId;
     final myName = profile.name;
 
-    // 상대가 실제 가입한 사용자라면 uid를 함께 기록
-    final partnerUserSnap = await _users
-        .where('student_id', isEqualTo: partnerId)
-        .limit(1)
-        .get();
-    final partnerUid = partnerUserSnap.docs.isEmpty
-        ? null
-        : partnerUserSnap.docs.first.id;
-    // matches에는 실명을 남긴다 (선생님 화면과 확정 후 공개용. 신청 단계에서는 닉네임만 보임)
-    final partnerName = partnerUserSnap.docs.isEmpty
-        ? partnerId
-        : partnerUserSnap.docs.first.data()['name']?.toString() ?? partnerId;
+    // 상대의 uid와 실명도 함께 기록한다
+    // (matches에는 실명을 남긴다: 선생님 화면과 확정 후 공개용. 신청 단계에서는 닉네임만 보임)
+    final partnerDoc = await _userDocById(partnerId);
+    final partnerUid = partnerDoc?.id;
+    final partnerName = partnerDoc?.data()['name']?.toString() ?? partnerId;
 
     final myRef = _matches.doc(myId);
     final partnerRef = _matches.doc(partnerId);
-    final myLikeRef = _likes.doc('${myId}_$partnerId');
-    final theirLikeRef = _likes.doc('${partnerId}_$myId');
+    final myLikeRef = _likeRef(myId, partnerId);
+    final theirLikeRef = _likeRef(partnerId, myId);
 
     final result = await _db.runTransaction<ConfirmMatchResult>((tx) async {
       final mine = await tx.get(myRef);
@@ -747,29 +733,26 @@ class UserStorageService {
         return ConfirmMatchResult.partnerAlreadyMatched;
       }
 
+      // 두 사람 모두에게 같은 모양의 확정 문서를 남긴다
       final now = FieldValue.serverTimestamp();
-      tx.set(myRef, {
-        'studentId': myId,
-        'name': myName,
-        'uid': uid,
-        'partnerId': partnerId,
-        'partnerName': partnerName,
-        'partnerUid': partnerUid,
+      Map<String, dynamic> matchDoc(
+        (String id, String name, String? uid) me,
+        (String id, String name, String? uid) partner,
+      ) => {
+        'studentId': me.$1,
+        'name': me.$2,
+        'uid': me.$3,
+        'partnerId': partner.$1,
+        'partnerName': partner.$2,
+        'partnerUid': partner.$3,
         'requestedBy': partnerId, // 1단계: 확정을 요청한 사람
         'confirmedBy': myId, // 2단계: 승인한 사람
         'confirmedAt': now,
-      });
-      tx.set(partnerRef, {
-        'studentId': partnerId,
-        'name': partnerName,
-        'uid': partnerUid,
-        'partnerId': myId,
-        'partnerName': myName,
-        'partnerUid': uid,
-        'requestedBy': partnerId,
-        'confirmedBy': myId,
-        'confirmedAt': now,
-      });
+      };
+      final meInfo = (myId, myName, uid);
+      final partnerInfo = (partnerId, partnerName, partnerUid);
+      tx.set(myRef, matchDoc(meInfo, partnerInfo));
+      tx.set(partnerRef, matchDoc(partnerInfo, meInfo));
       return ConfirmMatchResult.success;
     });
 
@@ -789,8 +772,8 @@ class UserStorageService {
   // 추천 후보
   // ---------------------------------------------------------------------------
 
-  // 룸메이트 후보 불러오기: Firestore에 가입한 학생 전부 (학번 기준 중복 제거).
-  // 확정된 학생과 '알아서 매칭해 주세요'(기숙사 자동 매칭)를 고른 학생은 뺀다
+  /// 룸메이트 후보 불러오기: Firestore에 가입한 학생 전부 (학번 기준 중복 제거).
+  /// 확정된 학생과 '알아서 매칭해 주세요'(기숙사 자동 매칭)를 고른 학생은 뺀다
   static Future<List<Roommate>> loadAllCandidates() async {
     _requireUid();
 
@@ -800,13 +783,10 @@ class UserStorageService {
       if (doc.data()['matching_preference'] == MatchingPreference.auto) {
         continue;
       }
-      final Roommate candidate;
-      try {
-        candidate = Roommate.fromJson(doc.data());
-      } catch (_) {
-        continue; // 학번 등 필드가 빠진 문서(예전 익명 사용자 포함)는 건너뜀
-      }
-      if (candidate.studentId.isNotEmpty && candidate.name.isNotEmpty) {
+      final candidate = _roommateOrNull(doc.data()); // 필드가 빠진 문서는 건너뜀
+      if (candidate != null &&
+          candidate.studentId.isNotEmpty &&
+          candidate.name.isNotEmpty) {
         byId.putIfAbsent(candidate.studentId, () => candidate);
       }
     }

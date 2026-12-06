@@ -1,13 +1,11 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/student/confirm_flow.dart';
 import 'package:dorm_mate/screens/student/request_actions.dart';
-import 'package:dorm_mate/screens/student/student_profile_sheet.dart';
 import 'package:dorm_mate/screens/student/roommate_chat_screen.dart';
+import 'package:dorm_mate/screens/student/student_profile_sheet.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
@@ -53,6 +51,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     _loadAllStatus();
   }
 
+  /// 내 프로필, 신청 기간, 보낸·받은 신청, 확정 상대와 카드에 보일 학생 프로필을 불러온다
   Future<void> _loadAllStatus() async {
     setState(() {
       _loading = true;
@@ -70,16 +69,12 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
       }
 
       // 서로 상관없는 조회는 동시에 한다
-      final results = await Future.wait<Object?>([
+      final (period, sent, matchedPartner, received) = await (
         UserStorageService.getApplicationPeriod(),
         UserStorageService.getSentRequests(),
         UserStorageService.getConfirmedPartner(),
         UserStorageService.getReceivedRequests(),
-      ]);
-      final period = results[0] as ApplicationPeriod;
-      final sent = results[1] as List<RoommateRequest>;
-      final matchedPartner = results[2] as StudentRef?;
-      final received = results[3] as List<RoommateRequest>;
+      ).wait;
 
       // 카드에 보여줄 학생(보낸·받은 신청 상대, 확정된 상대)의 프로필만 불러온다
       final profileMap = await UserStorageService.loadProfilesByIds([
@@ -213,7 +208,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     }
   }
 
-  void _openChatWith(String partnerId, String partnerName) async {
+  Future<void> _openChatWith(String partnerId, String partnerName) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => RoommateChatScreen(
@@ -227,7 +222,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     await _loadAllStatus();
   }
 
-  // 학생 프로필을 모달로 보여준다 (신청 카드를 눌렀을 때)
+  /// 학생 프로필을 모달로 보여준다 (신청 카드를 눌렀을 때)
   void _openProfile(String studentId) {
     final student = _candidateProfiles[studentId];
     if (student == null) {
@@ -237,7 +232,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     showStudentProfileSheet(context, student);
   }
 
-  // 프로필을 등록하지 않은 상태로 들어온 경우
+  /// 프로필을 등록하지 않은 상태로 들어온 경우
   Widget _buildNoProfileView() {
     return Center(
       child: Padding(
@@ -487,7 +482,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
         children: [
           Row(
             children: [
-              _Avatar(name: sender),
+              InitialAvatar(name: sender, radius: 16, fontSize: 13),
               const SizedBox(width: 8),
               // 닉네임이 길어도 오른쪽 상태 배지와 겹치지 않게 남는 폭만 쓴다
               Expanded(
@@ -596,30 +591,38 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     // 마감 후에는 이미 있는 요청의 취소·거절만 가능
     final canConfirm =
         isAccepted && !_isMatched && (!_closed || requestedBy != null);
+    // 아직 상대가 답하지 않았고 신청을 바꿀 수 있는 상태
+    final waitingForAnswer =
+        !isAccepted &&
+        !isRejected &&
+        !isClosedRequest &&
+        !_isMatched &&
+        !_closed;
     final confirmLabel = isThisPartnerConfirmed
         ? '확정 완료'
         : canConfirm
         ? confirmButtonLabel(myId: _myId, requestedBy: requestedBy)
-        : (!isAccepted &&
-              !isRejected &&
-              !isClosedRequest &&
-              !_isMatched &&
-              !_closed)
+        : waitingForAnswer
         ? '수락 대기'
         : '확정 불가';
-    final statusText = isThisPartnerConfirmed
-        ? '최종 룸메이트 확정 완료'
-        : isClosedRequest
-        ? (_isMatched ? '내 룸메이트가 확정되어 종료된 신청이에요' : '상대방이 다른 학생과 룸메이트가 확정됐어요')
-        : isRejected
-        ? '상대방이 신청을 거절했습니다'
-        : isAccepted
-        ? (requestedBy == null
-              ? '상대방이 수락했어요'
-              : requestedBy == _myId
-              ? '상대방의 확정 승인을 기다리는 중이에요'
-              : '상대방이 확정을 요청했어요')
-        : '상대방의 수락을 기다리는 중이에요';
+    final String statusText;
+    if (isThisPartnerConfirmed) {
+      statusText = '최종 룸메이트 확정 완료';
+    } else if (isClosedRequest) {
+      statusText = _isMatched
+          ? '내 룸메이트가 확정되어 종료된 신청이에요'
+          : '상대방이 다른 학생과 룸메이트가 확정됐어요';
+    } else if (isRejected) {
+      statusText = '상대방이 신청을 거절했습니다';
+    } else if (!isAccepted) {
+      statusText = '상대방의 수락을 기다리는 중이에요';
+    } else if (requestedBy == null) {
+      statusText = '상대방이 수락했어요';
+    } else {
+      statusText = requestedBy == _myId
+          ? '상대방의 확정 승인을 기다리는 중이에요'
+          : '상대방이 확정을 요청했어요';
+    }
 
     return _RequestCard(
       highlighted: isThisPartnerConfirmed,
@@ -629,7 +632,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
         children: [
           Row(
             children: [
-              _Avatar(name: name),
+              InitialAvatar(name: name, radius: 16, fontSize: 13),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -746,29 +749,6 @@ class _RequestCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(padding: const EdgeInsets.all(14), child: child),
-        ),
-      ),
-    );
-  }
-}
-
-/// 학생 이름 첫 글자 원
-class _Avatar extends StatelessWidget {
-  final String name;
-
-  const _Avatar({required this.name});
-
-  @override
-  Widget build(BuildContext context) {
-    return CircleAvatar(
-      radius: 16,
-      backgroundColor: AppColors.lightBlue,
-      child: Text(
-        name.isNotEmpty ? name[0] : '?',
-        style: const TextStyle(
-          fontSize: 13,
-          color: AppColors.blue,
-          fontWeight: FontWeight.w800,
         ),
       ),
     );

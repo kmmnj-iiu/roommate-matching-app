@@ -1,3 +1,4 @@
+/// 매칭에 쓰는 학생 한 명의 정보 (불변). 체류 분석 결과는 [withStay] 복사본으로 붙인다
 class Roommate {
   /// 운영 중인 기숙사 동. 지금은 101동 하나뿐이다 (시연 학생·GPS 데이터 모두 101동).
   /// 동을 늘리려면 여기에 추가하면 프로필 화면에 선택지가 생긴다.
@@ -5,7 +6,7 @@ class Roommate {
 
   final String studentId; // 학번 (고유 ID: 신청·쪽지·확정 모두 이 값으로 연결)
   final String name; // 실명 (선생님 화면과 확정 후에만 보인다)
-  final String nickname; // 학생끼리 보는 이름 (첫 로그인 때 정함)
+  final String nickname; // 학생끼리 보는 이름 (학교 명단 데이터로 정해짐)
 
   /// 학생 화면에서 다른 학생을 부르는 이름 (실명·학번 대신 닉네임)
   String get displayName => displayNameOf(nickname);

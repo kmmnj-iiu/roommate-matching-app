@@ -14,11 +14,11 @@ bool isNoClass(String value) => value == noClassText;
 const weekdayShort = ['월', '화', '수', '목', '금', '토', '일'];
 const weekdayLong = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
 
-String twoDigits(int n) => n.toString().padLeft(2, '0');
+String _twoDigits(int n) => n.toString().padLeft(2, '0');
 
 /// 시·분 → "HH:MM"
 String formatHhmm(int hour, int minute) =>
-    '${twoDigits(hour)}:${twoDigits(minute)}';
+    '${_twoDigits(hour)}:${_twoDigits(minute)}';
 
 /// "HH:MM" → [시, 분]. 형식이 틀리면 null
 List<int>? parseHhmm(String value) {
@@ -30,16 +30,6 @@ List<int>? parseHhmm(String value) {
   return [h % 24, m];
 }
 
-/// "HH:MM" → 정오(12:00) 이후 기준 분. 자정을 넘긴 시각은 다음 날로 센다
-/// (예: 23:30 → 1410, 00:30 → 1470). 취침 시각처럼 자정을 넘길 수 있는 시각을 비교할 때 쓴다.
-/// 형식이 틀리면 null
-int? minutesFromNoon(String value) {
-  final p = parseHhmm(value);
-  if (p == null) return null;
-  final h = p[0] < 12 ? p[0] + 24 : p[0];
-  return h * 60 + p[1];
-}
-
 // ---------------------------------------------------------------- 화면 표기 (나와 상대를 같은 말로)
 
 /// 방 안 식사·통화: 'O'·'X'·'상관없음' → 허용·비허용·상관없음
@@ -48,6 +38,9 @@ String roomOptionLabel(String value) => switch (value) {
   'X' => '비허용',
   _ => '상관없음',
 };
+
+/// 흡연 여부: 'O' → 흡연, 그 밖 → 비흡연
+String smokingLabel(String value) => value == 'O' ? '흡연' : '비흡연';
 
 /// 잠귀 예민: 'O' → 예민함, 그 밖 → 무던함
 String lightSleeperLabel(String value) => value == 'O' ? '예민함' : '무던함';

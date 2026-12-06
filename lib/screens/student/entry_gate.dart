@@ -9,7 +9,8 @@ import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
-/// 학생 선택 시 로그인 여부 → 닉네임 → 내 정보 등록 여부 → 매칭 확정 여부를 판별하여 화면을 분기하는 게이트
+/// 학생 모드 입구: 로그인 여부 → 내 정보 등록 여부 → 매칭 확정 여부를 확인해
+/// 로그인 / 환영(등록) / 추천 대시보드 / 확정 후 홈 중 하나를 보여준다
 class EntryGate extends StatefulWidget {
   const EntryGate({super.key});
 
@@ -18,6 +19,8 @@ class EntryGate extends StatefulWidget {
 }
 
 class _EntryGateState extends State<EntryGate> {
+  static const _timeout = Duration(seconds: 20);
+
   bool _signedIn = false;
   RegisteredUserProfile? _savedUser;
   StudentRef? _confirmedPartner; // 최종 확정된 룸메이트 (있으면 추천 기능 차단)
@@ -51,14 +54,10 @@ class _EntryGateState extends State<EntryGate> {
     }
 
     try {
-      final user = await UserStorageService.getMyProfile().timeout(
-        const Duration(seconds: 20),
-      );
+      final user = await UserStorageService.getMyProfile().timeout(_timeout);
       final partner = user == null
           ? null
-          : await UserStorageService.getConfirmedPartner().timeout(
-              const Duration(seconds: 20),
-            );
+          : await UserStorageService.getConfirmedPartner().timeout(_timeout);
       if (!mounted) return;
       setState(() {
         _signedIn = true;
@@ -122,7 +121,7 @@ class _EntryGateState extends State<EntryGate> {
         myId: _savedUser!.studentId,
         myName: _savedUser!.name,
         partner: _confirmedPartner!,
-        onReturnFromStatus: () => _checkRegistration(silent: true),
+        onReturnFromStatus: _recheckSilently,
         onSignedOut: _signOut,
       );
     }
@@ -130,13 +129,15 @@ class _EntryGateState extends State<EntryGate> {
     return RecommendationDashboardScreen(
       user: _savedUser!,
       // 신청 현황에서 확정이 끝났을 수 있으니 돌아오면 상태를 다시 확인한다
-      onReturnFromStatus: () => _checkRegistration(silent: true),
+      onReturnFromStatus: _recheckSilently,
       onProfileUpdated: (updated) {
         setState(() => _savedUser = updated);
       },
       onSignedOut: _signOut,
     );
   }
+
+  Future<void> _recheckSilently() => _checkRegistration(silent: true);
 
   Future<void> _signOut() async {
     try {

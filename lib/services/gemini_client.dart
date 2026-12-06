@@ -6,8 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:http/io_client.dart';
 
-import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/config.dart';
+import 'package:dorm_mate/services/error_messages.dart';
 
 /// Gemini REST API 통신 (모델 찾기, 429·하루 한도·503 처리, JSON 응답 파싱).
 /// 학생 추천, 선생님 일괄 매칭, GPS 체류 분석이 모두 [GeminiClient.generateJson]을 쓴다.
@@ -52,34 +52,45 @@ class GeminiClient {
 
     final models = (jsonDecode(res.body)['models'] as List);
     final valid = models
-        .where((m) {
-          final name = m['name'].toString().toLowerCase();
-          final methods = (m['supportedGenerationMethods'] as List);
-          return methods.contains('generateContent') &&
-              (name.contains('gemini') || name.contains('gemma')) &&
-              !name.contains('image') &&
-              !name.contains('audio') &&
-              !name.contains('tts') &&
-              !name.contains('embedding') &&
-              !name.contains('vision');
-        })
+        .where(
+          (m) =>
+              (m['supportedGenerationMethods'] as List).contains(
+                'generateContent',
+              ) &&
+              _isTextModel(m['name'].toString().toLowerCase()),
+        )
         .map((m) => m['name'].toString().replaceFirst('models/', ''))
         .toList()
         .reversed
         .toList();
 
-    valid.sort((a, b) {
-      int rank(String s) {
-        if (s.contains('flash')) return 0;
-        if (s.contains('pro')) return 1;
-        return 2;
-      }
-
-      return rank(a).compareTo(rank(b));
-    });
+    // flash(빠르고 한도가 넉넉함) → pro → 그 밖 순서로 시도한다
+    int rank(String s) => s.contains('flash')
+        ? 0
+        : s.contains('pro')
+        ? 1
+        : 2;
+    valid.sort((a, b) => rank(a).compareTo(rank(b)));
 
     _availableModels = valid;
     return valid;
+  }
+
+  /// 글만 주고받는 Gemini/Gemma 모델인지 (이미지·음성·임베딩 모델 제외)
+  static bool _isTextModel(String name) =>
+      (name.contains('gemini') || name.contains('gemma')) &&
+      !['image', 'audio', 'tts', 'embedding', 'vision'].any(name.contains);
+
+  /// 성공 응답 본문에서 모델이 쓴 글을 꺼내 JSON으로 읽는다 (```json 코드 블록 표시는 벗긴다)
+  static dynamic _jsonFromResponse(String body) {
+    final parts = jsonDecode(body)['candidates'][0]['content']['parts'] as List;
+    final text = parts
+        .firstWhere((p) => p['text'] != null)['text']
+        .toString()
+        .trim()
+        .replaceAll(RegExp(r'^```(json)?\s*'), '')
+        .replaceAll(RegExp(r'\s*```$'), '');
+    return jsonDecode(text);
   }
 
   /// 프롬프트를 Gemini에 보내 JSON 응답을 받고 [parse]로 변환한다.
@@ -159,18 +170,7 @@ class GeminiClient {
                 .timeout(timeout);
 
             if (res.statusCode == 200) {
-              final data = jsonDecode(res.body);
-              final parts = data['candidates'][0]['content']['parts'] as List;
-              final textPart = parts.firstWhere((p) => p['text'] != null);
-              String rawText = textPart['text'].toString().trim();
-
-              if (rawText.startsWith('```')) {
-                rawText = rawText
-                    .replaceAll(RegExp(r'^```(json)?\s*'), '')
-                    .replaceAll(RegExp(r'\s*```$'), '');
-              }
-
-              return parse(jsonDecode(rawText));
+              return parse(_jsonFromResponse(res.body));
             }
 
             final err = _ApiError.from(res.body);

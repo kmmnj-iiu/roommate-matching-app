@@ -23,19 +23,30 @@ import urllib.request
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 STUDENTS = os.path.join(os.path.dirname(__file__), 'demo_students.json')
 EMAIL_DOMAIN = 'student.roomfit.app'
+# 앱의 habitItems(lib/models/profile_constants.dart)와 같은 순서여야 한다
 HABIT_ITEMS = ['잠귀 예민도', '코골이 여부', '청소 빈도', '방 안 식사', '방 안 통화', '음주 빈도']
 WEEKDAYS = ['월', '화', '수', '목', '금']
 
 
+def read_text(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
+
+
+def load_students():
+    return json.loads(read_text(STUDENTS))
+
+
 def firebase_config():
-    text = open(os.path.join(ROOT, 'lib', 'config', 'firebase_config.dart'), encoding='utf-8').read()
+    text = read_text(os.path.join(ROOT, 'lib', 'config', 'firebase_config.dart'))
     api_key = re.search(r"apiKey:\s*'([^']+)'", text).group(1)
     project = re.search(r"projectId:\s*'([^']+)'", text).group(1)
     return api_key, project
 
 
 API_KEY, PROJECT = firebase_config()
-FIRESTORE = f'https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents'
+FIRESTORE_API = 'https://firestore.googleapis.com/v1'
+FIRESTORE = f'{FIRESTORE_API}/projects/{PROJECT}/databases/(default)/documents'
 
 
 def request(method, url, body=None, token=None):
@@ -57,17 +68,19 @@ def request(method, url, body=None, token=None):
 AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts'
 
 
+def auth_body(student_id, password):
+    return {'email': f'{student_id}@{EMAIL_DOMAIN}', 'password': password, 'returnSecureToken': True}
+
+
 def sign_in(student_id, password):
-    body = {'email': f'{student_id}@{EMAIL_DOMAIN}', 'password': password, 'returnSecureToken': True}
-    res = request('POST', f'{AUTH}:signInWithPassword?key={API_KEY}', body)
+    res = request('POST', f'{AUTH}:signInWithPassword?key={API_KEY}', auth_body(student_id, password))
     return res['idToken'], res['localId']
 
 
 def sign_up_or_in(student_id, birth):
     """비밀번호를 생년월일로 해서 가입하거나, 이미 있으면 로그인한다. (idToken, uid, 새로 만들었는지)"""
-    body = {'email': f'{student_id}@{EMAIL_DOMAIN}', 'password': birth, 'returnSecureToken': True}
     try:
-        res = request('POST', f'{AUTH}:signUp?key={API_KEY}', body)
+        res = request('POST', f'{AUTH}:signUp?key={API_KEY}', auth_body(student_id, birth))
         return res['idToken'], res['localId'], True
     except RuntimeError as e:
         if 'EMAIL_EXISTS' not in str(e):
@@ -127,7 +140,7 @@ def write_profile(student, uid, token, rng):
 
 
 def create():
-    students = json.load(open(STUDENTS, encoding='utf-8'))
+    students = load_students()
     rng = random.Random(20261)
     made = existed = 0
     for i, s in enumerate(students, 1):
@@ -152,35 +165,40 @@ def list_docs(collection, token):
             return docs
 
 
-def field(doc, name):
-    v = doc.get('fields', {}).get(name, {})
-    return v.get('stringValue')
+def string_field(doc, name):
+    return doc.get('fields', {}).get(name, {}).get('stringValue')
+
+
+def doc_id(doc):
+    return doc['name'].rsplit('/', 1)[-1]
+
+
+def delete_doc(doc, token):
+    # doc['name'] 은 'projects/.../documents/컬렉션/문서' 전체 경로
+    request('DELETE', f"{FIRESTORE_API}/{doc['name']}", token=token)
 
 
 def reset():
-    students = json.load(open(STUDENTS, encoding='utf-8'))
+    students = load_students()
     ids = {s['student_id'] for s in students}
-
-    def is_demo(sid):
-        return sid in ids
 
     token, _ = sign_in(students[0]['student_id'], students[0]['birth'])
     deleted = {'matches': 0, 'likes': 0, 'chats': 0}
 
     for doc in list_docs('matches', token):
-        if is_demo(doc['name'].rsplit('/', 1)[-1]):
-            request('DELETE', f"https://firestore.googleapis.com/v1/{doc['name']}", token=token)
+        if doc_id(doc) in ids:
+            delete_doc(doc, token)
             deleted['matches'] += 1
     for doc in list_docs('likes', token):
-        if is_demo(field(doc, 'fromId')) or is_demo(field(doc, 'toId')):
-            request('DELETE', f"https://firestore.googleapis.com/v1/{doc['name']}", token=token)
+        if string_field(doc, 'fromId') in ids or string_field(doc, 'toId') in ids:
+            delete_doc(doc, token)
             deleted['likes'] += 1
     for doc in list_docs('chats', token):
-        chat_id = doc['name'].rsplit('/', 1)[-1]
-        if any(is_demo(part) for part in chat_id.split('__')):
+        chat_id = doc_id(doc)
+        if any(part in ids for part in chat_id.split('__')):
             for msg in list_docs(f'chats/{chat_id}/messages', token):
-                request('DELETE', f"https://firestore.googleapis.com/v1/{msg['name']}", token=token)
-            request('DELETE', f"https://firestore.googleapis.com/v1/{doc['name']}", token=token)
+                delete_doc(msg, token)
+            delete_doc(doc, token)
             deleted['chats'] += 1
     print(f"지운 기록: 확정 {deleted['matches']}건, 신청 {deleted['likes']}건, 쪽지방 {deleted['chats']}개")
 

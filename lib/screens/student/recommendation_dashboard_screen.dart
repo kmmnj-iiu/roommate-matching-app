@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'package:dorm_mate/models/profile_constants.dart';
+import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/student/profile_register_screen.dart';
 import 'package:dorm_mate/screens/student/result_screen.dart';
 import 'package:dorm_mate/screens/student/roommate_status_screen.dart';
-import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/services/ai_matching_service.dart';
 import 'package:dorm_mate/services/dorm_stay_service.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 import 'package:dorm_mate/ui/profile_widgets.dart';
-import 'package:dorm_mate/models/profile_constants.dart';
 
 /// 3. 등록 완료 학생 사용자가 바로 만나는 AI 룸메이트 추천 홈 화면
 class RecommendationDashboardScreen extends StatefulWidget {
@@ -48,16 +48,26 @@ class _RecommendationDashboardScreenState
 
   bool get _applicationClosed => _period != null && !_period!.isOpen;
 
+  /// '알아서 매칭해 주세요'를 고른 상태 (직접 추천받기 버튼을 막는다)
+  bool get _wantsAuto => _preference == MatchingPreference.auto;
+
+  void _showSnack(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
   @override
   void initState() {
     super.initState();
     _loadMatchingStatus();
   }
 
+  /// 신청 기간·매칭 방식·쪽지 배지·내 체류 분석 결과를 불러온다
   Future<void> _loadMatchingStatus() async {
     try {
-      final period = await UserStorageService.getApplicationPeriod();
-      final preference = await UserStorageService.getMatchingPreference();
+      final (period, preference) = await (
+        UserStorageService.getApplicationPeriod(),
+        UserStorageService.getMatchingPreference(),
+      ).wait;
       if (!mounted) return;
       setState(() {
         _period = period;
@@ -71,7 +81,7 @@ class _RecommendationDashboardScreenState
     }
   }
 
-  // 체류는 GPS 기록을 AI가 분석한 값이라 저장된 결과만 읽는다 (여기서는 AI를 부르지 않음)
+  /// 체류는 GPS 기록을 AI가 분석한 값이라 저장된 결과만 읽는다 (여기서는 AI를 부르지 않음)
   Future<void> _loadMyStay() async {
     final me = (await DormStayService.withCachedStay([
       widget.user.toRoommate(),
@@ -85,7 +95,7 @@ class _RecommendationDashboardScreenState
     );
   }
 
-  // 배지 숫자만 못 불러온 것은 화면에 오류로 보여줄 정도가 아니라서 로그만 남긴다
+  /// 배지 숫자만 못 불러온 것은 화면에 오류로 보여줄 정도가 아니라서 로그만 남긴다
   Future<void> _loadActionCount() async {
     try {
       final count = await UserStorageService.countActionNeeded();
@@ -102,22 +112,14 @@ class _RecommendationDashboardScreenState
       await UserStorageService.setMatchingPreference(preference);
       if (!mounted) return;
       setState(() => _preference = preference);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              preference == MatchingPreference.auto
-                  ? '자동 매칭 희망으로 바꿨어요. 마감 후 기숙사에서 룸메이트를 배정해 드려요.'
-                  : '직접 선택으로 바꿨어요. 추천을 보고 마음에 드는 학생에게 신청해 보세요.',
-            ),
-          ),
-        );
+      _showSnack(
+        preference == MatchingPreference.auto
+            ? '자동 매칭 희망으로 바꿨어요. 마감 후 기숙사에서 룸메이트를 배정해 드려요.'
+            : '직접 선택으로 바꿨어요. 추천을 보고 마음에 드는 학생에게 신청해 보세요.',
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      _showSnack(friendlyError(e));
       await _loadMatchingStatus(); // 마감 등으로 실패했으면 최신 상태로 다시 표시
     } finally {
       if (mounted) setState(() => _savingPreference = false);
@@ -156,7 +158,7 @@ class _RecommendationDashboardScreenState
       if (response.recommendations.isEmpty) {
         setState(() {
           _error =
-              '아직 ${u.dorm} · ${u.smoking == 'O' ? '흡연' : '비흡연'} 조건이 같은 다른 학생이 등록하지 않았어요. '
+              '아직 ${u.dorm} · ${smokingLabel(u.smoking)} 조건이 같은 다른 학생이 등록하지 않았어요. '
               '다른 학생이 프로필을 등록하면 다시 추천받아 보세요.';
         });
         return;
@@ -176,7 +178,7 @@ class _RecommendationDashboardScreenState
     }
   }
 
-  // 매칭 방식 선택 + 신청 마감일 패널
+  /// 매칭 방식 선택 + 신청 마감일 패널
   Widget _buildMatchingStatusPanel() {
     final period = _period;
     final dDay = period?.dDayText ?? '';
@@ -259,9 +261,6 @@ class _RecommendationDashboardScreenState
     );
   }
 
-  /// '알아서 매칭해 주세요'를 고른 상태 (직접 추천받기 버튼을 막는다)
-  bool get _wantsAuto => _preference == MatchingPreference.auto;
-
   @override
   Widget build(BuildContext context) {
     final u = widget.user;
@@ -288,16 +287,7 @@ class _RecommendationDashboardScreenState
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: _loading ? null : widget.onSignedOut,
-            child: const Text(
-              '로그아웃',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
+          SignOutButton(onPressed: _loading ? null : widget.onSignedOut),
           const SizedBox(width: 8),
         ],
       ),
@@ -350,57 +340,42 @@ class _RecommendationDashboardScreenState
           ],
         ),
       ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
+      bottomNavigationBar: BottomBar(
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(54),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
-            onPressed: (_loading || _applicationClosed || _wantsAuto)
-                ? null
-                : _runAiMatching,
-            child: _loading
-                ? const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
-                        ),
-                      ),
-                      SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          'AI가 룸메이트를 분석하고 있어요...',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ],
-                  )
-                : Text(
-                    _applicationClosed
-                        ? '신청 기간이 끝났어요'
-                        : _wantsAuto
-                        ? '자동 매칭을 신청해서 추천은 쉬고 있어요'
-                        : '내 조건으로 바로 AI 룸메이트 추천받기',
-                  ),
+            textStyle: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
           ),
+          onPressed: (_loading || _applicationClosed || _wantsAuto)
+              ? null
+              : _runAiMatching,
+          child: _loading
+              ? const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ButtonSpinner(),
+                    SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'AI가 룸메이트를 분석하고 있어요...',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                )
+              : Text(
+                  _applicationClosed
+                      ? '신청 기간이 끝났어요'
+                      : _wantsAuto
+                      ? '자동 매칭을 신청해서 추천은 쉬고 있어요'
+                      : '내 조건으로 바로 AI 룸메이트 추천받기',
+                ),
         ),
       ),
     );
@@ -427,7 +402,7 @@ class _MyProfileCard extends StatelessWidget {
       header: ProfileHeaderRow(
         name: profile.displayName,
         avatarRadius: 24,
-        pills: [profile.dorm, profile.smoking == 'O' ? '흡연' : '비흡연'],
+        pills: [profile.dorm, smokingLabel(profile.smoking)],
         trailing: IconButton(
           tooltip: '내 정보 수정',
           onPressed: onEdit,
@@ -441,11 +416,7 @@ class _MyProfileCard extends StatelessWidget {
           const SizedBox(height: 10),
           PatternTiles(student: me, stayText: stayText ?? 'GPS 자동 분석'),
           const SizedBox(height: 10),
-          WeekdayClassRow(
-            classes: [
-              for (final v in profile.dailyFirstClasses) firstClassLabel(v),
-            ],
-          ),
+          WeekdayClassRow(classes: profile.dailyFirstClassLabels),
           const SizedBox(height: 16),
           const SectionTitle('생활습관'),
           const SizedBox(height: 10),

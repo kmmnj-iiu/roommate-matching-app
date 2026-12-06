@@ -8,6 +8,8 @@ import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
+/// 두 학생의 쪽지 화면. 오른쪽 위 버튼으로 최종 확정 요청·취소·승인을 하고,
+/// 상대의 확정 진행 상태가 바뀌면 바로 반영한다
 class RoommateChatScreen extends StatefulWidget {
   final String myId;
   final String myName;
@@ -37,13 +39,53 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
   String? _requestedBy; // 최종 확정을 요청한 학번 (2단계 확정)
   bool _partnerMatchedElsewhere = false; // 상대가 다른 학생과 이미 확정됐는지
 
-  bool get _matched => _confirmedPartner != null;
-  bool get _closed => _period != null && !_period!.isOpen;
-
   // 상대가 확정을 요청·승인·거절하면 바로 화면에 반영하기 위한 구독
   StreamSubscription<void>? _pairSub;
   Timer? _reloadDebounce;
   bool _sending = false; // 쪽지 전송 중 (중복 전송 방지)
+
+  bool get _matched => _confirmedPartner != null;
+  bool get _closed => _period != null && !_period!.isOpen;
+  bool get _isThisPartnerConfirmed => _confirmedPartner?.id == widget.partnerId;
+
+  /// 확정 버튼 대신 보여줄 상태 칩 문구. null이면 확정 버튼을 보여준다
+  String? get _statusChipText {
+    if (_matched) return _isThisPartnerConfirmed ? '매칭 확정됨' : '다른 룸메 확정됨';
+    if (_partnerMatchedElsewhere) return '상대 확정됨';
+    if (_closed && _requestedBy == null) return '신청 마감';
+    if (!_accepted) return _closed ? '신청 마감' : '수락 대기';
+    return null;
+  }
+
+  /// 대화 위 파란 안내 띠 문구 (지금 할 수 있는 일)
+  String get _guideText {
+    final partner = widget.partnerName;
+    if (_matched) {
+      return _isThisPartnerConfirmed
+          ? '✅ $partner님과 최종 룸메이트로 확정되었습니다.'
+          : '🔒 이미 ${_confirmedPartner?.name}님과 룸메이트가 확정되어 추가 확정은 불가합니다.';
+    }
+    if (_partnerMatchedElsewhere) {
+      return '🔒 $partner님은 이미 다른 학생과 룸메이트가 확정됐어요. 이전 쪽지는 계속 볼 수 있어요.';
+    }
+    if (_closed && _requestedBy == null) {
+      return '⏰ 신청 기간이 끝나 룸메이트 확정은 할 수 없어요. 쪽지는 계속 주고받을 수 있어요.';
+    }
+    if (!_accepted) {
+      return '💬 신청이 수락되면 확정 요청을 보낼 수 있어요. 그 전에도 쪽지로 생활 패턴을 이야기해 보세요.';
+    }
+    if (_requestedBy == widget.myId) {
+      return '⏳ 확정 요청을 보냈어요. $partner님이 승인하면 최종 룸메이트로 확정돼요.';
+    }
+    if (_requestedBy == widget.partnerId) {
+      return '📩 $partner님이 최종 확정을 요청했어요. 우측 상단 [확정 승인]에서 승인하거나 거절할 수 있어요.';
+    }
+    return '💡 대화로 생활 패턴을 확인한 뒤, 우측 상단 [확정 요청]을 보내세요. 상대가 승인하면 최종 확정돼요.';
+  }
+
+  void _showSnack(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
 
   // 두 사람의 쪽지를 실시간으로 구독한다 (불러오기 실패 후 '다시 시도'에서도 사용)
   Stream<List<ChatMessage>> _watchMessages() =>
@@ -69,16 +111,15 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
     _reloadDebounce = Timer(const Duration(milliseconds: 300), _loadMatchState);
   }
 
+  /// 확정 상태(내 확정 상대, 신청 기간, 두 사람의 수락·확정 요청, 상대의 확정 여부)를 다시 읽는다
   Future<void> _loadMatchState() async {
     try {
-      final confirmed = await UserStorageService.getConfirmedPartner();
-      final period = await UserStorageService.getApplicationPeriod();
-      final pair = await UserStorageService.getPairConfirmState(
-        widget.partnerId,
-      );
-      final partnerMatched = await UserStorageService.isStudentMatched(
-        widget.partnerId,
-      );
+      final (confirmed, period, pair, partnerMatched) = await (
+        UserStorageService.getConfirmedPartner(),
+        UserStorageService.getApplicationPeriod(),
+        UserStorageService.getPairConfirmState(widget.partnerId),
+        UserStorageService.isStudentMatched(widget.partnerId),
+      ).wait;
       if (!mounted) return;
       setState(() {
         _confirmedPartner = confirmed;
@@ -126,27 +167,13 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
       // 오프라인이면 Firestore가 실패 대신 대기하므로, 15초가 지나면 안내만 하고 글은 남겨 둔다
       // (연결이 돌아오면 늦게 전송될 수 있음)
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              '전송이 확인되지 않았어요. 연결이 돌아오면 늦게 전송될 수 있으니, 잠시 뒤 대화에 나타나지 않으면 다시 보내 주세요.',
-            ),
-          ),
-        );
+      _showSnack(
+        '전송이 확인되지 않았어요. 연결이 돌아오면 늦게 전송될 수 있으니, 잠시 뒤 대화에 나타나지 않으면 다시 보내 주세요.',
+      );
     } catch (e) {
       debugPrint('쪽지 전송 실패: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              '쪽지를 보내지 못했어요. 인터넷 연결을 확인한 뒤 다시 보내 주세요. (쓴 글은 그대로 남아 있어요)',
-            ),
-          ),
-        );
+      _showSnack('쪽지를 보내지 못했어요. 인터넷 연결을 확인한 뒤 다시 보내 주세요. (쓴 글은 그대로 남아 있어요)');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -185,6 +212,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
     super.dispose();
   }
 
+  /// 쪽지 한 건: 시스템 안내는 가운데 상자, 내 쪽지는 오른쪽 파란 말풍선, 상대 쪽지는 왼쪽 흰 말풍선
   Widget _buildMessage(ChatMessage msg) {
     final text = msg.text;
     final time = msg.timeText;
@@ -255,7 +283,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isThisPartnerConfirmed = _confirmedPartner?.id == widget.partnerId;
+    final chipText = _statusChipText;
 
     return Scaffold(
       appBar: AppBar(
@@ -273,20 +301,10 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child:
-                (_matched ||
-                    _partnerMatchedElsewhere ||
-                    (_closed && _requestedBy == null) ||
-                    !_accepted)
+            child: chipText != null
                 ? Chip(
                     label: Text(
-                      _matched
-                          ? (isThisPartnerConfirmed ? '매칭 확정됨' : '다른 룸메 확정됨')
-                          : _partnerMatchedElsewhere
-                          ? '상대 확정됨'
-                          : _closed
-                          ? '신청 마감'
-                          : '수락 대기',
+                      chipText,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -325,21 +343,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             color: AppColors.lightBlue,
             child: Text(
-              _matched
-                  ? (isThisPartnerConfirmed
-                        ? '✅ ${widget.partnerName}님과 최종 룸메이트로 확정되었습니다.'
-                        : '🔒 이미 ${_confirmedPartner?.name}님과 룸메이트가 확정되어 추가 확정은 불가합니다.')
-                  : _partnerMatchedElsewhere
-                  ? '🔒 ${widget.partnerName}님은 이미 다른 학생과 룸메이트가 확정됐어요. 이전 쪽지는 계속 볼 수 있어요.'
-                  : (_closed && _requestedBy == null)
-                  ? '⏰ 신청 기간이 끝나 룸메이트 확정은 할 수 없어요. 쪽지는 계속 주고받을 수 있어요.'
-                  : !_accepted
-                  ? '💬 신청이 수락되면 확정 요청을 보낼 수 있어요. 그 전에도 쪽지로 생활 패턴을 이야기해 보세요.'
-                  : _requestedBy == widget.myId
-                  ? '⏳ 확정 요청을 보냈어요. ${widget.partnerName}님이 승인하면 최종 룸메이트로 확정돼요.'
-                  : _requestedBy == widget.partnerId
-                  ? '📩 ${widget.partnerName}님이 최종 확정을 요청했어요. 우측 상단 [확정 승인]에서 승인하거나 거절할 수 있어요.'
-                  : '💡 대화로 생활 패턴을 확인한 뒤, 우측 상단 [확정 요청]을 보내세요. 상대가 승인하면 최종 확정돼요.',
+              _guideText,
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.blue,
@@ -392,47 +396,33 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
             ),
           ),
 
-          Container(
+          BottomBar(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.border)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _msgController,
-                      decoration: const InputDecoration(
-                        hintText: '상대방에게 보낼 쪽지를 입력하세요...',
-                      ),
-                      onSubmitted: (_) => _sendMessage(),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _msgController,
+                    decoration: const InputDecoration(
+                      hintText: '상대방에게 보낼 쪽지를 입력하세요...',
+                    ),
+                    onSubmitted: (_) => _sendMessage(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(56, 50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(56, 50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: _sending ? null : _sendMessage,
-                    child: _sending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.send_rounded),
-                  ),
-                ],
-              ),
+                  onPressed: _sending ? null : _sendMessage,
+                  child: _sending
+                      ? const ButtonSpinner()
+                      : const Icon(Icons.send_rounded),
+                ),
+              ],
             ),
           ),
         ],

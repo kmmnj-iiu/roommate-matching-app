@@ -1,13 +1,13 @@
-import 'dart:async';
 import 'dart:convert';
 
+import 'package:dorm_mate/models/profile_constants.dart';
 import 'package:dorm_mate/models/roommate.dart';
+import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/dorm_stay_service.dart';
 import 'package:dorm_mate/services/gemini_client.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
-import 'package:dorm_mate/models/profile_constants.dart';
-import 'package:dorm_mate/models/student_models.dart';
 
+/// 추천 후보 한 명과 AI가 매긴 점수·이유 (공유 모델 [Roommate]는 바꾸지 않고 따로 담는다)
 class AiRecommendation {
   final Roommate profile;
   final double totalScore;
@@ -26,6 +26,7 @@ class AiRecommendation {
   });
 }
 
+/// 학생 추천 결과 (TOP 5와 내 체류 표기)
 class AiMatchResponse {
   final List<AiRecommendation> recommendations;
 
@@ -48,6 +49,10 @@ class AiMatchResponse {
   );
 }
 
+/// 후보 한 명의 AI 점수 (생활패턴·생활습관)
+typedef _Scored = ({Roommate profile, double pattern, double habit});
+
+/// 학생 AI 추천 TOP 5 (점수 요청 → 상위 5명 이유 요청)와 중요도 가중치
 class AiMatchingService {
   /// 학번 → 마지막 추천 (AI에 보낸 내용 전체를 key로). 앱을 끄면 사라진다.
   /// 내 프로필·중요도·후보 목록과 후보 정보가 하나라도 바뀌면 key가 달라져 다시 AI에게 묻는다.
@@ -83,12 +88,19 @@ class AiMatchingService {
   static String _fmt(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
-  /// 내 프로필 [myProfile]과 같은 동·같은 흡연 여부인 후보 중 AI 점수 TOP 5를 구한다
-  static Future<AiMatchResponse> findTop5Matches(
-    RegisteredUserProfile myProfile,
-  ) async {
-    final p = myProfile;
+  /// AI가 돌려준 [{"id": ...}, ...] 배열 → id별 항목
+  static Map<String, dynamic> _byId(dynamic json) => {
+    for (final item in json as List<dynamic>) item['id'].toString(): item,
+  };
 
+  /// 종합 점수 = 생활패턴 70% + 생활습관 30% (소수 첫째 자리)
+  static double _total(_Scored s) =>
+      ((s.pattern * 0.7 + s.habit * 0.3) * 10).roundToDouble() / 10;
+
+  /// 내 프로필 [p]와 같은 동·같은 흡연 여부인 후보 중 AI 점수 TOP 5를 구한다
+  static Future<AiMatchResponse> findTop5Matches(
+    RegisteredUserProfile p,
+  ) async {
     // ★ 룸메이트가 이미 확정된 학생은 추천을 받을 수 없음
     await UserStorageService.ensureNotMatched();
     // ★ 신청 기간이 끝나면 추천도 받을 수 없음 (남은 학생은 기숙사에서 일괄 매칭)
@@ -113,17 +125,17 @@ class AiMatchingService {
 
     // ★ 기숙사 체류는 학생이 입력하지 않는다: 지난 학기 GPS 기록을 AI가 먼저 분석해서 채운다
     final analyzed = await DormStayService.analyze([
-      myProfile.toRoommate(),
+      p.toRoommate(),
       ...candidates,
     ]);
     final me = analyzed.first;
-    final filtered = analyzed.sublist(1);
+    final others = analyzed.sublist(1);
     final myStay = me.stayLabel;
     final myStayPattern = me.staySummary.isEmpty
         ? ''
         : ' / 패턴: ${me.staySummary}';
 
-    final candidatesJson = filtered
+    final candidatesJson = others
         .map(
           (r) => {
             'id': r.studentId,
@@ -169,11 +181,9 @@ class AiMatchingService {
 ''';
 
     final scored = await GeminiClient.generateJson(scorePrompt, (json) {
-      final byId = {
-        for (final item in json as List<dynamic>) item['id'].toString(): item,
-      };
-      final list = [
-        for (final r in filtered)
+      final byId = _byId(json);
+      final list = <_Scored>[
+        for (final r in others)
           if (byId[r.studentId] case final info?)
             (
               profile: r,
@@ -185,10 +195,8 @@ class AiMatchingService {
       return list;
     }, timeout: const Duration(seconds: 60));
 
-    // 종합 점수 = 생활패턴 70% + 생활습관 30% (점수 자체는 모두 AI가 매긴 값)
-    double total(({Roommate profile, double pattern, double habit}) s) =>
-        ((s.pattern * 0.7 + s.habit * 0.3) * 10).roundToDouble() / 10;
-    scored.sort((a, b) => total(b).compareTo(total(a)));
+    // 점수 자체는 모두 AI가 매긴 값이고, 앱은 70/30 합산과 정렬만 한다
+    scored.sort((a, b) => _total(b).compareTo(_total(a)));
     final top = scored.take(5).toList();
 
     // 2단계: 화면에 보이는 TOP 5만 추천 이유와 주의사항을 받는다
@@ -198,7 +206,7 @@ class AiMatchingService {
           ...candidatesJson.firstWhere((c) => c['id'] == s.profile.studentId),
           'pattern_score': s.pattern,
           'habit_score': s.habit,
-          'total_score': total(s),
+          'total_score': _total(s),
         },
     ];
     final reasonPrompt =
@@ -215,27 +223,25 @@ class AiMatchingService {
 ''';
 
     final response = await GeminiClient.generateJson(reasonPrompt, (json) {
-      final byId = {
-        for (final item in json as List<dynamic>) item['id'].toString(): item,
-      };
+      final byId = _byId(json);
+      AiRecommendation recommend(_Scored s) {
+        final info = byId[s.profile.studentId];
+        return AiRecommendation(
+          profile: s.profile,
+          totalScore: _total(s),
+          patternScore: s.pattern,
+          habitScore: s.habit,
+          reason: info?['reason']?.toString() ?? '',
+          warnings: [
+            for (final w in (info?['warnings'] as List?) ?? const [])
+              if (w.toString().isNotEmpty) w.toString(),
+          ],
+        );
+      }
+
       return AiMatchResponse(
         myStayLabel: myStay,
-        recommendations: [
-          for (final s in top)
-            AiRecommendation(
-              profile: s.profile,
-              totalScore: total(s),
-              patternScore: s.pattern,
-              habitScore: s.habit,
-              reason: byId[s.profile.studentId]?['reason']?.toString() ?? '',
-              warnings: [
-                for (final w
-                    in (byId[s.profile.studentId]?['warnings'] as List?) ??
-                        const [])
-                  if (w.toString().isNotEmpty) w.toString(),
-              ],
-            ),
-        ],
+        recommendations: [for (final s in top) recommend(s)],
       );
     });
     _lastResults[p.studentId] = (key: cacheKey, response: response);

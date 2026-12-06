@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
 
+/// 앱 전체에서 쓰는 색 (화면에서 Color(0x…)를 직접 쓰지 않고 이 이름을 쓴다)
 class AppColors {
   AppColors._();
 
@@ -20,6 +21,7 @@ class AppColors {
   static const notice = Color(0xFFFF8F00); // 알림 아이콘
 }
 
+/// 테두리가 있는 둥근 흰 카드
 class WhitePanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -44,6 +46,7 @@ class WhitePanel extends StatelessWidget {
   }
 }
 
+/// 여러 선택지 중 하나를 고르는 칩 묶음 ([options]: 값 → 보여줄 글자)
 class ChoiceTiles<T> extends StatelessWidget {
   final T value;
   final Map<T, String> options;
@@ -87,6 +90,7 @@ class ChoiceTiles<T> extends StatelessWidget {
   }
 }
 
+/// 회색 바탕의 작은 정보 알약 (예: 학번, 동)
 class InfoPill extends StatelessWidget {
   final String text;
 
@@ -108,6 +112,198 @@ class InfoPill extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
+    );
+  }
+}
+
+/// 앱바 오른쪽의 회색 '로그아웃' 글자 버튼 ([onPressed]가 null이면 비활성)
+class SignOutButton extends StatelessWidget {
+  final VoidCallback? onPressed;
+
+  const SignOutButton({super.key, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onPressed,
+      child: const Text(
+        '로그아웃',
+        style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+/// 첫 화면들의 머리: 방 아이콘 상자, 파란 영문 배지, 가운데 정렬 큰 제목
+class AppHero extends StatelessWidget {
+  final String badge;
+  final String title;
+  final double titleSize;
+
+  const AppHero({
+    super.key,
+    required this.badge,
+    required this.title,
+    this.titleSize = 25,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 92,
+            height: 92,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: AppColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.blue.withValues(alpha: 0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.meeting_room_rounded,
+              color: AppColors.blue,
+              size: 46,
+            ),
+          ),
+        ),
+        const SizedBox(height: 28),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.lightBlue,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text(
+              badge,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.blue,
+                letterSpacing: 1.2,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: titleSize,
+            fontWeight: FontWeight.w800,
+            color: AppColors.text,
+            height: 1.35,
+            letterSpacing: -0.6,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 화면 맨 아래에 고정되는 흰 막대 (위쪽 테두리, 시스템 내비게이션 영역 피함). 주 버튼이나 입력창을 담는다
+class BottomBar extends StatelessWidget {
+  final EdgeInsetsGeometry padding;
+  final Widget child;
+
+  const BottomBar({
+    super.key,
+    this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 20),
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(top: false, child: child),
+    );
+  }
+}
+
+/// 채워진 버튼 안에 넣는 작은 흰색 로딩 원 (처리 중 표시)
+class ButtonSpinner extends StatelessWidget {
+  const ButtonSpinner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      width: 18,
+      height: 18,
+      child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+    );
+  }
+}
+
+/// 이름 첫 글자를 넣은 연파랑 원 (이름이 비어 있으면 '?')
+class InitialAvatar extends StatelessWidget {
+  final String name;
+  final double radius;
+  final double fontSize;
+
+  const InitialAvatar({
+    super.key,
+    required this.name,
+    required this.radius,
+    required this.fontSize,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: AppColors.lightBlue,
+      child: Text(
+        name.isNotEmpty ? name[0] : '?',
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          color: AppColors.blue,
+        ),
+      ),
+    );
+  }
+}
+
+/// 앱 공통 확인 창: 굵은 제목 + 안내 문구 + 버튼들.
+/// 작은 화면·큰 글씨에서도 내용이 잘리지 않게 스크롤된다
+class AppDialog extends StatelessWidget {
+  final String title;
+  final String message;
+  final List<Widget> actions;
+
+  /// 안내 문구 줄 간격 (null이면 기본값)
+  final double? lineHeight;
+
+  const AppDialog({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.actions,
+    this.lineHeight = 1.45,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      content: Text(message, style: TextStyle(height: lineHeight)),
+      actions: actions,
     );
   }
 }
@@ -295,7 +491,7 @@ class _FoldableCardState extends State<FoldableCard> {
   @override
   Widget build(BuildContext context) {
     final inline = widget.inline;
-    final header = InkWell(
+    final headerRow = InkWell(
       borderRadius: BorderRadius.circular(inline ? 12 : 20),
       onTap: () => setState(() => _open = !_open),
       child: Padding(
@@ -368,7 +564,7 @@ class _FoldableCardState extends State<FoldableCard> {
     );
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [header, body],
+      children: [headerRow, body],
     );
     if (!inline) return WhitePanel(padding: EdgeInsets.zero, child: content);
     return Container(

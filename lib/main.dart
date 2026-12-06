@@ -15,6 +15,7 @@ Future<void> main() async {
   runApp(const RoommateApp());
 }
 
+/// 앱 뿌리: 첫 화면은 학생/선생님 역할 선택
 class RoommateApp extends StatelessWidget {
   const RoommateApp({super.key});
 
@@ -31,6 +32,11 @@ class RoommateApp extends StatelessWidget {
 
 /// 앱 전체 테마 (화면 넘침 테스트도 같은 테마로 그린다)
 ThemeData appTheme() {
+  OutlineInputBorder inputBorder(Color color, {double width = 1}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: color, width: width),
+      );
   final baseTheme = ThemeData(
     useMaterial3: true,
     scaffoldBackgroundColor: AppColors.background,
@@ -59,18 +65,9 @@ ThemeData appTheme() {
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.blue, width: 1.5),
-      ),
+      border: inputBorder(AppColors.border),
+      enabledBorder: inputBorder(AppColors.border),
+      focusedBorder: inputBorder(AppColors.blue, width: 1.5),
     ),
   );
 }

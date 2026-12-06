@@ -83,6 +83,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     }
   }
 
+  /// 매칭 중 표시(버튼 로딩, 진행 문구)를 끈다
   void _stopMatching() {
     setState(() {
       _matching = false;
@@ -90,20 +91,15 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     });
   }
 
+  /// AI 분석 실패를 알리고 다시 시도할지 묻는다
   Future<bool> _askRetry(Object e) async {
     final retry = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true, // 작은 화면·큰 글씨에서도 내용이 잘리지 않게
-        title: const Text(
-          'AI 분석에 실패했어요',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        content: Text(
-          '${TeacherMatchingService.friendlyError(e)}\n\n'
-          '매칭 점수는 AI로만 계산하기 때문에, AI 분석이 끝나야 결과를 볼 수 있어요.',
-          style: const TextStyle(height: 1.45),
-        ),
+      builder: (ctx) => AppDialog(
+        title: 'AI 분석에 실패했어요',
+        message:
+            '${TeacherMatchingService.friendlyError(e)}\n\n'
+            '매칭 점수는 AI로만 계산하기 때문에, AI 분석이 끝나야 결과를 볼 수 있어요.',
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -174,16 +170,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
             onPressed: (_loading || _matching) ? null : _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
-          TextButton(
-            onPressed: _matching ? null : _signOut,
-            child: const Text(
-              '로그아웃',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
+          SignOutButton(onPressed: _matching ? null : _signOut),
           const SizedBox(width: 4),
         ],
       ),
@@ -297,6 +284,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     );
   }
 
+  /// 맨 위 숫자 타일 (등록 학생 · 확정 완료 · 배정 대상)
   Widget _statTile(String label, String value, Color color) {
     return Expanded(
       child: WhitePanel(
@@ -322,6 +310,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     );
   }
 
+  /// 그룹(동 · 흡연) 하나: 펼치면 학생 목록
   Widget _groupCard(String key, List<TeacherStudent> members) {
     return WhitePanel(
       padding: EdgeInsets.zero,
@@ -342,25 +331,12 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
             for (final s in members)
               ListTile(
                 dense: true,
-                leading: CircleAvatar(
-                  radius: 15,
-                  backgroundColor: AppColors.lightBlue,
-                  child: Text(
-                    s.name.isNotEmpty ? s.name[0] : '?',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.blue,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
+                leading: InitialAvatar(name: s.name, radius: 15, fontSize: 12),
                 title: Text(
                   s.label,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: Text(
-                  '취침 ${s.profile.sleep} · 기상 ${s.profile.wake} · 체류 ${s.profile.stayLabel}',
-                ),
+                subtitle: Text(profileSummary(s.profile)),
                 trailing: _preferenceChip(s),
               ),
             const SizedBox(height: 6),
@@ -370,6 +346,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     );
   }
 
+  /// 학생의 매칭 방식 배지 (자동 매칭 희망 / 직접 선택)
   Widget _preferenceChip(TeacherStudent s) {
     final label = s.wantsAuto ? '자동 매칭 희망' : '직접 선택 · 미확정';
     final color = s.wantsAuto ? AppColors.blue : AppColors.muted;
@@ -390,54 +367,40 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     );
   }
 
+  /// 진행 문구 + 'AI 최적 매칭 실행' 버튼
   Widget _buildBottomBar() {
     final count = _overview!.unmatched.length;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_progress != null) ...[
-              Text(
-                _progress!,
-                style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+    return BottomBar(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_progress != null) ...[
+            Text(
+              _progress!,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+            ),
+            const SizedBox(height: 8),
+          ],
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(height: 8),
-            ],
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: (_matching || count < 2) ? null : _runMatching,
-              icon: _matching
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.auto_awesome),
-              label: Text(
-                _matching ? 'AI가 최적 조합을 찾는 중...' : 'AI 최적 매칭 실행 ($count명)',
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ],
-        ),
+            onPressed: (_matching || count < 2) ? null : _runMatching,
+            icon: _matching
+                ? const ButtonSpinner()
+                : const Icon(Icons.auto_awesome),
+            label: Text(
+              _matching ? 'AI가 최적 조합을 찾는 중...' : 'AI 최적 매칭 실행 ($count명)',
+            ),
+          ),
+        ],
       ),
     );
   }

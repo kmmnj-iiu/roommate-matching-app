@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import 'package:dorm_mate/models/profile_constants.dart';
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/ai_matching_service.dart';
@@ -13,7 +14,18 @@ import 'package:dorm_mate/services/error_messages.dart' as messages;
 import 'package:dorm_mate/services/gemini_client.dart';
 import 'package:dorm_mate/services/max_weight_matching.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
-import 'package:dorm_mate/models/profile_constants.dart';
+
+/// [items]를 [keyOf] 값별로 묶는다 (처음 나온 순서 유지)
+Map<String, List<T>> _groupBy<T>(Iterable<T> items, String Function(T) keyOf) {
+  final map = <String, List<T>>{};
+  for (final item in items) {
+    map.putIfAbsent(keyOf(item), () => []).add(item);
+  }
+  return map;
+}
+
+/// 배정을 검토할 학생 두 명
+typedef _StudentPair = (TeacherStudent, TeacherStudent);
 
 /// 선생님 화면에서 다루는 학생 한 명 (프로필 + 매칭 방식 + 습관 우선순위)
 class TeacherStudent {
@@ -40,6 +52,15 @@ class TeacherStudent {
     uid: uid,
   );
 
+  /// [students]에 같은 순서의 [profiles](체류 결과를 붙인 프로필)를 끼운 복사본
+  static List<TeacherStudent> withProfiles(
+    List<TeacherStudent> students,
+    List<Roommate> profiles,
+  ) => [
+    for (var i = 0; i < students.length; i++)
+      students[i].withProfile(profiles[i]),
+  ];
+
   String get id => profile.studentId;
   String get name => profile.name;
 
@@ -48,8 +69,7 @@ class TeacherStudent {
   bool get wantsAuto => preference == MatchingPreference.auto;
 
   /// 같은 방 배정이 가능한 그룹 (동 + 흡연 여부)
-  String get groupKey =>
-      '${profile.dorm} · ${profile.smoking == 'O' ? '흡연' : '비흡연'}';
+  String get groupKey => '${profile.dorm} · ${smokingLabel(profile.smoking)}';
 
   /// AI 프롬프트에 넣을 학생 정보 (모든 항목)
   Map<String, dynamic> toAiJson() => {
@@ -90,12 +110,8 @@ class TeacherOverview {
 
   /// 그룹(동 · 흡연)별 배정 대상, 그룹 이름순
   Map<String, List<TeacherStudent>> get groups {
-    final map = <String, List<TeacherStudent>>{};
-    for (final s in unmatched) {
-      map.putIfAbsent(s.groupKey, () => []).add(s);
-    }
-    final keys = map.keys.toList()..sort();
-    return {for (final k in keys) k: map[k]!};
+    final map = _groupBy(unmatched, (s) => s.groupKey);
+    return {for (final k in map.keys.toList()..sort()) k: map[k]!};
   }
 }
 
@@ -224,14 +240,15 @@ class TeacherMatchingService {
   // 데이터 불러오기
   // ---------------------------------------------------------------------------
 
+  /// 대시보드 현황: 프로필을 등록한 학생 전체, 이미 확정된 학생, 배정 대상, 신청 기간
   static Future<TeacherOverview> loadOverview() async {
-    final usersSnap = await _db.collection('users').get();
-    final matchedIds = (await _db.collection('matches').get()).docs
-        .map((d) => d.id)
-        .toSet();
-    final settings = (await _db.collection('settings').doc('application').get())
-        .data();
-    final deadline = settings?['deadline'];
+    final (usersSnap, matchesSnap, settingsSnap) = await (
+      _db.collection('users').get(),
+      _db.collection('matches').get(),
+      _db.collection('settings').doc('application').get(),
+    ).wait;
+    final matchedIds = matchesSnap.docs.map((d) => d.id).toSet();
+    final deadline = settingsSnap.data()?['deadline'];
 
     final students = <String, TeacherStudent>{};
     for (final doc in usersSnap.docs) {
@@ -254,12 +271,10 @@ class TeacherMatchingService {
 
     final raw = students.values.toList();
     // 이미 분석해 둔 GPS 체류 결과만 붙인다 (분석은 AI 매칭을 시작할 때 함)
-    final profiles = await DormStayService.withCachedStay([
-      for (final s in raw) s.profile,
-    ]);
-    final all = [
-      for (var i = 0; i < raw.length; i++) raw[i].withProfile(profiles[i]),
-    ];
+    final all = TeacherStudent.withProfiles(
+      raw,
+      await DormStayService.withCachedStay([for (final s in raw) s.profile]),
+    );
     final unmatched = all.where((s) => !matchedIds.contains(s.id)).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 
@@ -292,24 +307,18 @@ class TeacherMatchingService {
     void Function(String message)? onProgress,
   }) async {
     // 0) 기숙사 체류: 학생이 입력하지 않고, 지난 학기 GPS 기록을 AI가 먼저 분석한다
-    final analyzed = await DormStayService.analyze([
-      for (final s in students) s.profile,
-    ], onProgress: onProgress);
-    final withStay = [
-      for (var i = 0; i < students.length; i++)
-        students[i].withProfile(analyzed[i]),
-    ];
+    final withStay = TeacherStudent.withProfiles(
+      students,
+      await DormStayService.analyze([
+        for (final s in students) s.profile,
+      ], onProgress: onProgress),
+    );
 
-    final groups = <String, List<TeacherStudent>>{};
-    for (final s in withStay) {
-      groups.putIfAbsent(s.groupKey, () => []).add(s);
-    }
+    final groups = _groupBy(withStay, (s) => s.groupKey);
     final keys = groups.keys.toList()..sort();
 
     // 1) 그룹 안의 모든 쌍을 AI로 채점
-    final groupPairs = <List<TeacherStudent>>[
-      for (final key in keys) ..._allPairsOf(groups[key]!),
-    ];
+    final groupPairs = [for (final key in keys) ..._allPairsOf(groups[key]!)];
     final scores = await _scorePairsWithAi(
       groupPairs,
       onProgress: (done, total) =>
@@ -321,25 +330,15 @@ class TeacherMatchingService {
     final leftovers = <TeacherStudent>[];
 
     for (final key in keys) {
-      final members = groups[key]!;
-      final pairing = await _bestPairing(
-        members.length,
-        (i, j) => scores[_pairKey(members[i].id, members[j].id)]!.score,
-      );
-      final pairs = [
-        for (final p in pairing.pairs)
-          _toPair(members[p[0]], members[p[1]], scores),
-      ]..sort((x, y) => y.score.compareTo(x.score));
-      if (pairing.leftover != null) leftovers.add(members[pairing.leftover!]);
-      groupResults.add(TeacherGroupResult(groupKey: key, pairs: pairs));
+      final result = await _pairUp(groups[key]!, scores);
+      result.pairs.sort((x, y) => y.score.compareTo(x.score));
+      if (result.leftover case final s?) leftovers.add(s);
+      groupResults.add(TeacherGroupResult(groupKey: key, pairs: result.pairs));
     }
 
     // 2) 남은 학생: 같은 동끼리는 흡연 여부가 달라도 짝지어 보고 경고를 붙인다
-    final byDorm = <String, List<TeacherStudent>>{};
-    for (final s in leftovers) {
-      byDorm.putIfAbsent(s.profile.dorm, () => []).add(s);
-    }
-    final leftoverPairs = <List<TeacherStudent>>[
+    final byDorm = _groupBy(leftovers, (s) => s.profile.dorm);
+    final leftoverPairs = [
       for (final members in byDorm.values) ..._allPairsOf(members),
     ];
     if (leftoverPairs.isNotEmpty) {
@@ -350,31 +349,15 @@ class TeacherMatchingService {
     final crossPairs = <TeacherPair>[];
     final finalLeftovers = <TeacherStudent>[];
     for (final members in byDorm.values) {
-      if (members.length < 2) {
-        finalLeftovers.addAll(members);
-        continue;
-      }
-      final pairing = await _bestPairing(
-        members.length,
-        (i, j) => scores[_pairKey(members[i].id, members[j].id)]!.score,
+      final result = await _pairUp(
+        members,
+        scores,
+        warningFor: (a, b) => a.profile.smoking != b.profile.smoking
+            ? '흡연 여부가 서로 달라요. 같은 조건의 남은 학생이 없어 같은 동끼리 짝지었어요.'
+            : null,
       );
-      for (final p in pairing.pairs) {
-        final a = members[p[0]];
-        final b = members[p[1]];
-        crossPairs.add(
-          _toPair(
-            a,
-            b,
-            scores,
-            warning: a.profile.smoking != b.profile.smoking
-                ? '흡연 여부가 서로 달라요. 같은 조건의 남은 학생이 없어 같은 동끼리 짝지었어요.'
-                : null,
-          ),
-        );
-      }
-      if (pairing.leftover != null) {
-        finalLeftovers.add(members[pairing.leftover!]);
-      }
+      crossPairs.addAll(result.pairs);
+      if (result.leftover case final s?) finalLeftovers.add(s);
     }
 
     return TeacherMatchResult(
@@ -384,30 +367,44 @@ class TeacherMatchingService {
     );
   }
 
+  /// 두 학번의 순서와 상관없는 쌍 키
   static String _pairKey(String a, String b) =>
       a.compareTo(b) < 0 ? '$a|$b' : '$b|$a';
 
-  static List<List<TeacherStudent>> _allPairsOf(List<TeacherStudent> members) =>
-      [
-        for (var i = 0; i < members.length; i++)
-          for (var j = i + 1; j < members.length; j++) [members[i], members[j]],
-      ];
+  static List<_StudentPair> _allPairsOf(List<TeacherStudent> members) => [
+    for (var i = 0; i < members.length; i++)
+      for (var j = i + 1; j < members.length; j++) (members[i], members[j]),
+  ];
 
-  static TeacherPair _toPair(
-    TeacherStudent a,
-    TeacherStudent b,
+  /// [members] 안에서 AI 점수 합이 최대인 짝짓기 → 쌍 카드 목록과 남은 한 명(홀수일 때)
+  static Future<({List<TeacherPair> pairs, TeacherStudent? leftover})> _pairUp(
+    List<TeacherStudent> members,
     Map<String, _PairScore> scores, {
-    String? warning,
-  }) {
-    final s = scores[_pairKey(a.id, b.id)]!;
-    return TeacherPair(
-      a: a,
-      b: b,
-      score: s.score,
-      patternScore: s.pattern,
-      habitScore: s.habit,
-      reason: s.reason,
-      warning: warning,
+    String? Function(TeacherStudent a, TeacherStudent b)? warningFor,
+  }) async {
+    _PairScore scoreOf(int i, int j) =>
+        scores[_pairKey(members[i].id, members[j].id)]!;
+
+    TeacherPair toPair(int i, int j) {
+      final a = members[i], b = members[j], s = scoreOf(i, j);
+      return TeacherPair(
+        a: a,
+        b: b,
+        score: s.score,
+        patternScore: s.pattern,
+        habitScore: s.habit,
+        reason: s.reason,
+        warning: warningFor?.call(a, b),
+      );
+    }
+
+    final pairing = await _bestPairing(
+      members.length,
+      (i, j) => scoreOf(i, j).score,
+    );
+    return (
+      pairs: [for (final [i, j] in pairing.pairs) toPair(i, j)],
+      leftover: pairing.leftover == null ? null : members[pairing.leftover!],
     );
   }
 
@@ -415,20 +412,20 @@ class TeacherMatchingService {
   /// 묶음마다 실패하거나 빠진 쌍이 있으면 빠진 쌍만 다시 요청한다(최대 aiMaxAttempts번).
   /// 그래도 점수를 못 받은 쌍이 있으면 예외를 던진다.
   static Future<Map<String, _PairScore>> _scorePairsWithAi(
-    List<List<TeacherStudent>> pairs, {
+    List<_StudentPair> pairs, {
     void Function(int done, int total)? onProgress,
   }) async {
     final result = <String, _PairScore>{};
     if (pairs.isEmpty) return result;
 
-    final batches = <List<List<TeacherStudent>>>[
+    final batches = <List<_StudentPair>>[
       for (var i = 0; i < pairs.length; i += aiPairsPerRequest)
         pairs.sublist(i, (i + aiPairsPerRequest).clamp(0, pairs.length)),
     ];
     var done = 0;
     onProgress?.call(done, batches.length);
 
-    Future<void> scoreBatch(List<List<TeacherStudent>> batch) async {
+    Future<void> scoreBatch(List<_StudentPair> batch) async {
       var missing = batch;
       Object? lastError;
       for (
@@ -447,7 +444,7 @@ class TeacherMatchingService {
           lastError = e;
         }
         missing = missing
-            .where((p) => !result.containsKey(_pairKey(p[0].id, p[1].id)))
+            .where((p) => !result.containsKey(_pairKey(p.$1.id, p.$2.id)))
             .toList();
       }
       if (missing.isNotEmpty) {
@@ -469,23 +466,20 @@ class TeacherMatchingService {
 
   /// AI 요청 한 번: 주어진 쌍들의 점수를 받아온다 (받은 만큼만 돌려줌)
   static Future<Map<String, _PairScore>> _requestScores(
-    List<List<TeacherStudent>> pairs,
+    List<_StudentPair> pairs,
   ) {
     final studentsById = <String, TeacherStudent>{
-      for (final p in pairs) ...{p[0].id: p[0], p[1].id: p[1]},
+      for (final (a, b) in pairs) ...{a.id: a, b.id: b},
     };
-    final pairIds = [
-      for (final p in pairs) [p[0].id, p[1].id],
-    ];
     // 쌍마다 두 학생의 중요도 순위 가중치를 평균해서 함께 보낸다 (habitItems 순서)
     final pairsWithWeights = [
-      for (final p in pairs)
+      for (final (a, b) in pairs)
         [
-          p[0].id,
-          p[1].id,
+          a.id,
+          b.id,
           AiMatchingService.pairWeights(
-            p[0].priorities,
-            p[1].priorities,
+            a.priorities,
+            b.priorities,
           ).map((w) => w == w.roundToDouble() ? w.toInt() : w).toList(),
         ],
     ];
@@ -517,13 +511,13 @@ class TeacherMatchingService {
 
 학생 정보: ${jsonEncode(studentsById.values.map((s) => s.toAiJson()).toList())}
 
-평가할 쌍 [id1, id2, weights] (총 ${pairIds.length}개, 하나도 빠짐없이 출력): ${jsonEncode(pairsWithWeights)}
+평가할 쌍 [id1, id2, weights] (총 ${pairs.length}개, 하나도 빠짐없이 출력): ${jsonEncode(pairsWithWeights)}
 
 다른 설명 없이 순수 JSON 배열만 출력:
 [{"a":"id1","b":"id2","pattern_score":90.0,"habit_score":80.0,"score":87.0,"reason":"1~2문장"}]
 ''';
 
-    final wanted = {for (final p in pairIds) _pairKey(p[0], p[1])};
+    final wanted = {for (final (a, b) in pairs) _pairKey(a.id, b.id)};
     return GeminiClient.generateJson(
       prompt,
       (json) {
@@ -663,6 +657,7 @@ class TeacherMatchingService {
   }
 }
 
+/// AI가 매긴 한 쌍의 점수와 이유
 class _PairScore {
   final double score;
   final double pattern;
@@ -672,6 +667,7 @@ class _PairScore {
   const _PairScore(this.score, this.pattern, this.habit, this.reason);
 }
 
+/// 짝짓기 결과 (학생 인덱스 기준)
 class _Pairing {
   final List<List<int>> pairs; // [i, j] 인덱스 쌍
   final int? leftover; // 홀수일 때 남는 학생 인덱스
