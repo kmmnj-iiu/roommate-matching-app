@@ -7,8 +7,8 @@ const habitItems = ['잠귀 예민도', '코골이 여부', '청소 빈도', '�
 /// 그 요일에 수업이 없을 때 저장하는 값
 const noClassText = '수업 없음';
 
-/// 수업이 없는 요일인지 ('오전수업 없음'은 예전 버전에서 저장한 값)
-bool isNoClass(String value) => value == noClassText || value == '오전수업 없음';
+/// 수업이 없는 요일인지
+bool isNoClass(String value) => value == noClassText;
 
 /// 요일 이름 (월요일부터)
 const weekdayShort = ['월', '화', '수', '목', '금', '토', '일'];

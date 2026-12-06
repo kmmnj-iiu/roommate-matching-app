@@ -3,12 +3,6 @@ class Roommate {
   /// 동을 늘리려면 여기에 추가하면 프로필 화면에 선택지가 생긴다.
   static const dorms = ['101동'];
 
-  /// 저장된 동 값이 운영 중인 동이 아니면 (예전에 102동 등을 고른 경우) 첫 번째 동으로 맞춘다
-  static String normalizeDorm(Object? value) {
-    final s = value?.toString();
-    return dorms.contains(s) ? s! : dorms.first;
-  }
-
   final String studentId; // 학번 (고유 ID: 신청·쪽지·확정 모두 이 값으로 연결)
   final String name; // 실명 (선생님 화면과 확정 후에만 보인다)
   final String nickname; // 학생끼리 보는 이름 (첫 로그인 때 정함)
@@ -105,13 +99,12 @@ class Roommate {
       studentId: json['student_id'],
       name: json['name'],
       nickname: json['nickname']?.toString() ?? '',
-      dorm: normalizeDorm(json['dorm']),
+      dorm: json['dorm'],
       smoking: json['smoking'],
       sleep: json['sleep'],
       wake: json['wake'],
       firstClass: json['first_class'],
-      // 예전에 학생이 직접 입력한 stay_in_dorm 값은 쓰지 않는다 (GPS 분석으로 채움)
-      stayInDorm: unanalyzedStay,
+      stayInDorm: unanalyzedStay, // GPS 기록을 AI가 분석해서 채운다
       drinkingPerWeek: json['drinking_per_week'],
       cleaningPerWeek: json['cleaning_per_week'],
       eatInRoom: json['eat_in_room'],

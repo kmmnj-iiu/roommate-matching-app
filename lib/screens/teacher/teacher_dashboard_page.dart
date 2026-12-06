@@ -79,7 +79,6 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     }
 
     // AI 분석이 실패하면 사용자가 '다시 시도'를 고르는 동안 반복한다
-    // (예전에는 이 함수가 자기 자신을 다시 불러서, 미리 보기 확인 창도 매번 다시 떴다)
     while (mounted) {
       final TeacherMatchResult result;
       setState(() {

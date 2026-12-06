@@ -166,9 +166,7 @@ class UserStorageService {
       ..['student_id'] =
           _requireStudentId() // 학번은 화면 입력값이 아니라 계정에서 가져옴
       ..['uid'] = uid
-      ..['updatedAt'] = FieldValue.serverTimestamp()
-      // 예전 버전에서 학생이 입력하던 체류 시간 (지금은 GPS 분석으로 대체)
-      ..['stay_in_dorm'] = FieldValue.delete();
+      ..['updatedAt'] = FieldValue.serverTimestamp();
     await _users.doc(uid).set(data, SetOptions(merge: true));
     return (await getMyProfile())!;
   }

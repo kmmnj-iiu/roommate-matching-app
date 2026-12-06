@@ -74,7 +74,7 @@ class RegisteredUserProfile {
       studentId: json['student_id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       nickname: json['nickname']?.toString() ?? '',
-      dorm: Roommate.normalizeDorm(json['dorm']),
+      dorm: json['dorm']?.toString() ?? Roommate.dorms.first,
       smoking: json['smoking']?.toString() ?? 'X',
       sleep: json['sleep']?.toString() ?? '00:30',
       wake: json['wake']?.toString() ?? '08:30',

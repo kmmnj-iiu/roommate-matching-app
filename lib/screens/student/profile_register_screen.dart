@@ -48,7 +48,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     super.initState();
     final init = widget.initialProfile;
     if (init != null) {
-      _dorm = Roommate.normalizeDorm(init.dorm);
+      _dorm = init.dorm;
       _smoking = init.smoking;
       _sleepTime = _parseTimeOfDay(
         init.sleep,

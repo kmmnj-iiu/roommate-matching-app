@@ -9,10 +9,8 @@ Firebase Auth 이메일/비밀번호 계정(학번@student.roomfit.app, 비밀�
 사용법 (프로젝트 폴더에서):
   python tools/demo_accounts.py create   # 계정 만들기 (이미 있으면 로그인해서 프로필만 다시 저장)
   python tools/demo_accounts.py reset    # 시연 기록 지우기: 시연 학생들의 확정(matches)·신청(likes)·쪽지(chats)
-                                         # + 매칭 방식·프로필·닉네임을 처음 상태로 되돌리기
-예전 비밀번호로 만든 계정이 있으면 create 가 그 비밀번호를 한 번 물어보고 생년월일로 바꾼다.
+                                         # + 매칭 방식·프로필을 처음 상태로 되돌리기
 """
-import getpass
 import json
 import os
 import random
@@ -57,7 +55,6 @@ def request(method, url, body=None, token=None):
 
 # ---------------------------------------------------------------- 로그인
 AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts'
-_old_password = None  # 예전 비밀번호 (필요할 때 한 번만 묻는다)
 
 
 def sign_in(student_id, password):
@@ -67,9 +64,7 @@ def sign_in(student_id, password):
 
 
 def sign_up_or_in(student_id, birth):
-    """비밀번호를 생년월일로 해서 가입하거나 로그인한다. (idToken, uid, 새로 만들었는지)
-    예전 비밀번호로 만든 계정이면 그 비밀번호로 로그인한 뒤 생년월일로 바꾼다."""
-    global _old_password
+    """비밀번호를 생년월일로 해서 가입하거나, 이미 있으면 로그인한다. (idToken, uid, 새로 만들었는지)"""
     body = {'email': f'{student_id}@{EMAIL_DOMAIN}', 'password': birth, 'returnSecureToken': True}
     try:
         res = request('POST', f'{AUTH}:signUp?key={API_KEY}', body)
@@ -77,18 +72,7 @@ def sign_up_or_in(student_id, birth):
     except RuntimeError as e:
         if 'EMAIL_EXISTS' not in str(e):
             raise
-    try:
-        return (*sign_in(student_id, birth), False)
-    except RuntimeError as e:
-        if 'INVALID' not in str(e):
-            raise
-    if _old_password is None:
-        _old_password = (getpass.getpass('예전 시연 비밀번호 (생년월일로 바꾸려면 필요): ')
-                         if sys.stdin.isatty() else sys.stdin.readline().strip())
-    token, uid = sign_in(student_id, _old_password)
-    res = request('POST', f'{AUTH}:update?key={API_KEY}',
-                  {'idToken': token, 'password': birth, 'returnSecureToken': True})
-    return res['idToken'], uid, False
+    return (*sign_in(student_id, birth), False)
 
 
 # ---------------------------------------------------------------- Firestore 값 변환
@@ -176,9 +160,9 @@ def field(doc, name):
 def reset():
     students = json.load(open(STUDENTS, encoding='utf-8'))
     ids = {s['student_id'] for s in students}
-    # 예전 샘플 학번(STU_/seed-)으로 남은 기록도 같이 지운다
+
     def is_demo(sid):
-        return sid in ids or (sid or '').startswith(('STU_', 'seed-'))
+        return sid in ids
 
     token, _ = sign_in(students[0]['student_id'], students[0]['birth'])
     deleted = {'matches': 0, 'likes': 0, 'chats': 0}
@@ -200,7 +184,7 @@ def reset():
             deleted['chats'] += 1
     print(f"지운 기록: 확정 {deleted['matches']}건, 신청 {deleted['likes']}건, 쪽지방 {deleted['chats']}개")
 
-    # 시연 중에 바뀐 매칭 방식('알아서 매칭')·프로필·닉네임도 demo_students.json 상태로 되돌린다
+    # 시연 중에 바뀐 매칭 방식('알아서 매칭')·프로필도 demo_students.json 상태로 되돌린다
     # (create와 같은 시드라 중요도 순위도 처음과 똑같다)
     rng = random.Random(20261)
     for s in students:
