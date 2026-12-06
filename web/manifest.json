@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "기숙사 생활 패턴으로 룸메이트를 추천하고 매칭해 주는 앱",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

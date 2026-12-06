@@ -1,5 +1,5 @@
 name: dorm_mate
-description: "A new Flutter project."
+description: "기숙사 생활 패턴으로 룸메이트를 추천하고 매칭해 주는 앱"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
