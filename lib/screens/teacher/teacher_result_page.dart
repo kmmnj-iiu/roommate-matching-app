@@ -673,12 +673,9 @@ class _ComparisonCard extends StatelessWidget {
             label: '두 학생 비교',
             left: a.name,
             right: b.name,
+            leftSub: a.id,
+            rightSub: b.id,
             header: true,
-          ),
-          Text(
-            '${a.id} / ${b.id}',
-            textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 11, color: AppColors.muted),
           ),
           const _SectionLabel('생활패턴'),
           for (final (label, l, r) in pattern)
@@ -708,13 +705,23 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 2),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          color: AppColors.blue,
-        ),
+      // 비교표 1열 너비 안에서 가운데 (2·3열 값과 같은 방식)
+      child: Row(
+        children: [
+          Expanded(
+            flex: 4,
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.blue,
+              ),
+            ),
+          ),
+          const Spacer(flex: 10),
+        ],
       ),
     );
   }
@@ -726,12 +733,16 @@ class _CompareRow extends StatelessWidget {
   final String left;
   final String right;
   final bool header;
+  final String? leftSub; // 값 아래 작은 글씨 (머리줄의 학번)
+  final String? rightSub;
 
   const _CompareRow({
     required this.label,
     required this.left,
     required this.right,
     this.header = false,
+    this.leftSub,
+    this.rightSub,
   });
 
   @override
@@ -743,6 +754,18 @@ class _CompareRow extends StatelessWidget {
       color: header
           ? (isRight ? AppColors.blue : AppColors.text)
           : (same ? AppColors.blue : AppColors.text),
+    );
+
+    Widget value(String text, String? sub, bool isRight) => Column(
+      children: [
+        Text(text, textAlign: TextAlign.center, style: valueStyle(isRight)),
+        if (sub != null)
+          Text(
+            sub,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, color: AppColors.muted),
+          ),
+      ],
     );
 
     return Container(
@@ -759,6 +782,7 @@ class _CompareRow extends StatelessWidget {
             flex: 4,
             child: Text(
               label,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: header ? 16 : 13,
                 fontWeight: header ? FontWeight.w800 : FontWeight.w500,
@@ -766,22 +790,8 @@ class _CompareRow extends StatelessWidget {
               ),
             ),
           ),
-          Expanded(
-            flex: 5,
-            child: Text(
-              left,
-              textAlign: TextAlign.center,
-              style: valueStyle(false),
-            ),
-          ),
-          Expanded(
-            flex: 5,
-            child: Text(
-              right,
-              textAlign: TextAlign.center,
-              style: valueStyle(true),
-            ),
-          ),
+          Expanded(flex: 5, child: value(left, leftSub, false)),
+          Expanded(flex: 5, child: value(right, rightSub, true)),
         ],
       ),
     );

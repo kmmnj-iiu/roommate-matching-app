@@ -50,36 +50,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     final overview = _overview;
     if (overview == null || overview.unmatched.length < 2) return;
 
-    if (overview.period.isOpen) {
-      final goOn = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text(
-            '아직 신청 기간이에요',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          content: Text(
-            '신청 마감(${overview.period.deadlineText}) 전이라 학생들이 아직 직접 룸메이트를 고르는 중일 수 있어요.\n\n'
-            '지금 매칭 결과를 미리 볼까요? (확정하기 전까지는 저장되지 않아요)',
-            style: const TextStyle(height: 1.45),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('취소'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('미리 보기'),
-            ),
-          ],
-        ),
-      );
-      if (goOn != true) return;
-    }
-
     // AI 분석이 실패하면 사용자가 '다시 시도'를 고르는 동안 반복한다
-    // (예전에는 이 함수가 자기 자신을 다시 불러서, 미리 보기 확인 창도 매번 다시 떴다)
     while (mounted) {
       final TeacherMatchResult result;
       setState(() {
@@ -168,11 +139,6 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: '새로고침',
-            onPressed: (_loading || _matching) ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
           TextButton(
             onPressed: _matching ? null : _signOut,
             child: const Text(
@@ -228,188 +194,64 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
         children: [
-          Row(
-            children: [
-              _statTile('등록 학생', '${o.totalCount}명', AppColors.text),
-              const SizedBox(width: 10),
-              _statTile('확정 완료', '${o.matchedCount}명', AppColors.blue),
-              const SizedBox(width: 10),
-              _statTile(
-                '배정 대상',
-                '${o.unmatched.length}명',
-                AppColors.caution,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          WhitePanel(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        '신청 기간',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      o.period.isOpen ? '진행 중' : '마감',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: o.period.isOpen
-                            ? AppColors.blue
-                            : AppColors.caution,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '마감: ${o.period.deadlineText}  ·  배정 대상 중 자동 매칭 희망 ${o.autoCount}명, 미신청 ${o.notAppliedCount}명',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.muted,
-                  ),
-                ),
-                if (o.period.isOpen) ...[
-                  const SizedBox(height: 8),
-                  const Text(
-                    '마감 후에 실행하는 것을 권장해요. 마감일은 Firebase 콘솔의 settings/application에서 바꿀 수 있어요.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.caution,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ],
+          const Text(
+            '안녕하세요, 관리자님!',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: AppColors.text,
             ),
           ),
-          const SizedBox(height: 20),
-          Text(
-            '배정 대상 학생 (${groups.length}개 그룹)',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            '같은 동 · 같은 흡연 여부끼리 묶어서 그룹 안에서 만족도 합이 가장 높은 조합을 찾아요.',
-            style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+          const SizedBox(height: 14),
+          _ProgressPanel(overview: o),
+          const SizedBox(height: 14),
+          _PeriodPanel(overview: o),
+          const SizedBox(height: 22),
+          Row(
+            children: [
+              const Text(
+                '배정 대상 학생',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _Chip(
+                text: '${groups.length}개 그룹',
+                color: AppColors.blue,
+                background: AppColors.lightBlue,
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           if (o.unmatched.isEmpty)
             const WhitePanel(
-              child: Text(
-                '배정할 학생이 없어요. 모든 학생의 룸메이트가 정해졌어요!',
-                style: TextStyle(fontSize: 14, color: AppColors.muted),
+              child: Row(
+                children: [
+                  Icon(Icons.celebration_outlined, color: AppColors.blue),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '모든 학생의 룸메이트가 정해졌어요!',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           for (final entry in groups.entries) ...[
-            _groupCard(entry.key, entry.value),
+            _GroupCard(groupKey: entry.key, members: entry.value),
             const SizedBox(height: 10),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _statTile(String label, String value, Color color) {
-    return Expanded(
-      child: WhitePanel(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        child: Column(
-          children: [
-            Text(
-              label,
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _groupCard(String key, List<TeacherStudent> members) {
-    return WhitePanel(
-      padding: EdgeInsets.zero,
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-          title: Text(
-            key,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-          ),
-          subtitle: Text(
-            '${members.length}명'
-            '${members.length.isOdd ? ' · 홀수라 1명은 다른 그룹과 맞춰봐야 해요' : ''}',
-            style: const TextStyle(fontSize: 12, color: AppColors.muted),
-          ),
-          children: [
-            for (final s in members)
-              ListTile(
-                dense: true,
-                leading: CircleAvatar(
-                  radius: 15,
-                  backgroundColor: AppColors.lightBlue,
-                  child: Text(
-                    s.name.isNotEmpty ? s.name[0] : '?',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.blue,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  s.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  '취침 ${s.profile.sleep} · 기상 ${s.profile.wake} · 체류 ${s.profile.stayLabel}',
-                ),
-                trailing: _preferenceChip(s),
-              ),
-            const SizedBox(height: 6),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _preferenceChip(TeacherStudent s) {
-    final label = s.wantsAuto ? '자동 매칭 희망' : '미신청';
-    final color = s.wantsAuto ? AppColors.blue : AppColors.muted;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: s.wantsAuto ? AppColors.lightBlue : AppColors.background,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
       ),
     );
   }
@@ -462,6 +304,332 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- 대시보드 조각
+
+/// 배정 현황: 확정 비율 막대 + 등록·확정·배정 대상 타일
+class _ProgressPanel extends StatelessWidget {
+  final TeacherOverview overview;
+
+  const _ProgressPanel({required this.overview});
+
+  @override
+  Widget build(BuildContext context) {
+    final o = overview;
+    final ratio = o.totalCount == 0 ? 0.0 : o.matchedCount / o.totalCount;
+    return WhitePanel(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.groups_rounded, color: AppColors.blue),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  '룸메이트 배정 현황',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+              Text(
+                '${(ratio * 100).round()}%',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.blue,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 8,
+              backgroundColor: AppColors.lightBlue,
+              color: AppColors.blue,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _StatBox(
+                icon: Icons.person_outline_rounded,
+                label: '등록 학생',
+                value: '${o.totalCount}명',
+                color: AppColors.text,
+              ),
+              const SizedBox(width: 8),
+              _StatBox(
+                icon: Icons.favorite_border_rounded,
+                label: '확정 완료',
+                value: '${o.matchedCount}명',
+                color: AppColors.blue,
+              ),
+              const SizedBox(width: 8),
+              _StatBox(
+                icon: Icons.hourglass_empty_rounded,
+                label: '배정 대상',
+                value: '${o.unmatched.length}명',
+                color: AppColors.caution,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatBox extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  const _StatBox({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 신청 기간: 진행 중/마감 배지, 마감 시각, 배정 대상 구성
+class _PeriodPanel extends StatelessWidget {
+  final TeacherOverview overview;
+
+  const _PeriodPanel({required this.overview});
+
+  @override
+  Widget build(BuildContext context) {
+    final o = overview;
+    final open = o.period.isOpen;
+    return WhitePanel(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.event_note_outlined, color: AppColors.blue),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  '신청 기간',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+              _Chip(
+                text: open ? '진행 중' : '마감',
+                color: open ? AppColors.blue : AppColors.caution,
+                background: open ? AppColors.lightBlue : AppColors.cautionLight,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '마감 ${o.period.deadlineText}',
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.text,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              InfoPill(text: '자동 매칭 희망 ${o.autoCount}명'),
+              InfoPill(text: '미신청 ${o.notAppliedCount}명'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 작은 색 배지
+class _Chip extends StatelessWidget {
+  final String text;
+  final Color color;
+  final Color background;
+
+  const _Chip({
+    required this.text,
+    required this.color,
+    required this.background,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+/// 그룹 하나: 접혀 있을 때는 그룹 이름과 인원, 펼치면 학생 목록
+class _GroupCard extends StatelessWidget {
+  final String groupKey;
+  final List<TeacherStudent> members;
+
+  const _GroupCard({required this.groupKey, required this.members});
+
+  @override
+  Widget build(BuildContext context) {
+    final auto = members.where((s) => s.wantsAuto).length;
+    return FoldableCard(
+      icon: Icons.apartment_rounded,
+      title: groupKey,
+      summary:
+          '${members.length}명 · 자동 희망 $auto명'
+          '${members.length.isOdd ? ' · 홀수라 1명은 다른 그룹과 맞춰요' : ''}',
+      child: Column(
+        children: [
+          for (final (i, s) in members.indexed) ...[
+            if (i > 0) const Divider(height: 1, color: AppColors.border),
+            _StudentRow(student: s),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 학생 한 줄: 이름 첫 글자 · 이름 · 학번 · 생활 요약 · 매칭 방식
+class _StudentRow extends StatelessWidget {
+  final TeacherStudent student;
+
+  const _StudentRow({required this.student});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = student;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 17,
+            backgroundColor: AppColors.lightBlue,
+            child: Text(
+              s.name.isNotEmpty ? s.name[0] : '?',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.blue,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    text: s.name,
+                    children: [
+                      TextSpan(
+                        text: '  ${s.id}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  profileSummary(s.profile),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          _Chip(
+            text: s.wantsAuto ? '자동 희망' : '미신청',
+            color: s.wantsAuto ? AppColors.blue : AppColors.muted,
+            background: s.wantsAuto
+                ? AppColors.lightBlue
+                : AppColors.background,
+          ),
+        ],
       ),
     );
   }
