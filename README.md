@@ -26,8 +26,9 @@
 ## 실행
 
 ```bash
-flutter run
+flutter run                                      # 안드로이드 기기 또는 에뮬레이터에서 실행
 flutter analyze                                  # 코드 검사
+flutter test --concurrency=1                     # 테스트
 ```
 
 - **학생:** 첫 화면 → 학생으로 시작하기 → 학번과 생년월일 6자리(YYMMDD)로 로그인 (닉네임은 명단 데이터로 미리 정해져 있음)

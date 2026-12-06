@@ -491,8 +491,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
   /// 받은 신청 카드. 나도 이 학생에게 신청했으면 두 신청을 합쳐 '서로 신청' 한 장으로 보여준다
   Widget _buildReceivedCard(RoommateRequest req) {
     final senderId = req.fromId;
-    // 학생끼리는 닉네임만 보인다 (예전 신청에 남은 이름 대신 최신 닉네임)
-    final sender = _candidateProfiles[senderId]?.displayName ?? req.fromName;
+    final sender = req.fromName; // 신청할 때 저장한 닉네임 (학생끼리는 닉네임만 보인다)
     final mySent = _sentById[senderId];
     final isMutual = mySent != null;
     final isAccepted =
@@ -609,7 +608,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
   /// 보낸 신청 카드
   Widget _buildSentCard(RoommateRequest req) {
     final targetId = req.toId;
-    final name = _candidateProfiles[targetId]?.displayName ?? req.toName;
+    final name = req.toName;
     final isThisPartnerConfirmed = _confirmedPartner?.id == targetId;
     final isRejected = req.status == RequestStatus.rejected;
     final isAccepted = req.status == RequestStatus.accepted;
