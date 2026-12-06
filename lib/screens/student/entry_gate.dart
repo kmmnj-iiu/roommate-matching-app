@@ -25,6 +25,7 @@ class _EntryGateState extends State<EntryGate> {
   StudentRef? _confirmedPartner; // 최종 확정된 룸메이트 (있으면 추천 기능 차단)
   bool _checking = true;
   String? _initError;
+  bool _notOnRoster = false; // 로그인은 됐지만 기숙사 신청 명단(users 문서)에 없는 학번
 
   @override
   void initState() {
@@ -39,6 +40,7 @@ class _EntryGateState extends State<EntryGate> {
       setState(() {
         _checking = true;
         _initError = null;
+        _notOnRoster = false;
       });
     }
 
@@ -58,7 +60,13 @@ class _EntryGateState extends State<EntryGate> {
         const Duration(seconds: 20),
       );
       if (account == null) {
-        throw Exception('기숙사 신청 명단에 없는 학번이에요. 기숙사 사무실에 문의해 주세요.');
+        if (!mounted) return;
+        setState(() {
+          _initError = '기숙사 신청 명단에 없는 학번이에요. 학번을 확인하거나 기숙사 사무실에 문의해 주세요.';
+          _notOnRoster = true;
+          _checking = false;
+        });
+        return;
       }
       final user = await UserStorageService.getMyProfile().timeout(
         const Duration(seconds: 20),
@@ -102,15 +110,20 @@ class _EntryGateState extends State<EntryGate> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.cloud_off_rounded,
+                Icon(
+                  _notOnRoster
+                      ? Icons.person_off_rounded
+                      : Icons.cloud_off_rounded,
                   size: 48,
                   color: AppColors.danger,
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Firebase 연결에 실패했습니다',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                Text(
+                  _notOnRoster ? '로그인할 수 없어요' : '정보를 불러오지 못했어요',
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -119,10 +132,17 @@ class _EntryGateState extends State<EntryGate> {
                   style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
                 const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: _checkRegistration,
-                  child: const Text('다시 시도'),
-                ),
+                if (!_notOnRoster)
+                  FilledButton(
+                    onPressed: _checkRegistration,
+                    child: const Text('다시 시도'),
+                  ),
+                // 다른 학번으로 로그인할 수 있게 (명단에 없는 학번이면 다시 시도해도 같은 결과)
+                if (UserStorageService.isSignedIn)
+                  TextButton(
+                    onPressed: _signOut,
+                    child: const Text('로그아웃하고 다른 학번으로 로그인'),
+                  ),
               ],
             ),
           ),

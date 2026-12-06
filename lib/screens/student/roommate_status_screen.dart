@@ -479,22 +479,31 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Row(
-                                          children: [
-                                            _Avatar(name: sender),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              isMutual
-                                                  ? '$sender님과 서로 신청'
-                                                  : '$sender님의 신청',
-                                              style: const TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w800,
-                                                color: AppColors.text,
+                                        // 닉네임이 길어도 오른쪽 상태 배지와 겹치지 않게 남는 폭만 쓴다
+                                        Expanded(
+                                          child: Row(
+                                            children: [
+                                              _Avatar(name: sender),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  isMutual
+                                                      ? '$sender님과 서로 신청'
+                                                      : '$sender님의 신청',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppColors.text,
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
+                                        const SizedBox(width: 8),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 8,
@@ -738,9 +747,9 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   ? (requestedBy == null
                                         ? '상대방이 수락했어요'
                                         : requestedBy == _myId
-                                        ? '상대방 수락 대기 중..'
+                                        ? '상대방의 확정 승인을 기다리는 중이에요'
                                         : '상대방이 확정을 요청했어요')
-                                  : '상대방 확정 대기 중..';
+                                  : '상대방의 수락을 기다리는 중이에요';
 
                               return _RequestCard(
                                 highlighted: isThisPartnerConfirmed,

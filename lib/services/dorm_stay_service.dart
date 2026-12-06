@@ -59,7 +59,7 @@ class DormStayService {
   static const _collection = 'stay_analysis';
 
   /// GPS 데이터가 바뀌면 이 값을 바꾼다. 버전이 다른 저장본은 쓰지 않고 다시 분석한다
-  static const _dataVersion = 'stay_analysis_2026_1_v4';
+  static const _dataVersion = 'stay_analysis_2026_1_v5';
 
   static Map<String, List<double>>? _dailyHours; // 학번 → 날짜별 체류 시간(시간)
   static Map<String, StayAnalysis>? _cache;

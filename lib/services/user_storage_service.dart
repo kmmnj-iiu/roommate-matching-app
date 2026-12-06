@@ -5,10 +5,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/dorm_stay_service.dart';
+import 'package:dorm_mate/services/error_messages.dart';
 
 /// Firestore 데이터 접근 계층
 ///
-/// 로그인: 학번 + 비밀번호 (Firebase Auth 이메일/비밀번호 방식.
+/// 로그인: 학번 + 생년월일 6자리 (Firebase Auth 이메일/비밀번호 방식, 생년월일이 비밀번호.
 ///         학번을 `<학번>@student.roomfit.app` 형태의 내부용 이메일로 바꿔서 사용)
 ///
 /// 컬렉션 구조 (모든 연결은 이름이 아니라 학번으로 한다)
@@ -104,12 +105,14 @@ class UserStorageService {
           return '시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
         case 'network-request-failed':
           return '네트워크 연결을 확인해 주세요.';
+        case 'invalid-email':
+          return '학번을 다시 확인해 주세요.';
         case 'operation-not-allowed':
           return 'Firebase 콘솔에서 이메일/비밀번호 로그인이 꺼져 있습니다. 관리자에게 문의해 주세요.';
       }
-      return '로그인 오류: ${error.message ?? error.code}';
     }
-    return '로그인 오류: $error';
+    // 그 밖의 오류는 원문 대신 공통 한국어 안내로 (원문은 로그에만)
+    return friendlyError(error);
   }
 
   // 로그인 확인 후 uid 반환 (로그인 전이면 예외)

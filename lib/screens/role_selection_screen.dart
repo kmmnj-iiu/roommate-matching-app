@@ -53,7 +53,7 @@ class RoleSelectionScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: const Text(
-                    'ROOMFIT',
+                    'DORM MATE',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
