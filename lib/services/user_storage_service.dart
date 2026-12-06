@@ -330,9 +330,13 @@ class UserStorageService {
       if (await isStudentMatched(targetId)) {
         throw Exception('$targetName님은 이미 다른 학생과 룸메이트가 확정되어 신청할 수 없어요.');
       }
-      final target = await findStudentById(targetId);
+      final targetData = await _userDataById(targetId);
+      final target = _roommateOrNull(targetData);
       if (target == null) {
         throw Exception('프로필을 등록한 학생에게만 신청할 수 있어요.');
+      }
+      if (targetData!['matching_preference'] == MatchingPreference.auto) {
+        throw Exception('$targetName님은 기숙사 자동 매칭을 기다리고 있어서 신청할 수 없어요.');
       }
       // 같은 방을 쓰려면 같은 동이어야 함 (흡연 여부가 다른 건 화면에서 경고만 함)
       if (myProfile != null && myProfile.dorm != target.dorm) {
@@ -355,15 +359,23 @@ class UserStorageService {
   }
 
   // 학번으로 프로필을 등록한 학생 한 명 찾기 (없으면 null)
-  static Future<Roommate?> findStudentById(String studentId) async {
+  static Future<Roommate?> findStudentById(String studentId) async =>
+      _roommateOrNull(await _userDataById(studentId));
+
+  // 학번으로 users 문서 하나 읽기 (없으면 null)
+  static Future<Map<String, dynamic>?> _userDataById(String studentId) async {
     _requireUid();
     final snap = await _users
         .where('student_id', isEqualTo: studentId)
         .limit(1)
         .get();
-    if (snap.docs.isEmpty) return null;
+    return snap.docs.isEmpty ? null : snap.docs.first.data();
+  }
+
+  static Roommate? _roommateOrNull(Map<String, dynamic>? data) {
+    if (data == null) return null;
     try {
-      return Roommate.fromJson(snap.docs.first.data());
+      return Roommate.fromJson(data);
     } catch (_) {
       return null; // 필드가 빠진 문서
     }
@@ -813,13 +825,17 @@ class UserStorageService {
   // 추천 후보
   // ---------------------------------------------------------------------------
 
-  // 룸메이트 후보 불러오기: Firestore에 가입한 학생 전부 (학번 기준 중복 제거, 확정된 사람은 제외)
+  // 룸메이트 후보 불러오기: Firestore에 가입한 학생 전부 (학번 기준 중복 제거).
+  // 확정된 학생과 '알아서 매칭해 주세요'(기숙사 자동 매칭)를 고른 학생은 뺀다
   static Future<List<Roommate>> loadAllCandidates() async {
     _requireUid();
 
     final snap = await _users.get();
     final byId = <String, Roommate>{}; // 같은 학번이 여러 번 있으면 처음 것만
     for (final doc in snap.docs) {
+      if (doc.data()['matching_preference'] == MatchingPreference.auto) {
+        continue;
+      }
       final Roommate candidate;
       try {
         candidate = Roommate.fromJson(doc.data());

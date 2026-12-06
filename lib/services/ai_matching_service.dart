@@ -32,13 +32,28 @@ class AiMatchResponse {
   /// GPS 기록으로 AI가 분석한 내 기숙사 체류 (예: '중간 (42%)', 'GPS 데이터 없음')
   final String myStayLabel;
 
+  /// AI를 다시 부르지 않고 저장해 둔 지난 결과를 돌려준 경우
+  final bool fromCache;
+
   AiMatchResponse({
     required this.recommendations,
     this.myStayLabel = Roommate.unanalyzedStay,
+    this.fromCache = false,
   });
+
+  AiMatchResponse _asCached() => AiMatchResponse(
+    recommendations: recommendations,
+    myStayLabel: myStayLabel,
+    fromCache: true,
+  );
 }
 
 class AiMatchingService {
+  /// 학번 → 마지막 추천 (AI에 보낸 내용 전체를 key로). 앱을 끄면 사라진다.
+  /// 내 프로필·중요도·후보 목록과 후보 정보가 하나라도 바뀌면 key가 달라져 다시 AI에게 묻는다.
+  static final _lastResults =
+      <String, ({String key, AiMatchResponse response})>{};
+
   /// 중요도 순위별 가중치(%): 1순위 30, 2순위 25, 3순위 20, 4순위 12, 5순위 8, 6순위 5 (합 100)
   static const rankWeights = [30, 25, 20, 12, 8, 5];
 
@@ -134,6 +149,11 @@ class AiMatchingService {
         '음주 ${p.drinkingPerWeek}, 청소 ${p.cleaningPerWeek}, 식사 ${p.eatInRoom}, 통화 ${p.callInRoom}, '
         '잠귀예민 ${p.lightSleeper}, 코골이 ${p.snoring}';
 
+    // AI에 보낼 내용이 지난번과 똑같으면 저장해 둔 결과를 그대로 쓴다 (무료 사용량이 하루 약 20번이라)
+    final cacheKey = jsonEncode([myInfo, weightText, candidatesJson]);
+    final last = _lastResults[p.studentId];
+    if (last != null && last.key == cacheKey) return last.response._asCached();
+
     // 1단계: 후보 전원의 점수만 받는다 (이유까지 쓰게 하면 응답이 길어져 몇 분씩 걸림)
     final scorePrompt =
         '''
@@ -194,7 +214,7 @@ class AiMatchingService {
 [{"id":"후보자 id 그대로","reason":"핵심 평가 2문장","warnings":[]}]
 ''';
 
-    return GeminiClient.generateJson(reasonPrompt, (json) {
+    final response = await GeminiClient.generateJson(reasonPrompt, (json) {
       final byId = {
         for (final item in json as List<dynamic>) item['id'].toString(): item,
       };
@@ -218,5 +238,7 @@ class AiMatchingService {
         ],
       );
     });
+    _lastResults[p.studentId] = (key: cacheKey, response: response);
+    return response;
   }
 }

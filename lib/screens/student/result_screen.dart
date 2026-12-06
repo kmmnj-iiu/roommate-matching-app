@@ -162,9 +162,11 @@ class _ResultScreenState extends State<ResultScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            '카드를 누르면 추천 이유와 상세 비교를 볼 수 있어요.',
-            style: TextStyle(fontSize: 13, color: AppColors.muted),
+          Text(
+            widget.response.fromCache
+                ? '조건이 그대로라 지난 추천 결과를 다시 보여줘요. 카드를 누르면 자세히 볼 수 있어요.'
+                : '카드를 누르면 추천 이유와 상세 비교를 볼 수 있어요.',
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
           // 후보가 없으면 대시보드가 안내하고 이 화면을 열지 않는다
