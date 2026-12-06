@@ -159,16 +159,10 @@ class ChatMessage {
   static const systemSender = 'SYSTEM';
 
   final String senderId; // 보낸 사람 학번 (시스템 메시지는 'SYSTEM')
-  final String senderName;
   final String text;
   final DateTime? createdAt;
 
-  ChatMessage({
-    required this.senderId,
-    required this.senderName,
-    required this.text,
-    this.createdAt,
-  });
+  ChatMessage({required this.senderId, required this.text, this.createdAt});
 
   bool get isSystem => senderId == systemSender;
 

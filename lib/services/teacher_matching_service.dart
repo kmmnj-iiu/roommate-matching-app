@@ -175,9 +175,6 @@ class TeacherMatchingService {
   /// 응답이 실패하거나 일부 쌍이 빠졌을 때 다시 요청하는 횟수 (첫 요청 포함)
   static const aiMaxAttempts = 3;
 
-  /// 동시에 보낼 AI 요청 수 (무료 키 분당 한도 때문에 하나씩 보낸다)
-  static const aiConcurrency = 1;
-
   /// 요청 하나에서 시도할 AI 모델 수 (모델이 많아 하나씩 다 시도하면 너무 오래 걸림)
   static const aiMaxModels = 3;
 
@@ -463,12 +460,9 @@ class TeacherMatchingService {
       onProgress?.call(done, batches.length);
     }
 
-    // 무료 API 사용량 제한을 고려해 aiConcurrency개씩 나눠서 동시에 요청
-    for (var i = 0; i < batches.length; i += aiConcurrency) {
-      await Future.wait(
-        batches.skip(i).take(aiConcurrency).map(scoreBatch),
-        eagerError: true,
-      );
+    // 무료 키는 분당 요청 수 한도(429)가 있어 묶음을 하나씩 차례로 보낸다
+    for (final batch in batches) {
+      await scoreBatch(batch);
     }
     return result;
   }

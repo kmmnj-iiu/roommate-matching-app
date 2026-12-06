@@ -531,7 +531,6 @@ class UserStorageService {
             final data = d.data();
             return ChatMessage(
               senderId: data['senderId']?.toString() ?? '',
-              senderName: data['senderName']?.toString() ?? '',
               text: data['text']?.toString() ?? '',
               createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
             );
