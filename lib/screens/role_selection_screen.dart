@@ -4,16 +4,38 @@ import 'package:dorm_mate/screens/student/entry_gate.dart';
 import 'package:dorm_mate/screens/teacher/teacher_login_page.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
-/// 0. 앱 최초 진입 시 학생 / 선생님 역할을 선택하는 화면
+/// 0. 앱 첫 화면: 학생은 가운데 버튼으로 로그인, 관리자는 오른쪽 위 '관리자'로 들어간다
 class RoleSelectionScreen extends StatelessWidget {
   const RoleSelectionScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // 관리자 입구는 로그아웃 버튼처럼 오른쪽 위에 작게 둔다
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const TeacherLoginPage()),
+              );
+            },
+            child: const Text(
+              '관리자',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -75,26 +97,16 @@ class RoleSelectionScreen extends StatelessWidget {
                   letterSpacing: -0.6,
                 ),
               ),
-              const SizedBox(height: 10),
-              const Text(
-                '이용하실 사용자 유형을 선택해 주세요',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  color: AppColors.muted,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
               const Spacer(flex: 4),
-              // 학생 시작 버튼
+              // 학생 시작 버튼: 예전 '내 정보 등록하고 시작하기'와 같은 자리·크기 (화면 맨 아래)
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
+                  minimumSize: const Size.fromHeight(56),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                   textStyle: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 16.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -103,35 +115,8 @@ class RoleSelectionScreen extends StatelessWidget {
                     context,
                   ).push(MaterialPageRoute(builder: (_) => const EntryGate()));
                 },
-                icon: const Icon(Icons.person_rounded),
-                label: const Text('학생으로 시작하기'),
-              ),
-              const SizedBox(height: 10),
-              // 선생님(관리자) 시작 버튼
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.text,
-                  side: const BorderSide(color: AppColors.border, width: 1.3),
-                  minimumSize: const Size.fromHeight(54),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const TeacherLoginPage()),
-                  );
-                },
-                icon: const Icon(
-                  Icons.admin_panel_settings_rounded,
-                  color: AppColors.blue,
-                ),
-                label: const Text('선생님(생활관 관리자)으로 시작하기'),
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('학번으로 로그인'),
               ),
             ],
           ),

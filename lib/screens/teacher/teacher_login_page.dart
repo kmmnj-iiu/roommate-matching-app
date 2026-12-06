@@ -69,7 +69,7 @@ class _TeacherLoginPageState extends State<TeacherLoginPage> {
               ),
               const SizedBox(height: 8),
               const Text(
-                '신청 마감 후 아직 룸메이트가 정해지지 않은 학생들을 생활패턴 기준으로 배정합니다.',
+                '룸메이트가 없는 학생을 AI로 배정해요.',
                 style: TextStyle(fontSize: 13.5, color: AppColors.muted),
               ),
               const SizedBox(height: 20),

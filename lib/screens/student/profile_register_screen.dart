@@ -11,7 +11,18 @@ import 'package:dorm_mate/models/profile_constants.dart';
 class ProfileRegisterScreen extends StatefulWidget {
   final RegisteredUserProfile? initialProfile;
 
-  const ProfileRegisterScreen({super.key, this.initialProfile});
+  /// 첫 등록처럼 EntryGate 안에 바로 놓일 때: 저장 후 화면을 닫지 않고 이 함수를 부른다
+  final ValueChanged<RegisteredUserProfile>? onSaved;
+
+  /// 있으면 오른쪽 위에 로그아웃 버튼을 둔다 (첫 등록 화면)
+  final Future<void> Function()? onSignedOut;
+
+  const ProfileRegisterScreen({
+    super.key,
+    this.initialProfile,
+    this.onSaved,
+    this.onSignedOut,
+  });
 
   @override
   State<ProfileRegisterScreen> createState() => _ProfileRegisterScreenState();
@@ -194,7 +205,11 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
       final saved = await UserStorageService.saveMyProfile(profile);
 
       if (!mounted) return;
-      Navigator.of(context).pop(saved);
+      if (widget.onSaved != null) {
+        widget.onSaved!(saved);
+      } else {
+        Navigator.of(context).pop(saved);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -220,7 +235,9 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 20),
+            padding: EdgeInsets.only(
+              right: widget.onSignedOut != null ? 4 : 20,
+            ),
             child: Center(
               child: Text(
                 '${_step + 1} / 3',
@@ -232,6 +249,18 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
               ),
             ),
           ),
+          if (widget.onSignedOut != null)
+            TextButton(
+              onPressed: _saving ? null : widget.onSignedOut,
+              child: const Text(
+                '로그아웃',
+                style: TextStyle(
+                  color: AppColors.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          if (widget.onSignedOut != null) const SizedBox(width: 4),
         ],
       ),
       body: Column(

@@ -127,7 +127,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _submit(),
                         decoration: const InputDecoration(
-                          hintText: 'YYMMDD  예: 070315',
+                          hintText: '예: 070315',
                           counterText: '',
                         ),
                       ),

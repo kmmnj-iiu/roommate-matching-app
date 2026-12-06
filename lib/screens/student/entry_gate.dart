@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/student/matched_home_screen.dart';
 import 'package:dorm_mate/screens/student/nickname_screen.dart';
+import 'package:dorm_mate/screens/student/profile_register_screen.dart';
 import 'package:dorm_mate/screens/student/recommendation_dashboard_screen.dart';
 import 'package:dorm_mate/screens/student/student_login_screen.dart';
-import 'package:dorm_mate/screens/student/welcome_screen.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
@@ -140,10 +140,9 @@ class _EntryGateState extends State<EntryGate> {
     }
 
     if (_savedUser == null) {
-      return WelcomeScreen(
-        onRegistered: (profile) {
-          setState(() => _savedUser = profile);
-        },
+      // 프로필이 없으면 안내 화면 없이 바로 등록 화면을 연다
+      return ProfileRegisterScreen(
+        onSaved: (profile) => setState(() => _savedUser = profile),
         onSignedOut: _signOut,
       );
     }
