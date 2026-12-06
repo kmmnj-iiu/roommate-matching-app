@@ -94,6 +94,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     final retry = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true, // 작은 화면·큰 글씨에서도 내용이 잘리지 않게
         title: const Text(
           'AI 분석에 실패했어요',
           style: TextStyle(fontWeight: FontWeight.w800),

@@ -131,6 +131,44 @@ class SheetHandle extends StatelessWidget {
   }
 }
 
+/// 화면을 꽉 채우는 세로 배치 (Spacer로 위아래 여백을 나눌 수 있다).
+/// 작은 화면이나 큰 글씨 설정이라 내용이 화면보다 길면 넘치지 않고 스크롤된다
+class ScrollFillColumn extends StatelessWidget {
+  final EdgeInsets padding;
+  final CrossAxisAlignment crossAxisAlignment;
+  final List<Widget> children;
+
+  const ScrollFillColumn({
+    super.key,
+    this.padding = EdgeInsets.zero,
+    this.crossAxisAlignment = CrossAxisAlignment.stretch,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: padding,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - padding.vertical).clamp(
+              0,
+              double.infinity,
+            ),
+          ),
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: crossAxisAlignment,
+              children: children,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 노란 주의 박스 (마감 안내, 오류 안내 등). 글자 크기·여백만 화면에 맞게 바꿔 쓴다
 class WarningBanner extends StatelessWidget {
   final String text;

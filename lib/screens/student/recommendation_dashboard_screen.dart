@@ -273,12 +273,16 @@ class _RecommendationDashboardScreenState
           children: [
             Icon(Icons.meeting_room_outlined, color: AppColors.blue),
             SizedBox(width: 8),
-            Text(
-              'Dorm Mate',
-              style: TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w800,
-                color: AppColors.text,
+            Flexible(
+              child: Text(
+                'Dorm Mate',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text,
+                ),
               ),
             ),
           ],
@@ -381,7 +385,12 @@ class _RecommendationDashboardScreenState
                         ),
                       ),
                       SizedBox(width: 10),
-                      Text('AI가 룸메이트를 분석하고 있어요...'),
+                      Flexible(
+                        child: Text(
+                          'AI가 룸메이트를 분석하고 있어요...',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
                     ],
                   )
                 : Text(

@@ -87,40 +87,40 @@ class _EntryGateState extends State<EntryGate> {
       return Scaffold(
         appBar: AppBar(),
         body: SafeArea(
-          child: Padding(
+          child: ScrollFillColumn(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.cloud_off_rounded,
-                  size: 48,
-                  color: AppColors.danger,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Spacer(),
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 48,
+                color: AppColors.danger,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                '정보를 불러오지 못했어요',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _initError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _checkRegistration,
+                child: const Text('다시 시도'),
+              ),
+              // 다른 학번으로 로그인할 수 있게
+              if (UserStorageService.isSignedIn)
+                TextButton(
+                  onPressed: _signOut,
+                  child: const Text('로그아웃하고 다른 학번으로 로그인'),
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  '정보를 불러오지 못했어요',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _initError!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: _checkRegistration,
-                  child: const Text('다시 시도'),
-                ),
-                // 다른 학번으로 로그인할 수 있게
-                if (UserStorageService.isSignedIn)
-                  TextButton(
-                    onPressed: _signOut,
-                    child: const Text('로그아웃하고 다른 학번으로 로그인'),
-                  ),
-              ],
-            ),
+              const Spacer(),
+            ],
           ),
         ),
       );

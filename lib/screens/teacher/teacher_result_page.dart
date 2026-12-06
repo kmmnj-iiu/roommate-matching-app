@@ -28,6 +28,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true, // 작은 화면·큰 글씨에서도 내용이 잘리지 않게
         title: const Text(
           '룸메이트 배정 확정',
           style: TextStyle(fontWeight: FontWeight.w800),
@@ -63,6 +64,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
+          scrollable: true, // 작은 화면·큰 글씨에서도 내용이 잘리지 않게
           title: const Text(
             '배정 완료',
             style: TextStyle(fontWeight: FontWeight.w800),
@@ -185,11 +187,14 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
         children: [
           Row(
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+              // 제목이 길면 줄을 바꾸고, 배지는 오른쪽에 그대로 둔다
+              Flexible(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

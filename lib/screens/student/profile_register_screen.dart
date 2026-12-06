@@ -466,12 +466,16 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                     children: [
                       SizedBox(
                         width: 52,
-                        child: Text(
-                          weekdayLong[i],
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.text,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            weekdayLong[i],
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                            ),
                           ),
                         ),
                       ),
@@ -500,16 +504,25 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  isNoClass
-                                      ? noClassText
-                                      : _formatTimeOfDay(_dailyClassTimes[i]),
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: isNoClass
-                                        ? AppColors.muted
-                                        : AppColors.blue,
+                                // 좁은 화면·큰 글씨에서는 칸에 맞게 글자를 줄인다
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      isNoClass
+                                          ? noClassText
+                                          : _formatTimeOfDay(
+                                              _dailyClassTimes[i],
+                                            ),
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: isNoClass
+                                            ? AppColors.muted
+                                            : AppColors.blue,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 Icon(

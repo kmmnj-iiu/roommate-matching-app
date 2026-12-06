@@ -58,6 +58,7 @@ Future<bool> handleRoommateConfirm({
     final cancel = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true, // 작은 화면·큰 글씨에서도 내용이 잘리지 않게
         title: const Text(
           '확정 요청 취소',
           style: TextStyle(fontWeight: FontWeight.w800),
@@ -94,6 +95,7 @@ Future<bool> handleRoommateConfirm({
     final answer = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true, // 작은 화면·큰 글씨에서도 내용이 잘리지 않게
         title: const Text(
           '확정 요청 승인',
           style: TextStyle(fontWeight: FontWeight.w800),
@@ -173,6 +175,7 @@ Future<bool> handleRoommateConfirm({
   final send = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true, // 작은 화면·큰 글씨에서도 내용이 잘리지 않게
       title: const Text(
         '최종 룸메이트 확정 요청',
         style: TextStyle(fontWeight: FontWeight.w800),
