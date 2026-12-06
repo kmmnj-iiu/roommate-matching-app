@@ -131,12 +131,6 @@ class UserStorageService {
   // 프로필
   // ---------------------------------------------------------------------------
 
-  // 로그인한 학번이 학교 명단(users 문서)에 있는지
-  static Future<bool> isOnRoster() async {
-    if (!isSignedIn) return false;
-    return (await _users.doc(_requireUid()).get()).exists;
-  }
-
   // 내 생활 프로필 불러오기 (로그인 전이거나 아직 등록하지 않았으면 null)
   static Future<RegisteredUserProfile?> getMyProfile() async {
     if (!isSignedIn) return null;
