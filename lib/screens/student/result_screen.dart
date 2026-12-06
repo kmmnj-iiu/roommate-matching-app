@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 
-import 'package:dorm_mate/models/roommate.dart';
-import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/student/recommendation_detail_sheet.dart';
 import 'package:dorm_mate/screens/student/request_actions.dart';
 import 'package:dorm_mate/services/ai_matching_service.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
+import 'package:dorm_mate/models/student_models.dart';
 
-/// AI 추천 TOP 5 결과 화면. 카드마다 신청(하트)할 수 있고, 누르면 상세 비교 시트가 열린다.
-/// 내가 신청한 상대 목록(하트 상태)은 이 화면이 관리한다
 class ResultScreen extends StatefulWidget {
   final AiMatchResponse response;
 
@@ -46,9 +43,7 @@ class _ResultScreenState extends State<ResultScreen> {
     }
   }
 
-  Future<void> _toggleLike(Roommate candidate) async {
-    final candidateId = candidate.studentId;
-    final candidateName = candidate.displayName;
+  Future<void> _toggleLike(String candidateId, String candidateName) async {
     final wasLiked = _likedIds.contains(candidateId);
     final Set<String>? updated;
     try {
@@ -167,21 +162,28 @@ class _ResultScreenState extends State<ResultScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            widget.response.fromCache
-                ? '조건이 그대로라 지난 추천 결과를 다시 보여줘요. 카드를 누르면 자세히 볼 수 있어요.'
-                : '카드를 누르면 추천 이유와 상세 비교를 볼 수 있어요.',
-            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          const Text(
+            '카드를 누르면 추천 이유와 상세 비교를 볼 수 있어요.',
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
-          // 후보가 없으면 대시보드가 안내하고 이 화면을 열지 않는다
-          for (final (i, item) in list.indexed) ...[
+          if (list.isEmpty)
+            const WhitePanel(
+              child: Text(
+                '같은 기숙사 동과 흡연 여부가 일치하는 후보를 찾지 못했습니다.',
+                style: TextStyle(fontSize: 15, color: AppColors.muted),
+              ),
+            ),
+          for (int i = 0; i < list.length; i++) ...[
             _RankCard(
               rank: i + 1,
-              item: item,
-              isLiked: _likedIds.contains(item.profile.studentId),
-              onToggleLike: () => _toggleLike(item.profile),
-              onTap: () => _openDetail(item, i + 1),
+              item: list[i],
+              isLiked: _likedIds.contains(list[i].profile.studentId),
+              onToggleLike: () => _toggleLike(
+                list[i].profile.studentId,
+                list[i].profile.displayName,
+              ),
+              onTap: () => _openDetail(list[i], i + 1),
             ),
             const SizedBox(height: 10),
           ],
@@ -200,7 +202,7 @@ class _ResultScreenState extends State<ResultScreen> {
       me: widget.me,
       myStayLabel: widget.response.myStayLabel,
       isLiked: () => _likedIds.contains(id),
-      onToggleLike: () => _toggleLike(item.profile),
+      onToggleLike: () => _toggleLike(id, item.profile.displayName),
     );
   }
 }

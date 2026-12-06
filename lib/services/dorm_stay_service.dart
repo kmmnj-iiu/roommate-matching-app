@@ -1,6 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -61,7 +59,7 @@ class DormStayService {
   static const _collection = 'stay_analysis';
 
   /// GPS 데이터가 바뀌면 이 값을 바꾼다. 버전이 다른 저장본은 쓰지 않고 다시 분석한다
-  static const _dataVersion = 'stay_analysis_2026_1_v5';
+  static const _dataVersion = 'stay_analysis_2026_1_v4';
 
   static Map<String, List<double>>? _dailyHours; // 학번 → 날짜별 체류 시간(시간)
   static Map<String, StayAnalysis>? _cache;
@@ -79,21 +77,29 @@ class DormStayService {
     return _dailyHours!;
   }
 
-  /// AI에게 보낼 요약: 요일별·주차별 하루 평균 체류 시간 (학기 시작일이 월요일)
+  /// AI에게 보낼 요약: 요일별·주차별 하루 평균 체류 시간
   static Map<String, dynamic> _summaryFor(String id, List<double> daily) {
+    final weekday = List<double>.filled(7, 0);
+    final weekdayCount = List<int>.filled(7, 0);
     final weeks = daily.length ~/ 7;
+    final weekly = <double>[];
+    for (var w = 0; w < weeks; w++) {
+      var sum = 0.0;
+      for (var d = 0; d < 7; d++) {
+        final h = daily[w * 7 + d];
+        sum += h;
+        weekday[d] += h; // 학기 시작일이 월요일
+        weekdayCount[d]++;
+      }
+      weekly.add(sum / 7);
+    }
     double r1(double v) => (v * 10).round() / 10;
-    double avg(Iterable<double> v) => v.fold(0.0, (a, b) => a + b) / v.length;
     return {
       'id': id,
       'weekday_avg_hours': [
-        for (var d = 0; d < 7; d++)
-          r1(avg([for (var w = 0; w < weeks; w++) daily[w * 7 + d]])),
+        for (var d = 0; d < 7; d++) r1(weekday[d] / weekdayCount[d]),
       ],
-      'weekly_avg_hours': [
-        for (var w = 0; w < weeks; w++)
-          r1(avg(daily.sublist(w * 7, w * 7 + 7))),
-      ],
+      'weekly_avg_hours': weekly.map(r1).toList(),
     };
   }
 
@@ -152,7 +158,7 @@ class DormStayService {
     }
     return [
       for (final r in people)
-        if (cache[r.studentId] case final a?) _withAnalysis(r, a) else r,
+        cache[r.studentId] == null ? r : _withAnalysis(r, cache[r.studentId]!),
     ];
   }
 
@@ -165,6 +171,7 @@ class DormStayService {
     List<Roommate> people, {
     void Function(String message)? onProgress,
   }) async {
+    final list = people;
     final daily = await _loadDailyHours();
     final Map<String, StayAnalysis> cache;
     try {
@@ -175,14 +182,17 @@ class DormStayService {
     }
 
     final todo = <String>{
-      for (final r in people)
+      for (final r in list)
         if (daily.containsKey(r.studentId) && !cache.containsKey(r.studentId))
           r.studentId,
     }.toList()..sort();
 
     const batchSize = 60; // 학생 한 명당 숫자 23개라 60명도 한 번에 보낼 수 있음
     for (var i = 0; i < todo.length; i += batchSize) {
-      final batch = todo.sublist(i, math.min(i + batchSize, todo.length));
+      final batch = todo.sublist(
+        i,
+        i + batchSize > todo.length ? todo.length : i + batchSize,
+      );
       onProgress?.call('AI가 GPS 기록으로 기숙사 체류 시간을 분석 중이에요 (${batch.length}명)');
       final result = await _requestAnalysis([
         for (final id in batch) _summaryFor(id, daily[id]!),
@@ -202,7 +212,10 @@ class DormStayService {
           'AI가 일부 학생(${stillMissing.length}명)의 기숙사 체류 분석을 하지 못했어요. 잠시 후 다시 시도해 주세요.',
         );
       }
-      final fresh = {for (final id in batch) id: result[id]!};
+      final fresh = {
+        for (final id in batch)
+          if (result[id] != null) id: result[id]!,
+      };
       try {
         await _saveResults(fresh);
       } catch (e) {
@@ -212,9 +225,9 @@ class DormStayService {
     }
 
     return [
-      for (final r in people)
-        if (cache[r.studentId] case final a?)
-          _withAnalysis(r, a)
+      for (final r in list)
+        if (cache[r.studentId] != null)
+          _withAnalysis(r, cache[r.studentId]!)
         else if (!daily.containsKey(r.studentId))
           r.withStay(level: Roommate.noGpsStay)
         else

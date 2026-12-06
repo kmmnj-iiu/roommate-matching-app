@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 
-import 'package:dorm_mate/models/profile_constants.dart';
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
+import 'package:dorm_mate/models/profile_constants.dart';
 
-/// 2. 내 정보 전체 항목 등록(및 수정) 페이지. 3단계(기본 조건 → 생활패턴 → 생활습관)로 입력하고,
-/// 저장에 성공하면 저장된 프로필을 돌려주며 닫힌다
+/// 2. 내 정보 전체 항목 등록(및 수정) 페이지
 class ProfileRegisterScreen extends StatefulWidget {
   final RegisteredUserProfile? initialProfile;
 
@@ -21,15 +20,11 @@ class ProfileRegisterScreen extends StatefulWidget {
 class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
   final _scroll = ScrollController();
 
-  static const _defaultSleep = TimeOfDay(hour: 0, minute: 30);
-  static const _defaultWake = TimeOfDay(hour: 8, minute: 30);
-  static const _defaultClass = TimeOfDay(hour: 9, minute: 0);
-
   int _step = 0;
   String _dorm = Roommate.dorms.first;
   String _smoking = 'X';
-  TimeOfDay _sleepTime = _defaultSleep;
-  TimeOfDay _wakeTime = _defaultWake;
+  TimeOfDay _sleepTime = const TimeOfDay(hour: 0, minute: 30);
+  TimeOfDay _wakeTime = const TimeOfDay(hour: 8, minute: 30);
 
   late List<TimeOfDay> _dailyClassTimes;
   late List<bool> _dailyNoClass;
@@ -47,22 +42,32 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
 
   static const _roomOptions = ['O', 'X', '상관없음'];
   static const _steps = ['1. 기본 조건', '2. 생활패턴', '3. 생활습관'];
-  static const _lastStep = 2;
 
   @override
   void initState() {
     super.initState();
     final init = widget.initialProfile;
     if (init != null) {
-      _dorm = init.dorm;
+      _dorm = Roommate.normalizeDorm(init.dorm);
       _smoking = init.smoking;
-      _sleepTime = _toTimeOfDay(init.sleep, _defaultSleep);
-      _wakeTime = _toTimeOfDay(init.wake, _defaultWake);
-      // 공강('수업 없음')인 요일은 시간 칸을 기본값(09:00)으로 둔다
-      _dailyClassTimes = [
-        for (final v in init.dailyFirstClasses) _toTimeOfDay(v, _defaultClass),
-      ];
-      _dailyNoClass = [for (final v in init.dailyFirstClasses) isNoClass(v)];
+      _sleepTime = _parseTimeOfDay(
+        init.sleep,
+        fallbackHour: 0,
+        fallbackMin: 30,
+      );
+      _wakeTime = _parseTimeOfDay(init.wake, fallbackHour: 8, fallbackMin: 30);
+
+      _dailyClassTimes = List<TimeOfDay>.generate(5, (i) {
+        final str = init.dailyFirstClasses[i];
+        if (isNoClass(str)) {
+          return const TimeOfDay(hour: 9, minute: 0);
+        }
+        return _parseTimeOfDay(str, fallbackHour: 9, fallbackMin: 0);
+      });
+      _dailyNoClass = List<bool>.generate(5, (i) {
+        final str = init.dailyFirstClasses[i];
+        return isNoClass(str);
+      });
 
       _drink = init.drinkingPerWeek;
       _clean = init.cleaningPerWeek;
@@ -72,16 +77,24 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
       _snore = init.snoring == 'O';
       _priorities = List<String>.from(init.rank3Priorities);
     } else {
-      _dailyClassTimes = List<TimeOfDay>.filled(5, _defaultClass);
+      _dailyClassTimes = List<TimeOfDay>.filled(
+        5,
+        const TimeOfDay(hour: 9, minute: 0),
+      );
       _dailyNoClass = List<bool>.filled(5, false);
       _priorities = List<String>.from(habitItems);
     }
   }
 
-  /// 'HH:mm' → TimeOfDay (형식이 아니면 [fallback])
-  TimeOfDay _toTimeOfDay(String hhmm, TimeOfDay fallback) {
+  TimeOfDay _parseTimeOfDay(
+    String hhmm, {
+    required int fallbackHour,
+    required int fallbackMin,
+  }) {
     final p = parseHhmm(hhmm);
-    return p == null ? fallback : TimeOfDay(hour: p[0], minute: p[1]);
+    return p == null
+        ? TimeOfDay(hour: fallbackHour, minute: fallbackMin)
+        : TimeOfDay(hour: p[0], minute: p[1]);
   }
 
   String _formatTimeOfDay(TimeOfDay t) => formatHhmm(t.hour, t.minute);
@@ -132,9 +145,11 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     }
   }
 
-  /// onReorderItem은 꺼낸 항목을 뺀 뒤의 위치를 newIndex로 준다
   void _onReorderPriority(int oldIndex, int newIndex) {
     setState(() {
+      if (newIndex > oldIndex) {
+        newIndex -= 1;
+      }
       final item = _priorities.removeAt(oldIndex);
       _priorities.insert(newIndex, item);
     });
@@ -147,16 +162,15 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     });
 
     try {
-      final dailyStrings = [
-        for (var i = 0; i < 5; i++)
-          _dailyNoClass[i]
-              ? noClassText
-              : _formatTimeOfDay(_dailyClassTimes[i]),
-      ];
-      // 예: '월 09:00, 화 수업 없음, ...'
-      final summaryFirstClass = [
-        for (final (i, s) in dailyStrings.indexed) '${weekdayShort[i]} $s',
-      ].join(', ');
+      final dailyStrings = List<String>.generate(5, (i) {
+        return _dailyNoClass[i]
+            ? noClassText
+            : _formatTimeOfDay(_dailyClassTimes[i]);
+      });
+
+      final summaryFirstClass = List<String>.generate(5, (i) {
+        return '${weekdayShort[i]} ${dailyStrings[i]}';
+      }).join(', ');
 
       final profile = RegisteredUserProfile(
         // 학번은 로그인 계정에서 가져오며 화면에서 수정할 수 없다
@@ -209,7 +223,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
             padding: const EdgeInsets.only(right: 20),
             child: Center(
               child: Text(
-                '${_step + 1} / ${_steps.length}',
+                '${_step + 1} / 3',
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -234,11 +248,9 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                     WarningBanner(_error!),
                     const SizedBox(height: 14),
                   ],
-                  switch (_step) {
-                    0 => _buildStep1(),
-                    1 => _buildStep2(),
-                    _ => _buildStep3(),
-                  },
+                  if (_step == 0) _buildStep1(),
+                  if (_step == 1) _buildStep2(),
+                  if (_step == 2) _buildStep3(),
                 ],
               ),
             ),
@@ -249,7 +261,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     );
   }
 
-  /// 맨 위 단계 표시 막대 (누르면 그 단계로 이동)
   Widget _buildStepHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
@@ -291,45 +302,34 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     );
   }
 
-  /// 단계 맨 위의 큰 제목 + 안내 한 줄
-  List<Widget> _stepIntro(String title, String subtitle) => [
-    Text(
-      title,
-      style: const TextStyle(
-        fontSize: 25,
-        fontWeight: FontWeight.w800,
-        color: AppColors.text,
-        height: 1.32,
-      ),
-    ),
-    const SizedBox(height: 8),
-    Text(
-      subtitle,
-      style: const TextStyle(fontSize: 14, color: AppColors.muted),
-    ),
-    const SizedBox(height: 20),
-  ];
-
-  /// 입력 항목 이름 (아래 10px 띄움)
-  List<Widget> _fieldLabel(String text) => [
-    Text(
-      text,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-    ),
-    const SizedBox(height: 10),
-  ];
-
-  /// 1단계: 기숙사 동 · 흡연 여부
   Widget _buildStep1() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ..._stepIntro('내 기본 프로필을\n등록해 주세요', '기숙사 동과 흡연 여부는 1순위 필수 조건으로 저장됩니다.'),
+        const Text(
+          '내 기본 프로필을\n등록해 주세요',
+          style: TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.w800,
+            color: AppColors.text,
+            height: 1.32,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          '기숙사 동과 흡연 여부는 1순위 필수 조건으로 저장됩니다.',
+          style: TextStyle(fontSize: 14, color: AppColors.muted),
+        ),
+        const SizedBox(height: 20),
         WhitePanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ..._fieldLabel('기숙사 동'),
+              const Text(
+                '기숙사 동',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
               // 운영 중인 동이 하나뿐이면 고르지 않고 보여주기만 한다
               if (Roommate.dorms.length == 1)
                 Row(
@@ -357,7 +357,11 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                   onChanged: (v) => setState(() => _dorm = v),
                 ),
               const SizedBox(height: 22),
-              ..._fieldLabel('흡연 여부'),
+              const Text(
+                '흡연 여부',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
               ChoiceTiles<String>(
                 value: _smoking,
                 options: const {'X': '비흡연 (X)', 'O': '흡연 (O)'},
@@ -370,15 +374,25 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     );
   }
 
-  /// 2단계: 취침·기상 시간, 요일별 첫 수업
   Widget _buildStep2() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ..._stepIntro(
+        const Text(
           '하루 생활패턴을\n입력해 주세요',
-          '시간을 눌러 시계 또는 키보드로 직접 시간을 선택할 수 있어요.',
+          style: TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.w800,
+            color: AppColors.text,
+            height: 1.32,
+          ),
         ),
+        const SizedBox(height: 8),
+        const Text(
+          '시간을 눌러 시계 또는 키보드로 직접 시간을 선택할 수 있어요.',
+          style: TextStyle(fontSize: 14, color: AppColors.muted),
+        ),
+        const SizedBox(height: 20),
         WhitePanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -438,7 +452,112 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 style: TextStyle(fontSize: 13, color: AppColors.muted),
               ),
               const SizedBox(height: 14),
-              for (var i = 0; i < 5; i++) _dayClassRow(i),
+              ...List.generate(5, (i) {
+                final isNoClass = _dailyNoClass[i];
+                return Container(
+                  margin: EdgeInsets.only(bottom: i < 4 ? 10 : 0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 52,
+                        child: Text(
+                          weekdayLong[i],
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.text,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: isNoClass
+                              ? null
+                              : () => _pickTime(
+                                  initial: _dailyClassTimes[i],
+                                  onSelected: (t) =>
+                                      setState(() => _dailyClassTimes[i] = t),
+                                ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isNoClass
+                                  ? Colors.white.withValues(alpha: 0.5)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  isNoClass
+                                      ? noClassText
+                                      : _formatTimeOfDay(_dailyClassTimes[i]),
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isNoClass
+                                        ? AppColors.muted
+                                        : AppColors.blue,
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.access_time_rounded,
+                                  size: 18,
+                                  color: isNoClass
+                                      ? AppColors.muted
+                                      : AppColors.blue,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: () => setState(
+                          () => _dailyNoClass[i] = !_dailyNoClass[i],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Checkbox(
+                              value: isNoClass,
+                              activeColor: AppColors.blue,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                              onChanged: (v) =>
+                                  setState(() => _dailyNoClass[i] = v ?? false),
+                            ),
+                            const Text(
+                              '없음',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
             ],
           ),
         ),
@@ -446,116 +565,6 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     );
   }
 
-  /// 요일 한 줄: 요일 이름 · 첫 수업 시간 버튼 · '없음'(공강) 체크
-  Widget _dayClassRow(int i) {
-    final noClass = _dailyNoClass[i];
-    return Container(
-      margin: EdgeInsets.only(bottom: i < 4 ? 10 : 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 52,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                weekdayLong[i],
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: noClass
-                  ? null
-                  : () => _pickTime(
-                      initial: _dailyClassTimes[i],
-                      onSelected: (t) =>
-                          setState(() => _dailyClassTimes[i] = t),
-                    ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: noClass
-                      ? Colors.white.withValues(alpha: 0.5)
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // 좁은 화면·큰 글씨에서는 칸에 맞게 글자를 줄인다
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          noClass
-                              ? noClassText
-                              : _formatTimeOfDay(_dailyClassTimes[i]),
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: noClass ? AppColors.muted : AppColors.blue,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.access_time_rounded,
-                      size: 18,
-                      color: noClass ? AppColors.muted : AppColors.blue,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          InkWell(
-            onTap: () => setState(() => _dailyNoClass[i] = !_dailyNoClass[i]),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Checkbox(
-                  value: noClass,
-                  activeColor: AppColors.blue,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                  onChanged: (v) =>
-                      setState(() => _dailyNoClass[i] = v ?? false),
-                ),
-                const Text(
-                  '없음',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 항목 이름 + 누르면 시간 선택 창이 열리는 시간 버튼
   Widget _timePickerTile({
     required IconData icon,
     required String label,
@@ -563,18 +572,18 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     required VoidCallback onTap,
   }) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Icon(icon, size: 20, color: AppColors.blue),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
+        Row(
+          children: [
+            Icon(icon, size: 20, color: AppColors.blue),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
         InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
@@ -608,15 +617,25 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     );
   }
 
-  /// 3단계: 생활습관 6가지 + 중요도 순위
   Widget _buildStep3() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ..._stepIntro(
+        const Text(
           '생활습관과 우선순위를\n설정해 주세요',
-          '여기서 등록한 우선순위 그대로 AI 추천 점수가 산출됩니다.',
+          style: TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.w800,
+            color: AppColors.text,
+            height: 1.32,
+          ),
         ),
+        const SizedBox(height: 8),
+        const Text(
+          '여기서 등록한 우선순위 그대로 AI 추천 점수가 산출됩니다.',
+          style: TextStyle(fontSize: 14, color: AppColors.muted),
+        ),
+        const SizedBox(height: 20),
         WhitePanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -633,29 +652,47 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 onChanged: (v) => setState(() => _clean = v),
               ),
               const Divider(height: 24, color: AppColors.border),
-              ..._fieldLabel('방 안 식사'),
+              const Text(
+                '방 안 식사 허용',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
               ChoiceTiles<String>(
                 value: _eat,
-                options: {for (final o in _roomOptions) o: roomOptionLabel(o)},
+                options: {for (final o in _roomOptions) o: o},
                 onChanged: (v) => setState(() => _eat = v),
               ),
               const SizedBox(height: 20),
-              ..._fieldLabel('방 안 통화'),
+              const Text(
+                '방 안 통화 허용',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
               ChoiceTiles<String>(
                 value: _call,
-                options: {for (final o in _roomOptions) o: roomOptionLabel(o)},
+                options: {for (final o in _roomOptions) o: o},
                 onChanged: (v) => setState(() => _call = v),
               ),
               const Divider(height: 24, color: AppColors.border),
-              _switchRow(
-                '잠귀가 예민한 편이에요',
-                _lightSleep,
-                (v) => setState(() => _lightSleep = v),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeColor: AppColors.blue,
+                title: const Text(
+                  '잠귀가 예민한 편이에요',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                ),
+                value: _lightSleep,
+                onChanged: (v) => setState(() => _lightSleep = v),
               ),
-              _switchRow(
-                '코골이가 있는 편이에요',
-                _snore,
-                (v) => setState(() => _snore = v),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeColor: AppColors.blue,
+                title: const Text(
+                  '코골이가 있는 편이에요',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                ),
+                value: _snore,
+                onChanged: (v) => setState(() => _snore = v),
               ),
             ],
           ),
@@ -707,7 +744,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 physics: const NeverScrollableScrollPhysics(),
                 buildDefaultDragHandles: false,
                 itemCount: _priorities.length,
-                onReorderItem: _onReorderPriority,
+                onReorder: _onReorderPriority,
                 proxyDecorator: (child, index, animation) {
                   return AnimatedBuilder(
                     animation: animation,
@@ -801,38 +838,19 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     );
   }
 
-  /// 켜고 끄는 한 줄 (잠귀·코골이)
-  Widget _switchRow(String title, bool value, ValueChanged<bool> onChanged) {
-    return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      activeThumbColor: AppColors.blue,
-      title: Text(
-        title,
-        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
-      ),
-      value: value,
-      onChanged: onChanged,
-    );
-  }
-
-  /// 주당 횟수 (0~7회) 빼기·더하기 줄
   Widget _counterRow({
     required String label,
     required int value,
     required ValueChanged<int> onChanged,
   }) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
         Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
               icon: const Icon(Icons.remove_circle_outline),
@@ -852,57 +870,66 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
     );
   }
 
-  /// 이전 / 다음(마지막 단계에서는 저장) 버튼
   Widget _buildBottomBar(bool isEdit) {
-    return BottomBar(
-      child: Row(
-        children: [
-          if (_step > 0) ...[
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            if (_step > 0) ...[
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    side: const BorderSide(color: AppColors.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: _saving ? null : () => _goStep(_step - 1),
+                  child: const Text('이전'),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
             Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
+              flex: 2,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
-                  side: const BorderSide(color: AppColors.border),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                onPressed: _saving ? null : () => _goStep(_step - 1),
-                child: const Text('이전'),
+                onPressed: _saving
+                    ? null
+                    : () {
+                        if (_step < 2) {
+                          _goStep(_step + 1);
+                        } else {
+                          _saveAndFinish();
+                        }
+                      },
+                child: Text(
+                  _step < 2
+                      ? '다음'
+                      : (_saving
+                            ? '저장 중...'
+                            : (isEdit ? '수정 완료' : '내 정보 등록 완료')),
+                ),
               ),
             ),
-            const SizedBox(width: 10),
           ],
-          Expanded(
-            flex: 2,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: _saving
-                  ? null
-                  : () {
-                      if (_step < _lastStep) {
-                        _goStep(_step + 1);
-                      } else {
-                        _saveAndFinish();
-                      }
-                    },
-              child: Text(
-                _step < _lastStep
-                    ? '다음'
-                    : (_saving ? '저장 중...' : (isEdit ? '수정 완료' : '내 정보 등록 완료')),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

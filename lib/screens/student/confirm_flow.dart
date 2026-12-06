@@ -1,9 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
-import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 확정 버튼 문구: 요청 전 '확정 요청' / 내가 요청함 '요청 취소' / 상대가 요청함 '확정 승인'
 String confirmButtonLabel({
@@ -44,29 +45,27 @@ Future<bool> handleRoommateConfirm({
 }) async {
   final messenger = ScaffoldMessenger.of(context);
 
-  // 상대에게 남기는 안내 쪽지. 요청·취소·확정 자체는 이미 끝난 뒤라
-  // 쪽지만 실패했을 때 그 동작이 실패한 것처럼 보이지 않게 오류는 기록만 한다
-  Future<void> system(String text) async {
-    try {
-      await UserStorageService.sendChatMessage(
-        myId: myId,
-        myName: myName,
-        partnerId: partnerId,
-        system: true,
-        text: text,
-      );
-    } catch (e) {
-      debugPrint('확정 안내 쪽지 전송 실패: $e');
-    }
-  }
+  Future<void> system(String text) => UserStorageService.sendChatMessage(
+    myId: myId,
+    myName: myName,
+    partnerId: partnerId,
+    system: true,
+    text: text,
+  );
 
   // ---- 내가 보낸 요청 → 취소
   if (requestedBy == myId) {
     final cancel = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AppDialog(
-        title: '확정 요청 취소',
-        message: '$partnerName님의 승인을 기다리는 중이에요.\n확정 요청을 취소할까요?',
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          '확정 요청 취소',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          '$partnerName님의 승인을 기다리는 중이에요.\n확정 요청을 취소할까요?',
+          style: const TextStyle(height: 1.45),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -94,14 +93,19 @@ Future<bool> handleRoommateConfirm({
   if (requestedBy == partnerId) {
     final answer = await showDialog<String>(
       context: context,
-      builder: (ctx) => AppDialog(
-        title: '확정 요청 승인',
-        message:
-            '$partnerName님이 최종 룸메이트 확정을 요청했어요.\n\n'
-            '• 승인하면 바로 최종 룸메이트로 확정됩니다.\n'
-            '• 확정 후에는 다른 사람과 중복 확정할 수 없습니다.\n'
-            '• 두 사람은 다른 학생의 추천 목록에서 제외됩니다.'
-            '${closed ? '\n\n신청 기간이 끝나서 지금은 거절만 할 수 있어요.' : ''}',
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          '확정 요청 승인',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          '$partnerName님이 최종 룸메이트 확정을 요청했어요.\n\n'
+          '• 승인하면 바로 최종 룸메이트로 확정됩니다.\n'
+          '• 확정 후에는 다른 사람과 중복 확정할 수 없습니다.\n'
+          '• 두 사람은 다른 학생의 추천 목록에서 제외됩니다.'
+          '${closed ? '\n\n신청 기간이 끝나서 지금은 거절만 할 수 있어요.' : ''}',
+          style: const TextStyle(height: 1.45),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -168,13 +172,18 @@ Future<bool> handleRoommateConfirm({
   if (!context.mounted) return false;
   final send = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AppDialog(
-      title: '최종 룸메이트 확정 요청',
-      message:
-          '$partnerName님에게 최종 룸메이트 확정을 요청할까요?\n\n'
-          '• $partnerName님이 승인하면 최종 룸메이트로 확정됩니다.\n'
-          '• 승인 전까지는 요청을 취소할 수 있어요.\n'
-          '• 확정 후에는 다른 사람과 중복 확정할 수 없습니다.',
+    builder: (ctx) => AlertDialog(
+      title: const Text(
+        '최종 룸메이트 확정 요청',
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+      content: Text(
+        '$partnerName님에게 최종 룸메이트 확정을 요청할까요?\n\n'
+        '• $partnerName님이 승인하면 최종 룸메이트로 확정됩니다.\n'
+        '• 승인 전까지는 요청을 취소할 수 있어요.\n'
+        '• 확정 후에는 다른 사람과 중복 확정할 수 없습니다.',
+        style: const TextStyle(height: 1.45),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),

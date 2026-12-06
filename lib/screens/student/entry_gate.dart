@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/student/matched_home_screen.dart';
+import 'package:dorm_mate/screens/student/nickname_screen.dart';
 import 'package:dorm_mate/screens/student/recommendation_dashboard_screen.dart';
 import 'package:dorm_mate/screens/student/student_login_screen.dart';
 import 'package:dorm_mate/screens/student/welcome_screen.dart';
@@ -9,8 +10,7 @@ import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
-/// 학생 모드 입구: 로그인 여부 → 내 정보 등록 여부 → 매칭 확정 여부를 확인해
-/// 로그인 / 환영(등록) / 추천 대시보드 / 확정 후 홈 중 하나를 보여준다
+/// 학생 선택 시 로그인 여부 → 닉네임 → 내 정보 등록 여부 → 매칭 확정 여부를 판별하여 화면을 분기하는 게이트
 class EntryGate extends StatefulWidget {
   const EntryGate({super.key});
 
@@ -19,9 +19,8 @@ class EntryGate extends StatefulWidget {
 }
 
 class _EntryGateState extends State<EntryGate> {
-  static const _timeout = Duration(seconds: 20);
-
   bool _signedIn = false;
+  StudentAccount? _account; // 학교 명단 정보 (학번·실명·닉네임)
   RegisteredUserProfile? _savedUser;
   StudentRef? _confirmedPartner; // 최종 확정된 룸메이트 (있으면 추천 기능 차단)
   bool _checking = true;
@@ -46,6 +45,7 @@ class _EntryGateState extends State<EntryGate> {
     if (!UserStorageService.isSignedIn) {
       setState(() {
         _signedIn = false;
+        _account = null;
         _savedUser = null;
         _confirmedPartner = null;
         _checking = false;
@@ -54,13 +54,24 @@ class _EntryGateState extends State<EntryGate> {
     }
 
     try {
-      final user = await UserStorageService.getMyProfile().timeout(_timeout);
+      final account = await UserStorageService.getMyAccount().timeout(
+        const Duration(seconds: 20),
+      );
+      if (account == null) {
+        throw Exception('기숙사 신청 명단에 없는 학번이에요. 기숙사 사무실에 문의해 주세요.');
+      }
+      final user = await UserStorageService.getMyProfile().timeout(
+        const Duration(seconds: 20),
+      );
       final partner = user == null
           ? null
-          : await UserStorageService.getConfirmedPartner().timeout(_timeout);
+          : await UserStorageService.getConfirmedPartner().timeout(
+              const Duration(seconds: 20),
+            );
       if (!mounted) return;
       setState(() {
         _signedIn = true;
+        _account = account;
         _savedUser = user;
         _confirmedPartner = partner;
         _checking = false;
@@ -86,17 +97,34 @@ class _EntryGateState extends State<EntryGate> {
       return Scaffold(
         appBar: AppBar(),
         body: SafeArea(
-          child: ErrorRetryView(
-            title: '정보를 불러오지 못했어요',
-            message: _initError!,
-            onRetry: _checkRegistration,
-            // 다른 학번으로 로그인할 수 있게
-            extra: UserStorageService.isSignedIn
-                ? TextButton(
-                    onPressed: _signOut,
-                    child: const Text('로그아웃하고 다른 학번으로 로그인'),
-                  )
-                : null,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.cloud_off_rounded,
+                  size: 48,
+                  color: AppColors.danger,
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Firebase 연결에 실패했습니다',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _initError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: _checkRegistration,
+                  child: const Text('다시 시도'),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -104,6 +132,11 @@ class _EntryGateState extends State<EntryGate> {
 
     if (!_signedIn) {
       return StudentLoginScreen(onSignedIn: _checkRegistration);
+    }
+
+    // 첫 로그인: 학생끼리 볼 닉네임부터 정한다
+    if (_account!.nickname.isEmpty) {
+      return NicknameScreen(onSaved: _checkRegistration, onSignedOut: _signOut);
     }
 
     if (_savedUser == null) {
@@ -121,7 +154,7 @@ class _EntryGateState extends State<EntryGate> {
         myId: _savedUser!.studentId,
         myName: _savedUser!.name,
         partner: _confirmedPartner!,
-        onReturnFromStatus: _recheckSilently,
+        onReturnFromStatus: () => _checkRegistration(silent: true),
         onSignedOut: _signOut,
       );
     }
@@ -129,7 +162,7 @@ class _EntryGateState extends State<EntryGate> {
     return RecommendationDashboardScreen(
       user: _savedUser!,
       // 신청 현황에서 확정이 끝났을 수 있으니 돌아오면 상태를 다시 확인한다
-      onReturnFromStatus: _recheckSilently,
+      onReturnFromStatus: () => _checkRegistration(silent: true),
       onProfileUpdated: (updated) {
         setState(() => _savedUser = updated);
       },
@@ -137,18 +170,8 @@ class _EntryGateState extends State<EntryGate> {
     );
   }
 
-  Future<void> _recheckSilently() => _checkRegistration(silent: true);
-
   Future<void> _signOut() async {
-    try {
-      await UserStorageService.signOut();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('로그아웃하지 못했어요. ${friendlyError(e)}')),
-      );
-      return;
-    }
+    await UserStorageService.signOut();
     await _checkRegistration();
   }
 }

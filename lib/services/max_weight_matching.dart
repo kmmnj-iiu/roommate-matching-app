@@ -76,13 +76,6 @@ List<int> maxWeightMatching(
     return dualvar[e.i] + dualvar[e.j] - 2 * e.weight;
   }
 
-  // 파이썬처럼 음수 인덱스(-1 = 마지막)를 허용하는 읽기
-  int at(List<int> list, int idx) => list[idx < 0 ? idx + list.length : idx];
-
-  // 정점 쌍대 변수 중 최솟값
-  double minVertexDual() =>
-      dualvar.sublist(0, nvertex).reduce((a, b) => a < b ? a : b);
-
   List<int> blossomLeaves(int b) {
     if (b < nvertex) return [b];
     final out = <int>[];
@@ -253,6 +246,7 @@ List<int> maxWeightMatching(
         jstep = -1;
         endptrick = 1;
       }
+      int at(List<int> list, int idx) => list[idx < 0 ? idx + list.length : idx];
       var p = labelend[b];
       while (j != 0) {
         label[endpoint[p ^ 1]] = 0;
@@ -318,6 +312,7 @@ List<int> maxWeightMatching(
       jstep = -1;
       endptrick = 1;
     }
+    int at(List<int> list, int idx) => list[idx < 0 ? idx + list.length : idx];
     while (j != 0) {
       j += jstep;
       t = at(childs, j);
@@ -421,7 +416,7 @@ List<int> maxWeightMatching(
 
       if (!maxCardinality) {
         deltatype = 1;
-        delta = minVertexDual();
+        delta = dualvar.sublist(0, nvertex).reduce((a, b) => a < b ? a : b);
       }
       for (var v = 0; v < nvertex; v++) {
         if (label[inblossom[v]] == 0 && bestedge[v] != -1) {
@@ -456,7 +451,9 @@ List<int> maxWeightMatching(
       if (deltatype == -1) {
         // maxCardinality일 때만 여기로 온다: 더 늘릴 수 없으니 마무리
         deltatype = 1;
-        final minDual = minVertexDual();
+        final minDual = dualvar
+            .sublist(0, nvertex)
+            .reduce((a, b) => a < b ? a : b);
         delta = minDual > 0 ? minDual : 0;
       }
 

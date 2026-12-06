@@ -15,59 +15,61 @@ Future<void> main() async {
   runApp(const RoommateApp());
 }
 
-/// 앱 뿌리: 첫 화면은 학생/선생님 역할 선택
 class RoommateApp extends StatelessWidget {
   const RoommateApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final baseTheme = ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: AppColors.background,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.blue,
+        surface: Colors.white,
+      ),
+    );
+
     return MaterialApp(
       title: 'Dorm Mate',
       debugShowCheckedModeBanner: false,
-      theme: appTheme(),
+      theme: baseTheme.copyWith(
+        // 채워진 버튼(FilledButton)은 기본이 파란 배경 + 흰 글자.
+        // 다른 색이 필요한 버튼(연한 파랑 tonal, 빨간 초기화 등)만 화면에서 따로 지정한다
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.blue,
+            foregroundColor: Colors.white,
+          ),
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: AppColors.background,
+          foregroundColor: AppColors.text,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 14,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppColors.blue, width: 1.5),
+          ),
+        ),
+      ),
       home: const RoleSelectionScreen(),
     );
   }
-}
-
-/// 앱 전체 테마 (화면 넘침 테스트도 같은 테마로 그린다)
-ThemeData appTheme() {
-  OutlineInputBorder inputBorder(Color color, {double width = 1}) =>
-      OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: color, width: width),
-      );
-  final baseTheme = ThemeData(
-    useMaterial3: true,
-    scaffoldBackgroundColor: AppColors.background,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.blue,
-      surface: Colors.white,
-    ),
-  );
-  return baseTheme.copyWith(
-    // 채워진 버튼(FilledButton)은 기본이 파란 배경 + 흰 글자.
-    // 다른 색이 필요한 버튼(연한 파랑 tonal 등)만 화면에서 따로 지정한다
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.blue,
-        foregroundColor: Colors.white,
-      ),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.background,
-      foregroundColor: AppColors.text,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: inputBorder(AppColors.border),
-      enabledBorder: inputBorder(AppColors.border),
-      focusedBorder: inputBorder(AppColors.blue, width: 1.5),
-    ),
-  );
 }

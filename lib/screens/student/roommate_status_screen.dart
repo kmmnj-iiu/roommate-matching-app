@@ -1,11 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/student/confirm_flow.dart';
 import 'package:dorm_mate/screens/student/request_actions.dart';
-import 'package:dorm_mate/screens/student/roommate_chat_screen.dart';
 import 'package:dorm_mate/screens/student/student_profile_sheet.dart';
+import 'package:dorm_mate/screens/student/roommate_chat_screen.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
@@ -51,7 +53,6 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     _loadAllStatus();
   }
 
-  /// 내 프로필, 신청 기간, 보낸·받은 신청, 확정 상대와 카드에 보일 학생 프로필을 불러온다
   Future<void> _loadAllStatus() async {
     setState(() {
       _loading = true;
@@ -69,12 +70,16 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
       }
 
       // 서로 상관없는 조회는 동시에 한다
-      final (period, sent, matchedPartner, received) = await (
+      final results = await Future.wait<Object?>([
         UserStorageService.getApplicationPeriod(),
         UserStorageService.getSentRequests(),
         UserStorageService.getConfirmedPartner(),
         UserStorageService.getReceivedRequests(),
-      ).wait;
+      ]);
+      final period = results[0] as ApplicationPeriod;
+      final sent = results[1] as List<RoommateRequest>;
+      final matchedPartner = results[2] as StudentRef?;
+      final received = results[3] as List<RoommateRequest>;
 
       // 카드에 보여줄 학생(보낸·받은 신청 상대, 확정된 상대)의 프로필만 불러온다
       final profileMap = await UserStorageService.loadProfilesByIds([
@@ -208,7 +213,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     }
   }
 
-  Future<void> _openChatWith(String partnerId, String partnerName) async {
+  void _openChatWith(String partnerId, String partnerName) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => RoommateChatScreen(
@@ -222,7 +227,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     await _loadAllStatus();
   }
 
-  /// 학생 프로필을 모달로 보여준다 (신청 카드를 눌렀을 때)
+  // 학생 프로필을 모달로 보여준다 (신청 카드를 눌렀을 때)
   void _openProfile(String studentId) {
     final student = _candidateProfiles[studentId];
     if (student == null) {
@@ -232,7 +237,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     showStudentProfileSheet(context, student);
   }
 
-  /// 프로필을 등록하지 않은 상태로 들어온 경우
+  // 프로필을 등록하지 않은 상태로 들어온 경우
   Widget _buildNoProfileView() {
     return Center(
       child: Padding(
@@ -276,6 +281,35 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
     );
   }
 
+  Widget _buildErrorView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              '신청 현황을 불러오지 못했습니다.',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _error ?? '',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _loadAllStatus, child: const Text('다시 시도')),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -297,11 +331,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
           : !_hasProfile
           ? _buildNoProfileView()
           : _error != null
-          ? ErrorRetryView(
-              title: '신청 현황을 불러오지 못했어요',
-              message: _error!,
-              onRetry: _loadAllStatus,
-            )
+          ? _buildErrorView()
           : RefreshIndicator(
               onRefresh: _loadAllStatus,
               child: SingleChildScrollView(
@@ -322,400 +352,499 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                       ),
                       const SizedBox(height: 18),
                     ],
-                    if (_confirmedPartner != null) ...[
-                      _buildMatchedBanner(_confirmedPartner!),
+                    if (_isMatched && _confirmedPartner != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.lightBlue,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.blue.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  color: AppColors.blue,
+                                  size: 22,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${_confirmedPartner!.name}님과 최종 룸메이트 매칭 완료!',
+                                    style: const TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.blue,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: () => _openChatWith(
+                                  _confirmedPartner!.id,
+                                  _confirmedPartner!.name,
+                                ),
+                                icon: const Icon(
+                                  Icons.chat_bubble_outline_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('확정된 룸메이트와 쪽지 기록 보기'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 18),
                     ],
-                    _buildSection(
-                      icon: Icons.notifications_active_rounded,
-                      iconColor: AppColors.notice,
-                      title: '받은 신청 (${_receivedRequests.length}건)',
-                      emptyText: '아직 받은 룸메이트 신청이 없습니다.',
-                      cards: [
-                        for (final req in _receivedRequests)
-                          _buildReceivedCard(req),
-                      ],
+                    WhitePanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.notifications_active_rounded,
+                                color: AppColors.notice,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '받은 신청 (${_receivedRequests.length}건)',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          if (_receivedRequests.isEmpty)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Text(
+                                '아직 받은 룸메이트 신청이 없습니다.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            )
+                          else
+                            ..._receivedRequests.map((req) {
+                              final senderId = req.fromId;
+                              // 학생끼리는 닉네임만 보인다 (예전 신청에 남은 이름 대신 최신 닉네임)
+                              final sender =
+                                  _candidateProfiles[senderId]?.displayName ??
+                                  req.fromName;
+                              // 나도 이 학생에게 신청했으면 두 신청을 합쳐서 판단한다
+                              final mySent = _sentById[senderId];
+                              final isMutual = mySent != null;
+                              final isAccepted =
+                                  req.status == RequestStatus.accepted ||
+                                  mySent?.status == RequestStatus.accepted;
+                              final requestedBy =
+                                  req.confirmRequestedBy ??
+                                  mySent?.confirmRequestedBy;
+                              final isThisPartnerConfirmed =
+                                  _confirmedPartner?.id == senderId;
+
+                              return _RequestCard(
+                                highlighted: isThisPartnerConfirmed,
+                                onTap: () => _openProfile(senderId),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            _Avatar(name: sender),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              isMutual
+                                                  ? '$sender님과 서로 신청'
+                                                  : '$sender님의 신청',
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.text,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isThisPartnerConfirmed
+                                                ? AppColors.lightBlue
+                                                : (isAccepted
+                                                      ? AppColors.lightBlue
+                                                      : AppColors.cautionLight),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            isThisPartnerConfirmed
+                                                ? '매칭 확정됨'
+                                                : (isAccepted
+                                                      ? confirmStatusBadge(
+                                                          myId: _myId,
+                                                          requestedBy:
+                                                              requestedBy,
+                                                        )
+                                                      : '확인 대기'),
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: isThisPartnerConfirmed
+                                                  ? AppColors.blue
+                                                  : (isAccepted
+                                                        ? AppColors.blue
+                                                        : AppColors.caution),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (isMutual && !_isMatched && !_closed)
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton(
+                                          onPressed: () => _cancelSentRequest(
+                                            senderId,
+                                            sender,
+                                          ),
+                                          child: const Text('내가 보낸 신청 취소'),
+                                        ),
+                                      ),
+                                    const SizedBox(height: 12),
+                                    // 대기 중인 신청: 거절 / 수락
+                                    if (!isAccepted)
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: OutlinedButton(
+                                              onPressed: _isMatched
+                                                  ? null
+                                                  : () =>
+                                                        _respondReceivedRequest(
+                                                          req,
+                                                          false,
+                                                        ),
+                                              child: const Text('거절'),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: FilledButton.icon(
+                                              onPressed: (_isMatched || _closed)
+                                                  ? null
+                                                  : () =>
+                                                        _respondReceivedRequest(
+                                                          req,
+                                                          true,
+                                                        ),
+                                              icon: const Icon(
+                                                Icons.check_rounded,
+                                                size: 16,
+                                              ),
+                                              label: const Text('수락'),
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    // 수락한 신청: 쪽지 / 룸메 확정
+                                    else
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: FilledButton.tonalIcon(
+                                              style: FilledButton.styleFrom(
+                                                backgroundColor:
+                                                    AppColors.lightBlue,
+                                                foregroundColor: AppColors.blue,
+                                              ),
+                                              onPressed: () => _openChatWith(
+                                                senderId,
+                                                sender,
+                                              ),
+                                              icon: const Icon(
+                                                Icons
+                                                    .chat_bubble_outline_rounded,
+                                                size: 16,
+                                              ),
+                                              label: const Text('쪽지'),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: FilledButton.icon(
+                                              onPressed:
+                                                  (_isMatched ||
+                                                      (_closed &&
+                                                          requestedBy == null))
+                                                  ? null
+                                                  : () =>
+                                                        _confirmPartnerDirectly(
+                                                          senderId,
+                                                          sender,
+                                                          requestedBy,
+                                                        ),
+                                              icon: const Icon(
+                                                Icons.handshake_rounded,
+                                                size: 16,
+                                              ),
+                                              label: Text(
+                                                isThisPartnerConfirmed
+                                                    ? '확정 완료'
+                                                    : (_isMatched ||
+                                                          (_closed &&
+                                                              requestedBy ==
+                                                                  null))
+                                                    ? '확정 불가'
+                                                    : confirmButtonLabel(
+                                                        myId: _myId,
+                                                        requestedBy:
+                                                            requestedBy,
+                                                      ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                              );
+                            }),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    _buildSection(
-                      icon: Icons.send_rounded,
-                      iconColor: AppColors.blue,
-                      title: '보낸 신청 (${_visibleSent.length}건)',
-                      emptyText: _sentRequests.isEmpty
-                          ? '아직 룸메이트 신청을 보낸 상대가 없습니다.\n학생 추천 화면에서 마음에 드는 후보에게 신청해보세요!'
-                          : '보낸 신청은 모두 서로 신청한 경우라 위의 받은 신청에 함께 표시돼요.',
-                      cards: [
-                        for (final req in _visibleSent) _buildSentCard(req),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-    );
-  }
+                    WhitePanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.send_rounded,
+                                color: AppColors.blue,
+                                size: 19,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '보낸 신청 (${_visibleSent.length}명)',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          if (_visibleSent.isEmpty)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                _sentRequests.isEmpty
+                                    ? '아직 룸메이트 신청을 보낸 상대가 없습니다.\n학생 추천 화면에서 마음에 드는 후보에게 신청해보세요!'
+                                    : '보낸 신청은 모두 서로 신청한 경우라 위의 받은 신청에 함께 표시돼요.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: AppColors.muted,
+                                  height: 1.45,
+                                ),
+                              ),
+                            )
+                          else
+                            ..._visibleSent.map((req) {
+                              final targetId = req.toId;
+                              final name =
+                                  _candidateProfiles[targetId]?.displayName ??
+                                  req.toName;
+                              final isThisPartnerConfirmed =
+                                  _confirmedPartner?.id == targetId;
+                              final isRejected =
+                                  req.status == RequestStatus.rejected;
+                              final isAccepted =
+                                  req.status == RequestStatus.accepted;
+                              // 둘 중 한 명이 다른 학생과 확정되어 자동 종료된 신청
+                              final isClosedRequest =
+                                  req.status == RequestStatus.closed;
+                              final requestedBy = req.confirmRequestedBy;
+                              // 상대가 수락한 신청만 최종 확정(요청·승인)할 수 있음.
+                              // 마감 후에는 이미 있는 요청의 취소·거절만 가능
+                              final canConfirm =
+                                  isAccepted &&
+                                  !_isMatched &&
+                                  (!_closed || requestedBy != null);
+                              final confirmLabel = isThisPartnerConfirmed
+                                  ? '확정 완료'
+                                  : canConfirm
+                                  ? confirmButtonLabel(
+                                      myId: _myId,
+                                      requestedBy: requestedBy,
+                                    )
+                                  : (!isAccepted &&
+                                        !isRejected &&
+                                        !isClosedRequest &&
+                                        !_isMatched &&
+                                        !_closed)
+                                  ? '수락 대기'
+                                  : '확정 불가';
+                              final statusText = isThisPartnerConfirmed
+                                  ? '최종 룸메이트 확정 완료'
+                                  : isClosedRequest
+                                  ? (_isMatched
+                                        ? '내 룸메이트가 확정되어 종료된 신청이에요'
+                                        : '상대방이 다른 학생과 룸메이트가 확정됐어요')
+                                  : isRejected
+                                  ? '상대방이 신청을 거절했습니다'
+                                  : isAccepted
+                                  ? (requestedBy == null
+                                        ? '상대방이 수락했어요'
+                                        : requestedBy == _myId
+                                        ? '상대방 수락 대기 중..'
+                                        : '상대방이 확정을 요청했어요')
+                                  : '상대방 확정 대기 중..';
 
-  /// 최종 확정된 룸메이트 안내 + 쪽지 기록 버튼
-  Widget _buildMatchedBanner(StudentRef partner) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.lightBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.blue.withValues(alpha: 0.4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.verified_rounded,
-                color: AppColors.blue,
-                size: 22,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${partner.name}님과 최종 룸메이트 매칭 완료!',
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.blue,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: () => _openChatWith(partner.id, partner.name),
-              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-              label: const Text('확정된 룸메이트와 쪽지 기록 보기'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 받은 신청 / 보낸 신청 묶음: 제목 줄 + 카드들 (없으면 [emptyText])
-  Widget _buildSection({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String emptyText,
-    required List<Widget> cards,
-  }) {
-    return WhitePanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: iconColor, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.text,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (cards.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                emptyText,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.muted,
-                  height: 1.45,
-                ),
-              ),
-            )
-          else
-            ...cards,
-        ],
-      ),
-    );
-  }
-
-  /// 받은 신청 카드. 나도 이 학생에게 신청했으면 두 신청을 합쳐 '서로 신청' 한 장으로 보여준다
-  Widget _buildReceivedCard(RoommateRequest req) {
-    final senderId = req.fromId;
-    final sender = req.fromName; // 신청할 때 저장한 닉네임 (학생끼리는 닉네임만 보인다)
-    final mySent = _sentById[senderId];
-    final isMutual = mySent != null;
-    final isAccepted =
-        req.status == RequestStatus.accepted ||
-        mySent?.status == RequestStatus.accepted;
-    final requestedBy = req.confirmRequestedBy ?? mySent?.confirmRequestedBy;
-    final isThisPartnerConfirmed = _confirmedPartner?.id == senderId;
-    final confirmBlocked = _isMatched || (_closed && requestedBy == null);
-    final badgeBlue = isThisPartnerConfirmed || isAccepted;
-
-    return _RequestCard(
-      highlighted: isThisPartnerConfirmed,
-      onTap: () => _openProfile(senderId),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              InitialAvatar(name: sender, radius: 16, fontSize: 13),
-              const SizedBox(width: 8),
-              // 닉네임이 길어도 오른쪽 상태 배지와 겹치지 않게 남는 폭만 쓴다
-              Expanded(
-                child: Text(
-                  isMutual ? '$sender님과 서로 신청' : '$sender님의 신청',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.text,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: badgeBlue
-                      ? AppColors.lightBlue
-                      : AppColors.cautionLight,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  isThisPartnerConfirmed
-                      ? '매칭 확정됨'
-                      : isAccepted
-                      ? confirmStatusBadge(
-                          myId: _myId,
-                          requestedBy: requestedBy,
-                        )
-                      : '확인 대기',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: badgeBlue ? AppColors.blue : AppColors.caution,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (isMutual && !_isMatched && !_closed)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => _cancelSentRequest(senderId, sender),
-                child: const Text('내가 보낸 신청 취소'),
-              ),
-            ),
-          const SizedBox(height: 12),
-          // 대기 중인 신청: 거절 / 수락
-          if (!isAccepted)
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _isMatched
-                        ? null
-                        : () => _respondReceivedRequest(req, false),
-                    child: const Text('거절'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: (_isMatched || _closed)
-                        ? null
-                        : () => _respondReceivedRequest(req, true),
-                    icon: const Icon(Icons.check_rounded, size: 16),
-                    label: const Text('수락'),
-                  ),
-                ),
-              ],
-            )
-          // 수락한 신청: 쪽지 / 룸메 확정
-          else
-            _chatAndConfirmRow(
-              partnerId: senderId,
-              name: sender,
-              onConfirm: confirmBlocked
-                  ? null
-                  : () =>
-                        _confirmPartnerDirectly(senderId, sender, requestedBy),
-              confirmLabel: isThisPartnerConfirmed
-                  ? '확정 완료'
-                  : confirmBlocked
-                  ? '확정 불가'
-                  : confirmButtonLabel(myId: _myId, requestedBy: requestedBy),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// 보낸 신청 카드
-  Widget _buildSentCard(RoommateRequest req) {
-    final targetId = req.toId;
-    final name = req.toName;
-    final isThisPartnerConfirmed = _confirmedPartner?.id == targetId;
-    final isRejected = req.status == RequestStatus.rejected;
-    final isAccepted = req.status == RequestStatus.accepted;
-    // 둘 중 한 명이 다른 학생과 확정되어 자동 종료된 신청
-    final isClosedRequest = req.status == RequestStatus.closed;
-    final requestedBy = req.confirmRequestedBy;
-    // 상대가 수락한 신청만 최종 확정(요청·승인)할 수 있음.
-    // 마감 후에는 이미 있는 요청의 취소·거절만 가능
-    final canConfirm =
-        isAccepted && !_isMatched && (!_closed || requestedBy != null);
-    // 아직 상대가 답하지 않았고 신청을 바꿀 수 있는 상태
-    final waitingForAnswer =
-        !isAccepted &&
-        !isRejected &&
-        !isClosedRequest &&
-        !_isMatched &&
-        !_closed;
-    final confirmLabel = isThisPartnerConfirmed
-        ? '확정 완료'
-        : canConfirm
-        ? confirmButtonLabel(myId: _myId, requestedBy: requestedBy)
-        : waitingForAnswer
-        ? '수락 대기'
-        : '확정 불가';
-    final String statusText;
-    if (isThisPartnerConfirmed) {
-      statusText = '최종 룸메이트 확정 완료';
-    } else if (isClosedRequest) {
-      statusText = _isMatched
-          ? '내 룸메이트가 확정되어 종료된 신청이에요'
-          : '상대방이 다른 학생과 룸메이트가 확정됐어요';
-    } else if (isRejected) {
-      statusText = '상대방이 신청을 거절했습니다';
-    } else if (!isAccepted) {
-      statusText = '상대방의 수락을 기다리는 중이에요';
-    } else if (requestedBy == null) {
-      statusText = '상대방이 수락했어요';
-    } else {
-      statusText = requestedBy == _myId
-          ? '상대방의 확정 승인을 기다리는 중이에요'
-          : '상대방이 확정을 요청했어요';
-    }
-
-    return _RequestCard(
-      highlighted: isThisPartnerConfirmed,
-      onTap: () => _openProfile(targetId),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              InitialAvatar(name: name, radius: 16, fontSize: 13),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    Text(
-                      statusText,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isThisPartnerConfirmed
-                            ? AppColors.blue
-                            : (isRejected || isClosedRequest)
-                            ? AppColors.danger
-                            : AppColors.muted,
-                        fontWeight: FontWeight.w600,
+                              return _RequestCard(
+                                highlighted: isThisPartnerConfirmed,
+                                onTap: () => _openProfile(targetId),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        _Avatar(name: name),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                name,
+                                                style: const TextStyle(
+                                                  fontSize: 15.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: AppColors.text,
+                                                ),
+                                              ),
+                                              Text(
+                                                statusText,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: isThisPartnerConfirmed
+                                                      ? AppColors.blue
+                                                      : (isRejected ||
+                                                            isClosedRequest)
+                                                      ? AppColors.danger
+                                                      : AppColors.muted,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (!_isMatched && !_closed)
+                                          IconButton(
+                                            tooltip: '신청 취소',
+                                            onPressed: () => _cancelSentRequest(
+                                              targetId,
+                                              name,
+                                            ),
+                                            icon: const Icon(
+                                              Icons.close_rounded,
+                                              color: AppColors.muted,
+                                              size: 20,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: FilledButton.tonalIcon(
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor:
+                                                  AppColors.lightBlue,
+                                              foregroundColor: AppColors.blue,
+                                            ),
+                                            onPressed: () =>
+                                                _openChatWith(targetId, name),
+                                            icon: const Icon(
+                                              Icons.chat_bubble_outline_rounded,
+                                              size: 16,
+                                            ),
+                                            label: const Text('쪽지'),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: FilledButton.icon(
+                                            onPressed: canConfirm
+                                                ? () => _confirmPartnerDirectly(
+                                                    targetId,
+                                                    name,
+                                                    requestedBy,
+                                                  )
+                                                : null,
+                                            icon: const Icon(
+                                              Icons.handshake_rounded,
+                                              size: 16,
+                                            ),
+                                            label: Text(confirmLabel),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              if (!_isMatched && !_closed)
-                IconButton(
-                  tooltip: '신청 취소',
-                  onPressed: () => _cancelSentRequest(targetId, name),
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: AppColors.muted,
-                    size: 20,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _chatAndConfirmRow(
-            partnerId: targetId,
-            name: name,
-            onConfirm: canConfirm
-                ? () => _confirmPartnerDirectly(targetId, name, requestedBy)
-                : null,
-            confirmLabel: confirmLabel,
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 카드 아래 쪽지 / 룸메 확정 버튼 줄 (받은·보낸 카드 공통)
-  Widget _chatAndConfirmRow({
-    required String partnerId,
-    required String name,
-    required VoidCallback? onConfirm,
-    required String confirmLabel,
-  }) {
-    return Row(
-      children: [
-        Expanded(
-          child: FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.lightBlue,
-              foregroundColor: AppColors.blue,
             ),
-            onPressed: () => _openChatWith(partnerId, name),
-            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
-            label: const Text('쪽지'),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: onConfirm,
-            icon: const Icon(Icons.handshake_rounded, size: 16),
-            label: Text(confirmLabel),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -749,6 +878,29 @@ class _RequestCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(padding: const EdgeInsets.all(14), child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// 학생 이름 첫 글자 원
+class _Avatar extends StatelessWidget {
+  final String name;
+
+  const _Avatar({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    return CircleAvatar(
+      radius: 16,
+      backgroundColor: AppColors.lightBlue,
+      child: Text(
+        name.isNotEmpty ? name[0] : '?',
+        style: const TextStyle(
+          fontSize: 13,
+          color: AppColors.blue,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:dorm_mate/models/profile_constants.dart';
 import 'package:dorm_mate/services/teacher_matching_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
@@ -27,13 +26,18 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AppDialog(
-        title: '룸메이트 배정 확정',
-        message:
-            '선택한 ${selected.length}쌍(${selected.length * 2}명)을 룸메이트로 확정할까요?\n\n'
-            '• 학생 앱에 바로 매칭 완료로 표시되고, 쪽지로 배정 안내가 전달돼요.\n'
-            '• 두 학생의 다른 룸메이트 신청은 자동으로 종료돼요.\n'
-            '• 그 사이 학생이 직접 확정한 쌍은 건너뛰어요.',
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          '룸메이트 배정 확정',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          '선택한 ${selected.length}쌍(${selected.length * 2}명)을 룸메이트로 확정할까요?\n\n'
+          '• 학생 앱에 바로 매칭 완료로 표시되고, 쪽지로 배정 안내가 전달돼요.\n'
+          '• 두 학생의 다른 룸메이트 신청은 자동으로 종료돼요.\n'
+          '• 그 사이 학생이 직접 확정한 쌍은 건너뛰어요.',
+          style: const TextStyle(height: 1.45),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -57,10 +61,12 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
           : '\n이미 확정되어 건너뛴 쌍: ${summary.skipped.join(', ')}';
       await showDialog<void>(
         context: context,
-        builder: (ctx) => AppDialog(
-          title: '배정 완료',
-          message: '${summary.saved}쌍을 룸메이트로 확정했어요.$skippedText',
-          lineHeight: null,
+        builder: (ctx) => AlertDialog(
+          title: const Text(
+            '배정 완료',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          content: Text('${summary.saved}쌍을 룸메이트로 확정했어요.$skippedText'),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
@@ -88,58 +94,62 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
   Widget build(BuildContext context) {
     final r = widget.result;
     final all = r.allPairs;
-    final selectedCount = _selected.length;
     final avg = all.isEmpty
         ? 0.0
-        : all.fold(0.0, (sum, p) => sum + p.score) / all.length;
+        : all.map((p) => p.score).reduce((a, b) => a + b) / all.length;
 
-    // 확정 저장 중에는 뒤로 가기로 벗어나지 않게 막는다
-    return PopScope(
-      canPop: !_saving,
-      child: Scaffold(
-        appBar: AppBar(
-          titleSpacing: 8,
-          title: const Text(
-            'AI 최적 매칭 결과',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: AppColors.text,
-            ),
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 8,
+        title: const Text(
+          'AI 최적 매칭 결과',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: AppColors.text,
           ),
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          children: [
-            Text(
-              '${all.length}쌍 배정 · 평균 궁합 ${avg.toStringAsFixed(1)}점',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '그룹마다 궁합 점수의 합이 가장 큰 조합이에요. 확정하지 않을 쌍은 체크를 해제하세요.'
-              '${r.leftovers.isEmpty ? '' : ' 짝을 찾지 못한 학생 ${r.leftovers.length}명은 맨 아래에 있어요.'}',
-              style: const TextStyle(fontSize: 13.5, color: AppColors.muted),
-            ),
-            const SizedBox(height: 18),
-            for (final g in r.groups)
-              if (g.pairs.isNotEmpty) ...[
-                _sectionHeader(g.groupKey),
-                for (final p in g.pairs) _pairCard(p),
-                const SizedBox(height: 10),
-              ],
-            if (r.crossGroupPairs.isNotEmpty) ...[
-              _sectionHeader(
-                '남은 학생끼리 (같은 동)',
-                note: '조건이 같은 짝이 없어 같은 동의 남은 학생끼리 맞췄어요.',
-              ),
-              for (final p in r.crossGroupPairs) _pairCard(p),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          Text(
+            '${all.length}쌍 배정 · 평균 궁합 ${avg.toStringAsFixed(1)}점',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '그룹마다 궁합 점수의 합이 가장 큰 조합이에요. 확정하지 않을 쌍은 체크를 해제하세요.'
+            '${r.leftovers.isEmpty ? '' : ' 짝을 찾지 못한 학생 ${r.leftovers.length}명은 맨 아래에 있어요.'}',
+            style: const TextStyle(fontSize: 13.5, color: AppColors.muted),
+          ),
+          const SizedBox(height: 18),
+          for (final g in r.groups)
+            if (g.pairs.isNotEmpty) ...[
+              _sectionHeader(g.groupKey, 'AI 점수'),
+              for (final p in g.pairs) _pairCard(p),
               const SizedBox(height: 10),
             ],
-            if (r.leftovers.isNotEmpty) _leftoverPanel(r.leftovers),
+          if (r.crossGroupPairs.isNotEmpty) ...[
+            _sectionHeader(
+              '남은 학생끼리 (같은 동)',
+              'AI 점수',
+              note: '조건이 같은 짝이 없어 같은 동의 남은 학생끼리 맞췄어요.',
+            ),
+            for (final p in r.crossGroupPairs) _pairCard(p),
+            const SizedBox(height: 10),
           ],
+          if (r.leftovers.isNotEmpty) _leftoverPanel(r.leftovers),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: AppColors.border)),
         ),
-        bottomNavigationBar: BottomBar(
+        child: SafeArea(
+          top: false,
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(54),
@@ -151,17 +161,16 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            onPressed: (_saving || selectedCount == 0) ? null : _confirm,
+            onPressed: (_saving || _selected.isEmpty) ? null : _confirm,
             icon: const Icon(Icons.check_circle_rounded),
-            label: Text(_saving ? '저장 중...' : '선택한 $selectedCount쌍 확정하기'),
+            label: Text(_saving ? '저장 중...' : '선택한 ${_selected.length}쌍 확정하기'),
           ),
         ),
       ),
     );
   }
 
-  /// 그룹 제목 + 'AI 점수' 배지 (+ 안내 한 줄)
-  Widget _sectionHeader(String title, {String? note}) {
+  Widget _sectionHeader(String title, String badge, {String? note}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -169,14 +178,11 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
         children: [
           Row(
             children: [
-              // 제목이 길면 줄을 바꾸고, 배지는 오른쪽에 그대로 둔다
-              Flexible(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(width: 8),
@@ -186,9 +192,9 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                   color: AppColors.lightBlue,
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Text(
-                  'AI 점수',
-                  style: TextStyle(
+                child: Text(
+                  badge,
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: AppColors.blue,
@@ -209,7 +215,6 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
     );
   }
 
-  /// 한 쌍 카드: 선택 체크박스, 두 학생, 총점(색으로 수준 표시), 점수 구성, 이유, 접힌 상세 비교
   Widget _pairCard(TeacherPair p) {
     final score = p.score;
     final scoreColor = score >= 80
@@ -240,7 +245,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${p.a.label}  ·  ${p.b.label}',
+                          '${p.a.name}  ·  ${p.b.name}',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -289,7 +294,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                     title: '두 학생 정보 비교',
                     summary:
                         '취침 ${p.a.profile.sleep} / ${p.b.profile.sleep} · '
-                        '체류 ${p.a.profile.stayLabel} / ${p.b.profile.stayLabel}',
+                        '체류 ${p.a.profile.stayInDorm} / ${p.b.profile.stayInDorm}',
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -308,7 +313,6 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
     );
   }
 
-  /// 학생 한 명의 전체 정보 (AI가 비교한 모든 항목)
   Widget _studentBox(TeacherStudent s) {
     final r = s.profile;
     return Container(
@@ -317,21 +321,21 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
         color: AppColors.background,
         borderRadius: BorderRadius.circular(10),
       ),
+      // AI가 비교한 모든 항목을 그대로 보여준다
       child: Text(
-        '${s.label}${s.wantsAuto ? '\n자동 매칭 희망' : ''}\n'
+        '${s.name}${s.wantsAuto ? ' (자동 희망)' : ''}\n'
         '취침 ${r.sleep} · 기상 ${r.wake}\n'
         '첫 수업 ${r.firstClass}\n'
         '체류 ${r.stayLabel}\n'
         '음주 주${r.drinkingPerWeek}회 · 청소 주${r.cleaningPerWeek}회\n'
-        '방 안 식사 ${roomOptionLabel(r.eatInRoom)} · 통화 ${roomOptionLabel(r.callInRoom)}\n'
-        '잠귀 ${lightSleeperLabel(r.lightSleeper)} · 코골이 ${snoringLabel(r.snoring)}\n'
+        '방 안 식사 ${r.eatInRoom} · 통화 ${r.callInRoom}\n'
+        '잠귀예민 ${r.lightSleeper} · 코골이 ${r.snoring}\n'
         '중요 습관: ${s.priorities.take(3).join(' > ')}',
         style: const TextStyle(fontSize: 11.5, height: 1.5),
       ),
     );
   }
 
-  /// 짝을 찾지 못한 학생 목록 (노란 상자)
   Widget _leftoverPanel(List<TeacherStudent> leftovers) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -357,7 +361,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
             runSpacing: 6,
             children: [
               for (final s in leftovers)
-                InfoPill(text: '${s.label} · ${s.groupKey}'),
+                InfoPill(text: '${s.name} · ${s.groupKey}'),
             ],
           ),
         ],

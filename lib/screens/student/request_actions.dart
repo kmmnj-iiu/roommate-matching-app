@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
-import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 룸메이트 신청 보내기/취소 (추천 결과·신청 현황 화면 공용).
 ///
@@ -23,12 +22,17 @@ Future<Set<String>?> toggleRoommateRequest(
     if (!context.mounted) return null;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AppDialog(
-        title: '수락된 신청 취소',
-        message:
-            '$targetName님이 이미 수락한 신청이에요.\n\n'
-            '취소하면 $targetName님과는 다시 신청하고 수락받아야 확정할 수 있어요. '
-            '$targetName님에게는 쪽지로 취소 안내가 전달돼요.\n\n신청을 취소할까요?',
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          '수락된 신청 취소',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          '$targetName님이 이미 수락한 신청이에요.\n\n'
+          '취소하면 $targetName님과는 다시 신청하고 수락받아야 확정할 수 있어요. '
+          '$targetName님에게는 쪽지로 취소 안내가 전달돼요.\n\n신청을 취소할까요?',
+          style: const TextStyle(height: 1.45),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),

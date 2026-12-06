@@ -25,10 +25,17 @@ class ProfileHeaderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        InitialAvatar(
-          name: name,
+        CircleAvatar(
           radius: avatarRadius,
-          fontSize: avatarRadius * 0.78,
+          backgroundColor: AppColors.lightBlue,
+          child: Text(
+            name.isNotEmpty ? name[0] : '?',
+            style: TextStyle(
+              fontSize: avatarRadius * 0.78,
+              fontWeight: FontWeight.w800,
+              color: AppColors.blue,
+            ),
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -145,23 +152,32 @@ class PatternTiles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tiles = [
-      (Icons.bedtime_outlined, '취침', student.sleep),
-      (Icons.wb_sunny_outlined, '기상', student.wake),
-      (
-        Icons.home_outlined,
-        '기숙사 체류',
-        stayText ?? Roommate.shortStay(student.stayLabel),
-      ),
-    ];
+    final s = student;
     return Row(
       children: [
-        for (final (i, (icon, label, value)) in tiles.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: StatTile(icon: icon, label: label, value: value),
+        Expanded(
+          child: StatTile(
+            icon: Icons.bedtime_outlined,
+            label: '취침',
+            value: s.sleep,
           ),
-        ],
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: StatTile(
+            icon: Icons.wb_sunny_outlined,
+            label: '기상',
+            value: s.wake,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: StatTile(
+            icon: Icons.home_outlined,
+            label: '기숙사 체류',
+            value: stayText ?? Roommate.shortStay(s.stayLabel),
+          ),
+        ),
       ],
     );
   }
@@ -236,7 +252,7 @@ class HabitGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = student;
-    final habits = <(IconData, String, String)>[
+    final habits = [
       (Icons.local_bar_outlined, '음주', '주 ${s.drinkingPerWeek}회'),
       (Icons.cleaning_services_outlined, '청소', '주 ${s.cleaningPerWeek}회'),
       (Icons.restaurant_outlined, '방 안 식사', roomOptionLabel(s.eatInRoom)),
@@ -251,19 +267,17 @@ class HabitGrid extends StatelessWidget {
           if (i > 0) const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(child: _tile(habits[i])),
-              const SizedBox(width: 8),
-              Expanded(child: _tile(habits[i + 1])),
+              for (final (icon, label, value) in habits.sublist(i, i + 2)) ...[
+                if (label != habits[i].$2) const SizedBox(width: 8),
+                Expanded(
+                  child: StatTile(icon: icon, label: label, value: value),
+                ),
+              ],
             ],
           ),
         ],
       ],
     );
-  }
-
-  Widget _tile((IconData, String, String) habit) {
-    final (icon, label, value) = habit;
-    return StatTile(icon: icon, label: label, value: value);
   }
 }
 
@@ -279,55 +293,41 @@ class PriorityChips extends StatelessWidget {
       spacing: 6,
       runSpacing: 6,
       children: [
-        for (final (i, item) in priorities.indexed)
-          _PriorityChip(rank: i + 1, label: item),
+        for (var i = 0; i < priorities.length; i++)
+          Container(
+            padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+            decoration: BoxDecoration(
+              color: i < 3 ? AppColors.lightBlue : AppColors.background,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleAvatar(
+                  radius: 9,
+                  backgroundColor: i < 3 ? AppColors.blue : AppColors.border,
+                  child: Text(
+                    '${i + 1}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: i < 3 ? Colors.white : AppColors.muted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  priorities[i],
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: i < 3 ? AppColors.blue : AppColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
-    );
-  }
-}
-
-/// 순위 번호 원 + 항목 이름. 1~3위는 파랗게 강조
-class _PriorityChip extends StatelessWidget {
-  final int rank;
-  final String label;
-
-  const _PriorityChip({required this.rank, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final top = rank <= 3;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
-      decoration: BoxDecoration(
-        color: top ? AppColors.lightBlue : AppColors.background,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircleAvatar(
-            radius: 9,
-            backgroundColor: top ? AppColors.blue : AppColors.border,
-            child: Text(
-              '$rank',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                color: top ? Colors.white : AppColors.muted,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: top ? AppColors.blue : AppColors.muted,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

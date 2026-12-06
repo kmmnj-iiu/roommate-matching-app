@@ -1,6 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Firebase·Gemini 통신용. 디버그 빌드에는 자동으로 들어가지만 정식(release) 빌드에는 꼭 필요하다 -->
-    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Dorm Mate"
         android:name="${applicationName}"
