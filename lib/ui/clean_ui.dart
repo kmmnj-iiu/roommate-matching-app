@@ -263,6 +263,65 @@ class InfoPill extends StatelessWidget {
   }
 }
 
+/// 화면 아래 짧은 알림. 떠 있던 알림은 바로 닫고 새 알림을 띄운다
+void showAppSnack(BuildContext context, String text) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// 불러오기 실패 화면: (아이콘) · 제목 · 한 줄 안내 · '다시 시도' 버튼.
+/// 큰 글씨 설정에서 넘치지 않도록 화면 가운데에서 스크롤된다
+class ErrorStateView extends StatelessWidget {
+  final IconData? icon;
+  final String title;
+  final String message;
+  final VoidCallback onRetry;
+
+  const ErrorStateView({
+    super.key,
+    this.icon,
+    required this.title,
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 48, color: AppColors.danger),
+              const SizedBox(height: 16),
+            ],
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, color: AppColors.muted),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(onPressed: onRetry, child: const Text('다시 시도')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 노란 주의 박스 (마감 안내, 오류 안내 등). 글자 크기·여백만 화면에 맞게 바꿔 쓴다
 class WarningBanner extends StatelessWidget {
   final String text;

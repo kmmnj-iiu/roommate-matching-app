@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/screens/student/matched_home_screen.dart';
-import 'package:dorm_mate/screens/student/profile_register_screen.dart';
+import 'package:dorm_mate/screens/student/profile_register/profile_register_screen.dart';
 import 'package:dorm_mate/screens/student/recommendation_dashboard_screen.dart';
 import 'package:dorm_mate/screens/student/student_login_screen.dart';
 import 'package:dorm_mate/services/error_messages.dart';
@@ -93,34 +93,11 @@ class _EntryGateState extends State<EntryGate> {
       return Scaffold(
         appBar: AppBar(title: const AppBrandTitle()),
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.cloud_off_rounded,
-                  size: 48,
-                  color: AppColors.danger,
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  '서버에 연결하지 못했어요',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _initError!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 14, color: AppColors.muted),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: _checkRegistration,
-                  child: const Text('다시 시도'),
-                ),
-              ],
-            ),
+          child: ErrorStateView(
+            icon: Icons.cloud_off_rounded,
+            title: '서버에 연결하지 못했어요',
+            message: _initError!,
+            onRetry: _checkRegistration,
           ),
         ),
       );

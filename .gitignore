@@ -48,8 +48,9 @@ app.*.map.json
 .widget_preview/
 
 # Gemini API 키 (각자 만들어 두는 파일, git에 올리지 않음)
-lib/config.dart
+lib/config/api_key.dart
 # 예전 위치 (팀원 컴퓨터에 남아 있을 수 있는 키 파일이 실수로 올라가지 않도록)
+lib/config.dart
 lib/student/config.dart
 # 참고: lib/config/firebase_config.dart(Firebase 앱 설정)는 팀원이 같이 쓰도록 git에 포함되어 있다.
 # 이미 git에 올라간 파일은 여기에 적어도 무시되지 않으므로 목록에서 뺐다.

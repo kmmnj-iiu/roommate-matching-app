@@ -4,39 +4,11 @@ import 'dart:convert';
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/services/dorm_stay_service.dart';
 import 'package:dorm_mate/services/gemini_client.dart';
+import 'package:dorm_mate/services/scoring_rules.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/models/profile_constants.dart';
 import 'package:dorm_mate/models/student_models.dart';
-
-class AiRecommendation {
-  final Roommate profile;
-  final double totalScore;
-  final double patternScore;
-  final double habitScore;
-  final String reason;
-  final List<String> warnings;
-
-  AiRecommendation({
-    required this.profile,
-    required this.totalScore,
-    required this.patternScore,
-    required this.habitScore,
-    required this.reason,
-    required this.warnings,
-  });
-}
-
-class AiMatchResponse {
-  final List<AiRecommendation> recommendations;
-
-  /// GPS 기록으로 AI가 분석한 내 기숙사 체류 (예: '중간 (42%)', 'GPS 데이터 없음')
-  final String myStayLabel;
-
-  AiMatchResponse({
-    required this.recommendations,
-    this.myStayLabel = Roommate.unanalyzedStay,
-  });
-}
+import 'package:dorm_mate/models/recommendation.dart';
 
 class AiMatchingService {
   /// 중요도 순위별 가중치(%): 1순위 30, 2순위 25, 3순위 20, 4순위 12, 5순위 8, 6순위 5 (합 100)
@@ -72,20 +44,9 @@ class AiMatchingService {
   static Future<AiMatchResponse> findTop5Matches(
     RegisteredUserProfile myProfile,
   ) async {
-    // 프롬프트에 넣을 내 정보
     final myStudentId = myProfile.studentId;
     final myDorm = myProfile.dorm;
     final mySmoking = myProfile.smoking;
-    final mySleep = myProfile.sleep;
-    final myWake = myProfile.wake;
-    final myFirstClass = myProfile.firstClass;
-    final myDrinking = myProfile.drinkingPerWeek;
-    final myCleaning = myProfile.cleaningPerWeek;
-    final myEatInRoom = myProfile.eatInRoom;
-    final myCallInRoom = myProfile.callInRoom;
-    final myLightSleeper = myProfile.lightSleeper;
-    final mySnoring = myProfile.snoring;
-    final rank3Priorities = myProfile.rank3Priorities;
 
     // ★ 룸메이트가 이미 확정된 학생은 추천을 받을 수 없음
     await UserStorageService.ensureNotMatched();
@@ -117,42 +78,25 @@ class AiMatchingService {
     final me = analyzed.first;
     final filtered = analyzed.sublist(1);
     final myStay = me.stayLabel;
-    final myStayPattern = me.staySummary.isEmpty
-        ? ''
-        : ' / 패턴: ${me.staySummary}';
 
-    final candidatesJson = filtered
-        .map(
-          (r) => {
-            'id': r.studentId,
-            'name': r.displayName, // 실명 대신 닉네임 (추천 이유에 실명이 나오지 않도록)
-            'sleep': r.sleep,
-            'wake': r.wake,
-            'first_class': r.firstClass,
-            'stay': r.stayLabel,
-            if (r.staySummary.isNotEmpty) 'stay_pattern': r.staySummary,
-            'drink': r.drinkingPerWeek,
-            'clean': r.cleaningPerWeek,
-            'eat': r.eatInRoom,
-            'call': r.callInRoom,
-            'light_sleeper': r.lightSleeper,
-            'snoring': r.snoring,
-          },
-        )
-        .toList();
+    final candidatesJson = [
+      for (final r in filtered)
+        // 실명 대신 닉네임 (추천 이유에 실명이 나오지 않도록)
+        {...r.toAiJson(), 'name': r.displayName},
+    ];
 
-    final weightText = weightsText(priorityWeights(rank3Priorities));
-    final myInfo =
-        '취침 $mySleep, 기상 $myWake, 첫수업 $myFirstClass, 체류 $myStay$myStayPattern, '
-        '음주 $myDrinking, 청소 $myCleaning, 식사 $myEatInRoom, 통화 $myCallInRoom, '
-        '잠귀예민 $myLightSleeper, 코골이 $mySnoring';
+    final weightText = weightsText(priorityWeights(myProfile.rank3Priorities));
+    // 기준 사용자는 학번 없이 생활 정보만 보낸다
+    final myInfo = jsonEncode(me.toAiJson()..remove('id'));
 
     // 1단계: 후보 전원의 점수만 받는다 (이유까지 쓰게 하면 응답이 길어져 몇 분씩 걸림)
     final scorePrompt =
         '''
 기숙사 룸메이트 매칭 평가관으로서 기준 사용자와 후보자 각각의 궁합 점수를 매겨라.
-- p (생활패턴 점수 40~100): 취침, 기상, 요일별 첫수업, 기숙사 체류의 조화도. 체류는 지난 학기 GPS 지오펜싱 기록을 AI가 분석한 08~24시 기숙사 체류 수준(비율)이며, 한쪽이라도 'GPS 데이터 없음'이면 체류는 비교하지 않는다
-- h (생활습관 점수 40~100): 음주, 청소, 식사, 통화, 잠귀예민, 코골이를 항목마다 40~100점으로 매긴 뒤, 기준 사용자의 중요도 가중치로 가중평균한다. 가중치: $weightText (합 100%). '상관없음'은 감점 없음
+학생 정보의 모든 항목을 빠짐없이 비교해야 한다. p는 생활패턴 점수, h는 생활습관 점수다.
+
+${ScoringRules.criteria}
+- 가중치는 기준 사용자의 중요도 순위로 정한다: $weightText (합 100%)
 
 기준 사용자: $myInfo
 후보자: ${jsonEncode(candidatesJson)}
@@ -170,8 +114,8 @@ class AiMatchingService {
           if (byId[r.studentId] case final info?)
             (
               profile: r,
-              pattern: (info['p'] as num).toDouble().clamp(40.0, 100.0),
-              habit: (info['h'] as num).toDouble().clamp(40.0, 100.0),
+              pattern: ScoringRules.clamp(info['p'] as num),
+              habit: ScoringRules.clamp(info['h'] as num),
             ),
       ];
       if (list.isEmpty) throw const FormatException('점수가 비어 있음');
@@ -180,7 +124,7 @@ class AiMatchingService {
 
     // 종합 점수 = 생활패턴 70% + 생활습관 30% (점수 자체는 모두 AI가 매긴 값)
     double total(({Roommate profile, double pattern, double habit}) s) =>
-        ((s.pattern * 0.7 + s.habit * 0.3) * 10).roundToDouble() / 10;
+        ScoringRules.total(s.pattern, s.habit);
     scored.sort((a, b) => total(b).compareTo(total(a)));
     final top = scored.take(5).toList();
 
@@ -198,7 +142,7 @@ class AiMatchingService {
         '''
 기숙사 룸메이트 추천 결과의 설명을 써라. 아래 후보 5명은 AI가 이미 점수를 매겼다(pattern_score 생활패턴, habit_score 생활습관, total_score 종합).
 - reason: 점수의 근거가 되는 핵심 2문장. 기준 사용자가 중요하게 여기는 항목(가중치: $weightText)을 우선 언급
-- warnings: 잠귀예민 O인데 상대 코골이 O이거나 생활 차이가 큰 경우 주의사항 1줄(없으면 [])
+- warnings: 잠귀 예민 O인데 상대 코골이 O이거나 생활 차이가 큰 경우 주의사항 1줄(없으면 [])
 
 기준 사용자: $myInfo
 후보자: ${jsonEncode(topJson)}

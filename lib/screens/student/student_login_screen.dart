@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/services/user_storage_service.dart';
+import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 학번 + 생년월일(YYMMDD)로 로그인하는 화면.
@@ -54,7 +55,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = UserStorageService.authErrorMessage(e);
+        _error = loginErrorMessage(e);
       });
     }
   }

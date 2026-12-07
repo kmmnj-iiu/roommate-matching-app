@@ -27,7 +27,9 @@ String confirmStatusBadge({
     : '확정 요청 받음';
 
 void _snack(ScaffoldMessengerState messenger, String text) =>
-    messenger.showSnackBar(SnackBar(content: Text(text)));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
 
 /// 2단계 최종 확정 처리 (현황 화면과 쪽지 화면에서 함께 사용).
 /// - 요청 전: 상대에게 확정 요청을 보낸다 (1단계)

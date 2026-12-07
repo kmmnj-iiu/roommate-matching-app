@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/screens/student/recommendation_detail_sheet.dart';
 import 'package:dorm_mate/screens/student/request_actions.dart';
-import 'package:dorm_mate/services/ai_matching_service.dart';
 import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/services/user_storage_service.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
+import 'package:dorm_mate/ui/detail_widgets.dart';
 import 'package:dorm_mate/models/student_models.dart';
+import 'package:dorm_mate/models/recommendation.dart';
 
 class ResultScreen extends StatefulWidget {
   final AiMatchResponse response;
@@ -37,9 +38,7 @@ class _ResultScreenState extends State<ResultScreen> {
     } catch (e) {
       // 신청 표시(하트)만 못 불러온 것이라 화면은 그대로 두고 안내만 한다
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('신청 내역을 불러오지 못했어요. ${friendlyError(e)}')),
-      );
+      showAppSnack(context, '신청 내역을 불러오지 못했어요. ${friendlyError(e)}');
     }
   }
 
@@ -54,9 +53,7 @@ class _ResultScreenState extends State<ResultScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      showAppSnack(context, friendlyError(e));
       return;
     }
     if (!mounted || updated == null) return;
@@ -244,24 +241,7 @@ class _RankCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: top ? AppColors.blue : AppColors.lightBlue,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '$rank위',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: top ? Colors.white : AppColors.blue,
-                            ),
-                          ),
-                        ),
+                        RankBadge(rank: rank),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(

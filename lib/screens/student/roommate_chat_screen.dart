@@ -122,19 +122,11 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
       // 오프라인이면 Firestore가 실패 대신 대기하므로, 15초가 지나면 안내만 하고 글은 남겨 둔다
       // (연결이 돌아오면 늦게 전송될 수 있음)
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('전송이 확인되지 않았어요. 안 보이면 다시 보내 주세요.')),
-        );
+      showAppSnack(context, '전송이 확인되지 않았어요. 안 보이면 다시 보내 주세요.');
     } catch (e) {
       debugPrint('쪽지 전송 실패: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('보내지 못했어요. 인터넷을 확인해 주세요.')),
-        );
+      showAppSnack(context, '보내지 못했어요. 인터넷을 확인해 주세요.');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -142,8 +134,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
 
   Future<void> _confirmFinalRoommate() async {
     if (_matched) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('이미 룸메이트가 확정됐어요.')));
+      showAppSnack(context, '이미 룸메이트가 확정됐어요.');
       return;
     }
 

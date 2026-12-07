@@ -13,7 +13,7 @@
    ```bash
    flutter pub get
    ```
-2. **Gemini API 키**: `lib/config.dart` 파일을 만들고 키를 넣습니다(예전 위치 `lib/student/config.dart`에서 옮겨 주세요). 이 파일은 git에 올라가지 않습니다.
+2. **Gemini API 키**: `lib/config/api_key.dart` 파일을 만들고 키를 넣습니다(예전 위치 `lib/config.dart`나 `lib/student/config.dart`에 있으면 옮겨 주세요). 이 파일은 git에 올라가지 않습니다.
    ```dart
    const String apiKey = '여기에_Gemini_API_키';
    ```
@@ -51,11 +51,14 @@ flutter analyze                                  # 코드 검사
 ```
 lib/
   main.dart            앱 시작과 테마
+  config/              Firebase 설정, Gemini 키(api_key.dart, git 제외)
   models/              데이터 클래스, 공통 상수 (습관 항목, 요일, 시간 변환)
   services/            Firebase·Gemini 통신, AI 추천, GPS 체류 분석, 선생님 매칭
-  ui/                  공통 색상과 위젯
-  screens/student/     학생 화면 (로그인, 프로필, 추천, 신청 현황, 쪽지, 확정)
-  screens/teacher/     선생님 화면 (로그인, 대시보드, 매칭 결과)
+    user_storage/      학생 데이터 접근을 기능별로 나눈 파일 (로그인, 프로필, 신청, 쪽지, 확정)
+  ui/                  공통 색상과 위젯, 상세 시트 조각
+  screens/student/     학생 화면 (로그인, 추천, 신청 현황, 쪽지, 확정)
+    profile_register/  내 정보 등록 4단계
+  screens/teacher/     선생님 화면 (로그인, 대시보드, 매칭 결과, 두 학생 비교)
 assets/                GPS 가상 데이터
 tools/                 시연용 학생 60명 계정 만들기·초기화 스크립트
 firestore.rules        Firestore 보안 규칙

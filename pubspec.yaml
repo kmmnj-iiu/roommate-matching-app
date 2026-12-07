@@ -1,5 +1,5 @@
 name: dorm_mate
-description: "A new Flutter project."
+description: "Dorm Mate: AI 기숙사 룸메이트 매칭 앱 (기말 팀 프로젝트)"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -31,9 +31,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
   http: ^1.2.2
   firebase_core: ^5.2.0
   firebase_auth: ^7.1.0

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/screens/teacher/teacher_dashboard_page.dart';
 import 'package:dorm_mate/services/teacher_matching_service.dart';
+import 'package:dorm_mate/services/error_messages.dart';
 import 'package:dorm_mate/ui/clean_ui.dart';
 
 /// 생활관 관리자(선생님) 로그인 — 데모용 관리자 코드로 들어간다
@@ -38,7 +39,7 @@ class _TeacherLoginPageState extends State<TeacherLoginPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = TeacherMatchingService.friendlyError(e);
+        _error = loginErrorMessage(e, anonymous: true);
       });
     }
   }

@@ -123,4 +123,20 @@ class Roommate {
       snoring: json['snoring'],
     );
   }
+
+  /// AI 채점 프롬프트에 넣을 생활 정보 (모든 항목). 키 이름은 ScoringRules.criteria와 맞춘다
+  Map<String, dynamic> toAiJson() => {
+    'id': studentId,
+    'sleep': sleep,
+    'wake': wake,
+    'first_class': firstClass,
+    'stay': stayLabel,
+    if (staySummary.isNotEmpty) 'stay_pattern': staySummary,
+    'drink_per_week': drinkingPerWeek,
+    'clean_per_week': cleaningPerWeek,
+    'eat_in_room': eatInRoom,
+    'call_in_room': callInRoom,
+    'light_sleeper': lightSleeper,
+    'snoring': snoring,
+  };
 }

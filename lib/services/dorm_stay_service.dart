@@ -6,31 +6,8 @@ import 'package:flutter/services.dart';
 
 import 'package:dorm_mate/models/roommate.dart';
 import 'package:dorm_mate/services/gemini_client.dart';
-
-/// AI가 GPS 기록을 보고 판단한 한 학생의 기숙사 체류 결과
-class StayAnalysis {
-  final double ratio; // 08~24시 중 기숙사에 있던 비율(%)
-  final String level; // 거의 없음 / 중간 / 많음
-  final String summary; // 체류 패턴 한 문장
-
-  StayAnalysis({
-    required this.ratio,
-    required this.level,
-    required this.summary,
-  });
-
-  Map<String, dynamic> toJson() => {
-    'ratio': ratio,
-    'level': level,
-    'summary': summary,
-  };
-
-  factory StayAnalysis.fromJson(Map<String, dynamic> j) => StayAnalysis(
-    ratio: (j['ratio'] as num).toDouble(),
-    level: j['level'].toString(),
-    summary: j['summary']?.toString() ?? '',
-  );
-}
+import 'package:dorm_mate/services/firestore_refs.dart';
+import 'package:dorm_mate/models/stay_analysis.dart';
 
 /// 지난 학기 GPS 지오펜싱 기록(가상 데이터)으로 학생별 기숙사 체류 비율을 AI가 분석한다.
 ///
@@ -55,9 +32,6 @@ class DormStayService {
   static const windowStartMin = 8 * 60;
   static const windowEndMin = 24 * 60;
   static double get windowHours => (windowEndMin - windowStartMin) / 60;
-
-  /// 분석 결과를 저장하는 Firestore 컬렉션
-  static const _collection = 'stay_analysis';
 
   /// GPS 데이터가 바뀌면 이 값을 바꾼다. 버전이 다른 저장본은 쓰지 않고 다시 분석한다
   static const _dataVersion = 'stay_analysis_2026_1_v4';
@@ -106,7 +80,7 @@ class DormStayService {
 
   // ---------------------------------------------------------------- 저장된 결과 (Firestore)
   static CollectionReference<Map<String, dynamic>> get _store =>
-      FirebaseFirestore.instance.collection(_collection);
+      FirestoreRefs.stayAnalysis;
 
   /// Firestore에 저장된 분석 결과를 읽는다 (앱이 켜져 있는 동안은 메모리에 보관).
   /// [refresh]가 true면 다른 기기가 그 사이 저장한 결과도 다시 읽는다.

@@ -62,3 +62,27 @@ String friendlyError(Object error) {
   debugPrint('예상하지 못한 오류: $error');
   return '오류가 났어요. 다시 시도해 주세요.';
 }
+
+/// 로그인 오류 문구 (학생 학번 로그인, 관리자 익명 로그인 공용).
+/// 로그인에만 있는 경우를 먼저 보고, 나머지는 [friendlyError]에 맡긴다.
+String loginErrorMessage(Object error, {bool anonymous = false}) {
+  if (error is FirebaseAuthException) {
+    switch (error.code) {
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+      case 'invalid-login-credentials':
+        return '학번 또는 생년월일이 틀렸어요.';
+      case 'operation-not-allowed':
+      case 'admin-restricted-operation':
+        return anonymous ? '익명 로그인이 꺼져 있어요.' : '로그인 기능이 꺼져 있어요.';
+      case 'network-request-failed':
+      case 'too-many-requests':
+        break;
+      default:
+        debugPrint('로그인 오류: ${error.code} ${error.message}');
+        return '로그인에 실패했어요. (${error.code})';
+    }
+  }
+  return friendlyError(error);
+}

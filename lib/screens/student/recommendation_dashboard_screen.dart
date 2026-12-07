@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:dorm_mate/models/student_models.dart';
-import 'package:dorm_mate/screens/student/profile_register_screen.dart';
+import 'package:dorm_mate/screens/student/profile_register/profile_register_screen.dart';
 import 'package:dorm_mate/screens/student/result_screen.dart';
 import 'package:dorm_mate/screens/student/roommate_status_screen.dart';
 import 'package:dorm_mate/services/ai_matching_service.dart';
@@ -84,22 +84,15 @@ class _RecommendationDashboardScreenState
       await UserStorageService.setMatchingPreference(preference);
       if (!mounted) return;
       setState(() => _preference = preference);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              preference == MatchingPreference.auto
-                  ? '자동 매칭으로 바꿨어요.'
-                  : '직접 선택으로 바꿨어요.',
-            ),
-          ),
-        );
+      showAppSnack(
+        context,
+        preference == MatchingPreference.auto
+            ? '자동 매칭으로 바꿨어요.'
+            : '직접 선택으로 바꿨어요.',
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      showAppSnack(context, friendlyError(e));
       await _loadMatchingStatus(); // 마감 등으로 실패했으면 최신 상태로 다시 표시
     } finally {
       if (mounted) setState(() => _savingPreference = false);

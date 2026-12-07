@@ -7,7 +7,7 @@ import 'package:http/http.dart' show ClientException;
 import 'package:http/io_client.dart';
 
 import 'package:dorm_mate/services/error_messages.dart';
-import 'package:dorm_mate/config.dart';
+import 'package:dorm_mate/config/api_key.dart';
 
 /// Gemini REST API 통신 (모델 찾기, 429·하루 한도·503 처리, JSON 응답 파싱).
 /// 학생 추천, 선생님 일괄 매칭, GPS 체류 분석이 모두 [GeminiClient.generateJson]을 쓴다.
