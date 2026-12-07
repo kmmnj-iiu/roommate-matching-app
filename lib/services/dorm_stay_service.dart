@@ -387,7 +387,6 @@ class DormStayService {
 /// 기록이 가끔 빠지거나 꼬일 수 있어서 다음처럼 보정한다.
 /// - 기숙사 안에 있는데 다른 구역 ENTER가 오면 → 그 시각에 기숙사를 나간 것으로 본다 (EXIT 누락)
 /// - 기숙사 밖인데 기숙사 EXIT가 오면 → 직전 기록 시각부터 기숙사에 있던 것으로 본다 (ENTER 누락)
-@visibleForTesting
 Map<String, List<double>> parseDailyHours(Map<String, dynamic> args) {
   // CSV 내용
   var csv = args['csv'] as String;

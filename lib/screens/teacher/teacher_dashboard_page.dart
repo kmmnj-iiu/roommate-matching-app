@@ -16,12 +16,8 @@ import 'package:dorm_mate/models/teacher_models.dart';
 
 /// 생활관 관리자 대시보드: 남은 학생 현황 → AI 최적 매칭 실행
 class TeacherDashboardPage extends StatefulWidget {
-  /// 테스트용: 주어지면 Firebase에서 불러오지 않고 이 현황을 바로 보여준다
-  @visibleForTesting
-  final TeacherOverview? initialOverview;
-
   // 생성자
-  const TeacherDashboardPage({super.key, this.initialOverview});
+  const TeacherDashboardPage({super.key});
 
   // 상태 객체를 만든다
   @override
@@ -49,21 +45,8 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
   void initState() {
     // 부모 초기화
     super.initState();
-    // 테스트용 현황
-    final preset = widget.initialOverview;
-    // 없으면
-    if (preset == null) {
-      // 서버에서 불러온다
-      _load();
-      // 있으면
-    } else {
-      // 그 현황을 쓰고
-      _overview = preset;
-      // 모든 그룹 선택
-      _selectedGroups = preset.groups.keys.toSet();
-      // 로딩 끝
-      _loading = false;
-    }
+    // 서버에서 현황을 불러온다
+    _load();
   }
 
   // 현황 불러오기
