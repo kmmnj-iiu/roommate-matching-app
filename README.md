@@ -25,6 +25,8 @@
 
 ## 실행
 
+안드로이드와 iOS만 지원합니다 (데스크톱·웹 폴더는 쓰지 않아 지웠습니다).
+
 ```bash
 flutter run
 flutter analyze                                  # 코드 검사

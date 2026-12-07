@@ -17,6 +17,8 @@ flutter analyze          # lint (flutter_lints; platform folders and build/ are 
 flutter test             # run tests (test/layout_overflow_test.dart and test/scoring_rules_test.dart; on this Windows machine flutter test may fail to bind a localhost socket, errno 10014)
 ```
 
+Platforms: only `android/` and `ios/` are kept. The desktop and web folders (`linux/`, `macos/`, `windows/`, `web/`) were removed on purpose; recreate one with `flutter create --platforms=<name> .` only if asked.
+
 ## Required local config (not in git)
 
 - `lib/config/api_key.dart` (gitignored) must define a top-level `apiKey` (Google Generative Language / Gemini API key). `lib/services/gemini_client.dart` imports it.
