@@ -25,7 +25,15 @@ class GeminiClient {
   static String _redact(Object text) =>
       apiKey.isEmpty ? '$text' : '$text'.replaceAll(apiKey, '***');
 
-  static List<String>? _availableModels;
+  /// 사용하는 모델 (시도 순서). 무료 사용량이 있는 모델만 둔다
+  /// (AI Studio 사용량 화면에 보이는 모델. 목록에 없는 모델은 무료 한도가 없어 429만 돌려준다)
+  static const models = [
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3-flash-preview',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+  ];
 
   /// 하루 사용량을 다 쓴 모델과 다시 쓸 수 있는 시각 (앱이 켜져 있는 동안 기억해서 다시 요청하지 않음)
   static final Map<String, DateTime> _exhaustedUntil = {};
@@ -33,54 +41,6 @@ class GeminiClient {
   /// '생각 끄기'(thinkingBudget: 0)를 지원하지 않아 400을 돌려준 모델 (예: gemini-3.5-flash-lite).
   /// 이 모델에는 그 설정을 빼고 보낸다
   static final Set<String> _noThinkingConfig = {};
-
-  static Future<List<String>> _fetchModels(IOClient client) async {
-    if (_availableModels != null && _availableModels!.isNotEmpty) {
-      return _availableModels!;
-    }
-
-    final res = await client
-        .get(Uri.parse('$_baseUrl/models'), headers: _authHeaders)
-        .timeout(const Duration(seconds: 10));
-
-    if (res.statusCode != 200) {
-      throw AiRequestException(
-        _ApiError.from(res.body).message,
-        statusCode: res.statusCode,
-      );
-    }
-
-    final models = (jsonDecode(res.body)['models'] as List);
-    final valid = models
-        .where((m) {
-          final name = m['name'].toString().toLowerCase();
-          final methods = (m['supportedGenerationMethods'] as List);
-          return methods.contains('generateContent') &&
-              (name.contains('gemini') || name.contains('gemma')) &&
-              !name.contains('image') &&
-              !name.contains('audio') &&
-              !name.contains('tts') &&
-              !name.contains('embedding') &&
-              !name.contains('vision');
-        })
-        .map((m) => m['name'].toString().replaceFirst('models/', ''))
-        .toList()
-        .reversed
-        .toList();
-
-    valid.sort((a, b) {
-      int rank(String s) {
-        if (s.contains('flash')) return 0;
-        if (s.contains('pro')) return 1;
-        return 2;
-      }
-
-      return rank(a).compareTo(rank(b));
-    });
-
-    _availableModels = valid;
-    return valid;
-  }
 
   /// 프롬프트를 Gemini에 보내 JSON 응답을 받고 [parse]로 변환한다.
   /// 사용 가능한 모델을 순서대로 시도하며, 응답 오류나 [parse] 실패 시 다음 모델로 넘어간다.
@@ -106,16 +66,6 @@ class GeminiClient {
     var triedModels = 0;
 
     try {
-      final List<String> models;
-      try {
-        models = await _fetchModels(client);
-      } on AiRequestException {
-        rethrow;
-      } catch (e) {
-        debugPrint('AI 모델 목록 조회 실패 ${_redact(e)}');
-        throw AiRequestException(_redact(e), isNetwork: true);
-      }
-
       // maxModels는 '실제로 응답을 받아 본 모델' 수만 센다.
       // 하루 한도를 다 쓴 모델(429)과 과부하 모델(503)은 세지 않고 다음 모델로 넘어간다.
       var realAttempts = 0;
