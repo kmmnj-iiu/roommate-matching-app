@@ -74,7 +74,7 @@ class RoleSelectionScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: const Text(
-                  'ROOMFIT',
+                  'DORM MATE',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -86,10 +86,10 @@ class RoleSelectionScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Text(
-              '나와 딱 맞는\n기숙사 룸메이트, Dorm Mate',
+              '나와 딱 맞는 룸메이트',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 28,
+                fontSize: 26,
                 fontWeight: FontWeight.w800,
                 color: AppColors.text,
                 height: 1.35,
@@ -105,7 +105,7 @@ class RoleSelectionScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 textStyle: const TextStyle(
-                  fontSize: 16.5,
+                  fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
               ),

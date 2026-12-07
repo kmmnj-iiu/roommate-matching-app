@@ -92,7 +92,7 @@ class _PatternCard extends StatelessWidget {
             Text(
               keepWords(student.staySummary),
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 color: AppColors.muted,
                 height: 1.4,
               ),

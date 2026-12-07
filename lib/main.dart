@@ -49,6 +49,19 @@ ThemeData appTheme() {
         foregroundColor: Colors.white,
       ),
     ),
+    // 창 제목이 화면 제목(22)보다 크지 않게 맞춘다
+    dialogTheme: const DialogThemeData(
+      titleTextStyle: TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.w800,
+        color: AppColors.text,
+      ),
+      contentTextStyle: TextStyle(
+        fontSize: 15,
+        height: 1.45,
+        color: AppColors.text,
+      ),
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.background,
       foregroundColor: AppColors.text,

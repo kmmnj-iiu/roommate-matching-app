@@ -245,9 +245,7 @@ class TeacherMatchingService {
         if (profile.studentId.isEmpty || profile.name.isEmpty) continue;
         students[profile.studentId] = TeacherStudent(
           profile: profile,
-          preference: data['matching_preference'] == MatchingPreference.auto
-              ? MatchingPreference.auto
-              : MatchingPreference.choose,
+          preference: MatchingPreference.normalize(data['matching_preference']),
           priorities: _readPriorities(data['rank3_priorities']),
           uid: doc.id,
         );

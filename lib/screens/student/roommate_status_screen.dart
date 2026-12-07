@@ -247,7 +247,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
             const Text(
               '먼저 프로필을 등록해 주세요',
               style: TextStyle(
-                fontSize: 17,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: AppColors.text,
               ),
@@ -257,7 +257,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
               '프로필을 등록하면 신청과 쪽지를 쓸 수 있어요.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 color: AppColors.muted,
                 height: 1.45,
               ),
@@ -283,7 +283,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
             const Text(
               '불러오지 못했어요.',
               style: TextStyle(
-                fontSize: 16,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: AppColors.text,
               ),
@@ -292,7 +292,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
             Text(
               _error ?? '',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
             ),
             const SizedBox(height: 16),
             FilledButton(onPressed: _loadAllStatus, child: const Text('다시 시도')),
@@ -357,7 +357,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                   child: Text(
                                     '${_confirmedPartner!.name}님과 매칭 완료!',
                                     style: const TextStyle(
-                                      fontSize: 15.5,
+                                      fontSize: 16,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.blue,
                                     ),
@@ -406,7 +406,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                 child: Text(
                                   '받은 신청 (${_receivedRequests.length}건)',
                                   style: const TextStyle(
-                                    fontSize: 16,
+                                    fontSize: 17,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.text,
                                   ),
@@ -427,7 +427,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                 '아직 받은 신청이 없어요.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: 14,
                                   color: AppColors.muted,
                                 ),
                               ),
@@ -475,7 +475,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: const TextStyle(
-                                                    fontSize: 15,
+                                                    fontSize: 16,
                                                     fontWeight: FontWeight.w800,
                                                     color: AppColors.text,
                                                   ),
@@ -511,7 +511,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                                         )
                                                       : '확인 대기'),
                                             style: TextStyle(
-                                              fontSize: 11.5,
+                                              fontSize: 12,
                                               fontWeight: FontWeight.w700,
                                               color: isThisPartnerConfirmed
                                                   ? AppColors.blue
@@ -653,7 +653,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                 child: Text(
                                   '보낸 신청 (${_visibleSent.length}명)',
                                   style: const TextStyle(
-                                    fontSize: 16,
+                                    fontSize: 17,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.text,
                                   ),
@@ -676,7 +676,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                     : '서로 신청한 경우는 위에 함께 보여요.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: 14,
                                   color: AppColors.muted,
                                   height: 1.45,
                                 ),
@@ -752,7 +752,7 @@ class _RoommateStatusScreenState extends State<RoommateStatusScreen> {
                                               Text(
                                                 name,
                                                 style: const TextStyle(
-                                                  fontSize: 15.5,
+                                                  fontSize: 16,
                                                   fontWeight: FontWeight.w800,
                                                   color: AppColors.text,
                                                 ),

@@ -247,7 +247,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                   ? '📩 확정 요청이 왔어요. [확정 승인]을 눌러 주세요.'
                   : '💡 잘 맞으면 [확정 요청]을 눌러 보세요.',
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 color: AppColors.blue,
                 fontWeight: FontWeight.w600,
               ),
@@ -263,7 +263,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        '불러오지 못했어요.\n${friendlyError(snapshot.error!)}',
+                        friendlyError(snapshot.error!),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 13,
@@ -316,7 +316,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                           text,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: AppColors.blue,
                           ),
@@ -353,7 +353,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                             Text(
                               text,
                               style: TextStyle(
-                                fontSize: 14.5,
+                                fontSize: 15,
                                 color: isMe ? Colors.white : AppColors.text,
                                 height: 1.35,
                               ),
@@ -362,7 +362,7 @@ class _RoommateChatScreenState extends State<RoommateChatScreen> {
                             Text(
                               time,
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 11,
                                 color: isMe
                                     ? Colors.white.withValues(alpha: 0.75)
                                     : AppColors.muted,

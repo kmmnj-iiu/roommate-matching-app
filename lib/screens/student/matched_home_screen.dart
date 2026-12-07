@@ -50,10 +50,10 @@ class MatchedHomeScreen extends StatelessWidget {
             const Icon(Icons.verified_rounded, size: 64, color: AppColors.blue),
             const SizedBox(height: 18),
             Text(
-              '$partnerName님과\n룸메이트가 됐어요!',
+              '룸메이트가 정해졌어요!',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 21,
+                fontSize: 22,
                 fontWeight: FontWeight.w800,
                 color: AppColors.text,
                 height: 1.35,
@@ -73,7 +73,7 @@ class MatchedHomeScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 textStyle: const TextStyle(
-                  fontSize: 16.5,
+                  fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
               ),

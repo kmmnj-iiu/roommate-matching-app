@@ -127,6 +127,8 @@ MIX = {
     'drinking_per_week': {0: 9, 1: 14, 2: 14, 3: 10, 4: 8, 5: 5},
     'cleaning_per_week': {1: 3, 2: 9, 3: 14, 4: 14, 5: 10, 6: 6, 7: 4},
 }
+# 매칭 방식: 반은 '알아서 매칭', 반은 '추천 보고 직접 고르기' (선생님 자동 배정과 학생 추천을 둘 다 시연)
+PREFERENCE_MIX = {'auto': 30, 'choose': 30}
 NO_CLASS_RATE = 0.12  # 요일마다 수업이 없을 확률
 
 
@@ -173,6 +175,9 @@ def random_profiles(n, rng):
             **random_schedule(firsts[i], rng),
             'rank3_priorities': priorities,
         })
+    # 매칭 방식은 맨 마지막에 뽑는다 (예전 시드로 만든 생활 프로필이 그대로 나오도록)
+    for profile, preference in zip(profiles, deck(PREFERENCE_MIX, n, rng)):
+        profile['matching_preference'] = preference
     return profiles
 
 
@@ -184,7 +189,6 @@ def profile_fields(student, uid, profile):
         'nickname': student['nickname'],
         'dorm': student['dorm'],
         **profile,
-        'matching_preference': 'choose',
         'uid': uid,
     }
     fields = {k: to_value(v) for k, v in data.items()}

@@ -80,7 +80,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
               const Text(
                 '학번으로 로그인해 주세요',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: AppColors.text,
                   height: 1.35,
@@ -89,7 +89,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
               const SizedBox(height: 8),
               const Text(
                 '비밀번호는 생년월일 6자리예요.',
-                style: TextStyle(fontSize: 13.5, color: AppColors.muted),
+                style: TextStyle(fontSize: 14, color: AppColors.muted),
               ),
               const SizedBox(height: 20),
               if (_error != null) ...[

@@ -39,7 +39,7 @@ class _RecommendationDashboardScreenState
   String? _error;
 
   ApplicationPeriod? _period; // 신청 기간 (불러오기 전에는 null)
-  String _preference = MatchingPreference.choose;
+  String _preference = MatchingPreference.auto;
   bool _savingPreference = false;
   int _actionCount = 0; // 쪽지 아이콘 배지: 내가 처리해야 할 신청·확정 요청 수
 
@@ -170,7 +170,7 @@ class _RecommendationDashboardScreenState
                 child: Text(
                   '매칭 방식',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: AppColors.text,
                   ),
@@ -216,10 +216,11 @@ class _RecommendationDashboardScreenState
             )
           else ...[
             ChoiceTiles<String>(
+              fullWidth: true,
               value: _preference,
               options: const {
-                MatchingPreference.choose: '추천 보고 직접 고를게요',
                 MatchingPreference.auto: '알아서 매칭해 주세요',
+                MatchingPreference.choose: '추천 보고 직접 고를게요',
               },
               onChanged: (v) {
                 if (!_loading && period != null) _changePreference(v);
@@ -230,7 +231,7 @@ class _RecommendationDashboardScreenState
               _preference == MatchingPreference.auto
                   ? '마감 후 AI로 배정해 드려요.'
                   : '마감까지 못 정하면 자동 배정돼요.',
-              style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
             ),
           ],
         ],
@@ -272,13 +273,23 @@ class _RecommendationDashboardScreenState
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    '안녕하세요, ${u.displayName}님!',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.text,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '안녕하세요 👋',
+                        style: TextStyle(fontSize: 14, color: AppColors.muted),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${u.displayName}님',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.text,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 IconButton(

@@ -90,7 +90,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               children: [
                 Text(
-                  '${all.length}쌍 배정 · 평균 궁합 ${avg.toStringAsFixed(1)}점',
+                  '${all.length}쌍 배정 · 평균 ${avg.toStringAsFixed(1)}점',
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
@@ -100,7 +100,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                 const SizedBox(height: 4),
                 const Text(
                   '카드를 누르면 자세히 볼 수 있어요.',
-                  style: TextStyle(fontSize: 13, color: AppColors.muted),
+                  style: TextStyle(fontSize: 14, color: AppColors.muted),
                 ),
                 const SizedBox(height: 16),
                 for (final g in r.groups)
@@ -175,7 +175,7 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: AppColors.text,
                   ),
@@ -223,12 +223,12 @@ class _TeacherResultPageState extends State<TeacherResultPage> {
         children: [
           Text(
             '짝을 찾지 못한 학생 ${leftovers.length}명',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           const Text(
             '직접 배정해 주세요.',
-            style: TextStyle(fontSize: 12.5, height: 1.45),
+            style: TextStyle(fontSize: 13, height: 1.45),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -322,7 +322,7 @@ class _PairRankCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: hasWarning
                             ? FontWeight.w600
                             : FontWeight.w500,
@@ -334,7 +334,7 @@ class _PairRankCard extends StatelessWidget {
                       '눌러서 자세히 보기',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: AppColors.blue),
+                      style: TextStyle(fontSize: 12, color: AppColors.blue),
                     ),
                   ],
                 ),
@@ -370,7 +370,7 @@ class _RankBadge extends StatelessWidget {
       child: Text(
         '$rank위',
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w800,
           color: top ? Colors.white : AppColors.blue,
         ),
@@ -426,7 +426,7 @@ class _PairDetailSheet extends StatelessWidget {
                       Text(
                         '${p.a.name} · ${p.b.name}',
                         style: const TextStyle(
-                          fontSize: 19,
+                          fontSize: 20,
                           fontWeight: FontWeight.w800,
                           color: AppColors.text,
                         ),
@@ -507,7 +507,7 @@ class _ScoreBar extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 13.5,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppColors.text,
                 ),
@@ -519,14 +519,14 @@ class _ScoreBar extends StatelessWidget {
                 '반영 $weight',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ),
             const Spacer(),
             Text(
               '${score.toStringAsFixed(0)}점',
               style: const TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: AppColors.blue,
               ),
@@ -584,7 +584,7 @@ class _NoteCard extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: color,
                   ),
@@ -779,7 +779,7 @@ class _WeekdayCompare extends StatelessWidget {
         children: [
           const Text(
             '요일별 첫 수업 (위: 왼쪽 학생, 아래: 오른쪽 학생)',
-            style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 8),
           Row(
@@ -882,7 +882,7 @@ class _DoneDialog extends StatelessWidget {
                 '$saved쌍 확정 완료',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: AppColors.text,
                 ),
@@ -893,7 +893,7 @@ class _DoneDialog extends StatelessWidget {
                   '이미 확정된 $skipped쌍은 건너뛰었어요',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     color: AppColors.muted,
                   ),
                 ),

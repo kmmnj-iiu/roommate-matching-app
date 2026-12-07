@@ -175,7 +175,7 @@ class _Header extends StatelessWidget {
                 Text(
                   p.displayName,
                   style: const TextStyle(
-                    fontSize: 21,
+                    fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: AppColors.text,
                   ),
@@ -213,7 +213,7 @@ class _RankChip extends StatelessWidget {
       child: Text(
         top ? '추천 1위' : '추천 $rank위',
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w800,
           color: top ? Colors.white : AppColors.blue,
         ),
@@ -314,7 +314,7 @@ class _ScoreBar extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 13.5,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppColors.text,
                 ),
@@ -326,14 +326,14 @@ class _ScoreBar extends StatelessWidget {
                 '반영 $weight',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ),
             const Spacer(),
             Text(
               '${score.toStringAsFixed(0)}점',
               style: const TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: AppColors.blue,
               ),
@@ -392,7 +392,7 @@ class _NoteCard extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: color,
                   ),
@@ -501,7 +501,7 @@ class _CompareHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const style = TextStyle(
-      fontSize: 12.5,
+      fontSize: 13,
       fontWeight: FontWeight.w800,
       color: AppColors.muted,
     );
@@ -511,7 +511,7 @@ class _CompareHeader extends StatelessWidget {
           child: Text(
             '나와 비교',
             style: TextStyle(
-              fontSize: 16,
+              fontSize: 17,
               fontWeight: FontWeight.w800,
               color: AppColors.text,
             ),
@@ -593,7 +593,7 @@ class _CompareRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 13.5, color: AppColors.muted),
+              style: const TextStyle(fontSize: 14, color: AppColors.muted),
             ),
           ),
           _value(mine, same),
@@ -619,7 +619,7 @@ class _CompareRow extends StatelessWidget {
       text,
       textAlign: TextAlign.center,
       style: TextStyle(
-        fontSize: 13.5,
+        fontSize: 14,
         fontWeight: FontWeight.w700,
         color: same ? AppColors.blue : AppColors.text,
       ),
@@ -644,7 +644,7 @@ class _WeekdayClassTable extends StatelessWidget {
         children: [
           const Text(
             '요일별 첫 수업',
-            style: TextStyle(fontSize: 13.5, color: AppColors.muted),
+            style: TextStyle(fontSize: 14, color: AppColors.muted),
           ),
           const SizedBox(height: 8),
           Row(
@@ -701,7 +701,7 @@ class _DayCell extends StatelessWidget {
   }
 
   TextStyle _style(bool same, {required bool mine}) => TextStyle(
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: FontWeight.w700,
     color: same || !mine ? AppColors.blue : AppColors.text,
   );

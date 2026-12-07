@@ -47,7 +47,7 @@ class ProfileHeaderRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 20,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: AppColors.text,
                 ),
@@ -122,14 +122,14 @@ class StatTile extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
                 Text(
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: AppColors.text,
                   ),
@@ -232,7 +232,7 @@ class _DayChip extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               color: hasClass ? AppColors.blue : AppColors.muted,
             ),
@@ -309,7 +309,7 @@ class PriorityChips extends StatelessWidget {
                   child: Text(
                     '${i + 1}',
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: i < 3 ? Colors.white : AppColors.muted,
                     ),
@@ -319,7 +319,7 @@ class PriorityChips extends StatelessWidget {
                 Text(
                   priorities[i],
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: i < 3 ? AppColors.blue : AppColors.muted,
                   ),

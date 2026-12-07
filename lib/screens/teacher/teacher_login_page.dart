@@ -54,9 +54,9 @@ class _TeacherLoginPageState extends State<TeacherLoginPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                '남은 학생들을\nAI로 최적 매칭해요',
+                'AI로 남은 학생을 매칭해요',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: AppColors.text,
                   height: 1.35,
@@ -65,7 +65,7 @@ class _TeacherLoginPageState extends State<TeacherLoginPage> {
               const SizedBox(height: 8),
               const Text(
                 '룸메이트가 없는 학생을 AI로 배정해요.',
-                style: TextStyle(fontSize: 13.5, color: AppColors.muted),
+                style: TextStyle(fontSize: 14, color: AppColors.muted),
               ),
               const SizedBox(height: 20),
               if (_error != null) ...[

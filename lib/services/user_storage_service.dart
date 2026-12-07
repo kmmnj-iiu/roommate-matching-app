@@ -221,13 +221,11 @@ class UserStorageService {
   // 매칭 방식 / 상태
   // ---------------------------------------------------------------------------
 
-  // 내가 고른 매칭 방식 (기본값: 직접 선택)
+  // 내가 고른 매칭 방식 (기본값: 자동 매칭)
   static Future<String> getMatchingPreference() async {
     final uid = _requireUid();
     final data = (await _users.doc(uid).get()).data();
-    return data?['matching_preference'] == MatchingPreference.auto
-        ? MatchingPreference.auto
-        : MatchingPreference.choose;
+    return MatchingPreference.normalize(data?['matching_preference']);
   }
 
   // 매칭 방식 변경 (확정 후나 마감 후에는 바꿀 수 없음)
@@ -236,9 +234,7 @@ class UserStorageService {
     await ensureNotMatched();
     await ensureApplicationOpen();
     await _users.doc(uid).set({
-      'matching_preference': preference == MatchingPreference.auto
-          ? MatchingPreference.auto
-          : MatchingPreference.choose,
+      'matching_preference': MatchingPreference.normalize(preference),
       'preferenceUpdatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }

@@ -106,13 +106,13 @@ class _EntryGateState extends State<EntryGate> {
                 const SizedBox(height: 16),
                 const Text(
                   '서버에 연결하지 못했어요',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   _initError!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                  style: const TextStyle(fontSize: 14, color: AppColors.muted),
                 ),
                 const SizedBox(height: 20),
                 FilledButton(

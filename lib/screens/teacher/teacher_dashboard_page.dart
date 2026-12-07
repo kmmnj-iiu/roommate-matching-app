@@ -177,13 +177,13 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
           children: [
             const Text(
               '학생 정보를 불러오지 못했어요.',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
               _error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
             ),
             const SizedBox(height: 16),
             FilledButton(onPressed: _load, child: const Text('다시 시도')),
@@ -306,7 +306,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
             if (_progress != null) ...[
               Text(
                 _progress!,
-                style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
               const SizedBox(height: 8),
             ],
@@ -368,7 +368,7 @@ class _ProgressPanel extends StatelessWidget {
                 child: Text(
                   '룸메이트 배정 현황',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: AppColors.text,
                   ),
@@ -377,7 +377,7 @@ class _ProgressPanel extends StatelessWidget {
               Text(
                 '${(ratio * 100).round()}%',
                 style: const TextStyle(
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: AppColors.blue,
                 ),
@@ -455,7 +455,7 @@ class _StatBox extends StatelessWidget {
               value,
               maxLines: 1,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: color,
               ),
@@ -464,7 +464,7 @@ class _StatBox extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
             ),
           ],
         ),
@@ -496,7 +496,7 @@ class _PeriodPanel extends StatelessWidget {
                 child: Text(
                   '신청 기간',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: AppColors.text,
                   ),
@@ -513,7 +513,7 @@ class _PeriodPanel extends StatelessWidget {
           Text(
             '마감 ${o.period.deadlineText}',
             style: const TextStyle(
-              fontSize: 13.5,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppColors.text,
             ),
@@ -556,7 +556,7 @@ class _Chip extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w800,
           color: color,
         ),
@@ -643,7 +643,7 @@ class _StudentRow extends StatelessWidget {
                       TextSpan(
                         text: '  ${s.id}',
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w500,
                           color: AppColors.muted,
                         ),
@@ -653,7 +653,7 @@ class _StudentRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: AppColors.text,
                   ),

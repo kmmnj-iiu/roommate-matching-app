@@ -96,8 +96,7 @@ Future<bool> handleRoommateConfirm({
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: Text(
-          '$partnerName님과 룸메이트로 확정할까요?'
-          '${closed ? '\n신청 기간이 끝나 거절만 할 수 있어요.' : ''}',
+          closed ? '신청 기간이 끝나 거절만 할 수 있어요.' : '$partnerName님과 룸메이트로 확정할까요?',
           style: const TextStyle(height: 1.45),
         ),
         actions: [

@@ -129,7 +129,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       Text(
                         '신청 ${_likedIds.length}명',
                         style: const TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: AppColors.danger,
                         ),
@@ -155,7 +155,7 @@ class _ResultScreenState extends State<ResultScreen> {
           const SizedBox(height: 4),
           const Text(
             '카드를 누르면 자세히 볼 수 있어요.',
-            style: TextStyle(fontSize: 13, color: AppColors.muted),
+            style: TextStyle(fontSize: 14, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
           if (list.isEmpty)
@@ -256,7 +256,7 @@ class _RankCard extends StatelessWidget {
                           child: Text(
                             '$rank위',
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w800,
                               color: top ? Colors.white : AppColors.blue,
                             ),
@@ -293,7 +293,7 @@ class _RankCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: AppColors.muted,
                       ),
                     ),

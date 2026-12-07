@@ -297,7 +297,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: current ? FontWeight.w700 : FontWeight.w500,
                         color: current ? AppColors.blue : AppColors.muted,
                       ),
@@ -324,7 +324,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
             '기본 정보를 알려주세요',
             maxLines: 1,
             style: TextStyle(
-              fontSize: 25,
+              fontSize: 22,
               fontWeight: FontWeight.w800,
               color: AppColors.text,
               height: 1.32,
@@ -429,7 +429,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
             '생활패턴을 알려주세요',
             maxLines: 1,
             style: TextStyle(
-              fontSize: 25,
+              fontSize: 22,
               fontWeight: FontWeight.w800,
               color: AppColors.text,
               height: 1.32,
@@ -488,7 +488,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
             children: [
               const Text(
                 '요일별 첫 수업',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
               const Text(
@@ -518,7 +518,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                           child: Text(
                             weekdayLong[i],
                             style: const TextStyle(
-                              fontSize: 14.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: AppColors.text,
                             ),
@@ -561,7 +561,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                                               _dailyClassTimes[i],
                                             ),
                                       style: TextStyle(
-                                        fontSize: 14.5,
+                                        fontSize: 15,
                                         fontWeight: FontWeight.w700,
                                         color: isNoClass
                                             ? AppColors.muted
@@ -692,7 +692,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
             '생활습관을 알려주세요',
             maxLines: 1,
             style: TextStyle(
-              fontSize: 25,
+              fontSize: 22,
               fontWeight: FontWeight.w800,
               color: AppColors.text,
               height: 1.32,
@@ -743,7 +743,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 activeColor: AppColors.blue,
                 title: const Text(
                   '잠귀가 예민한 편이에요',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 value: _lightSleep,
                 onChanged: (v) => setState(() => _lightSleep = v),
@@ -753,7 +753,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                 activeColor: AppColors.blue,
                 title: const Text(
                   '코골이가 있는 편이에요',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 value: _snore,
                 onChanged: (v) => setState(() => _snore = v),
@@ -778,7 +778,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
             '중요한 순서를 정해주세요',
             maxLines: 1,
             style: TextStyle(
-              fontSize: 25,
+              fontSize: 22,
               fontWeight: FontWeight.w800,
               color: AppColors.text,
               height: 1.32,
@@ -801,7 +801,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                     child: Text(
                       '생활습관 중요도 순위',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -822,7 +822,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppColors.blue,
                         ),
@@ -899,7 +899,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                             child: Text(
                               '${i + 1}',
                               style: TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 13,
                                 color: isTop3 ? Colors.white : AppColors.text,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -910,7 +910,7 @@ class _ProfileRegisterScreenState extends State<ProfileRegisterScreen> {
                             child: Text(
                               label,
                               style: TextStyle(
-                                fontSize: 14.5,
+                                fontSize: 15,
                                 fontWeight: isTop3
                                     ? FontWeight.w700
                                     : FontWeight.w600,

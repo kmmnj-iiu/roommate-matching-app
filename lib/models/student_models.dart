@@ -193,8 +193,11 @@ class ChatMessage {
 
 /// 학생이 고른 매칭 방식 (users 문서의 matching_preference 필드에 저장)
 class MatchingPreference {
-  static const choose = 'choose'; // 추천을 보고 직접 고를게요 (기본값)
-  static const auto = 'auto'; // 기숙사에서 AI로 자동 매칭해 주세요
+  static const choose = 'choose'; // 추천을 보고 직접 고를게요
+  static const auto = 'auto'; // 기숙사에서 AI로 자동 매칭해 주세요 (기본값)
+
+  /// 저장된 값을 읽는다. 'choose'가 아니면 (없을 때 포함) 기본값인 자동 매칭
+  static String normalize(Object? value) => value == choose ? choose : auto;
 }
 
 /// 룸메이트 신청 기간 (settings/application 문서의 deadline 필드)

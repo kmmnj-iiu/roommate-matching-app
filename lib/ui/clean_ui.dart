@@ -41,7 +41,7 @@ class AppBrandTitle extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 21,
+              fontSize: 19,
               fontWeight: FontWeight.w800,
               color: AppColors.text,
             ),
@@ -120,15 +120,33 @@ class ChoiceTiles<T> extends StatelessWidget {
   final Map<T, String> options;
   final ValueChanged<T> onChanged;
 
+  /// true면 선택지를 한 줄에 하나씩, 모두 같은 크기로 보여 준다 (선택 전후로 크기가 변하지 않음)
+  final bool fullWidth;
+
   const ChoiceTiles({
     super.key,
     required this.value,
     required this.options,
     required this.onChanged,
+    this.fullWidth = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (fullWidth) {
+      return Column(
+        children: [
+          for (final entry in options.entries) ...[
+            if (entry.key != options.keys.first) const SizedBox(height: 8),
+            _FullWidthChoice(
+              label: entry.value,
+              selected: value == entry.key,
+              onTap: () => onChanged(entry.key),
+            ),
+          ],
+        ],
+      );
+    }
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -146,19 +164,73 @@ class ChoiceTiles<T> extends StatelessWidget {
             color: selected ? AppColors.blue : AppColors.text,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
-          side: BorderSide(
-            color: selected ? AppColors.blue : AppColors.border,
-          ),
+          side: BorderSide(color: selected ? AppColors.blue : AppColors.border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 10,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           onSelected: (_) => onChanged(entry.key),
         );
       }).toList(),
+    );
+  }
+}
+
+class _FullWidthChoice extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FullWidthChoice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.lightBlue : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        // 테두리 두께를 선택 전후 같게 두어 크기가 변하지 않게 한다
+        side: BorderSide(
+          color: selected ? AppColors.blue : AppColors.border,
+          width: 1.5,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 50),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 20,
+                  color: selected ? AppColors.blue : AppColors.border,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? AppColors.blue : AppColors.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -286,7 +358,7 @@ class _FoldableCardState extends State<FoldableCard> {
                   Text(
                     widget.title,
                     style: TextStyle(
-                      fontSize: inline ? 13 : 16,
+                      fontSize: inline ? 13 : 17,
                       fontWeight: inline ? FontWeight.w700 : FontWeight.w800,
                       color: inline ? AppColors.muted : AppColors.text,
                     ),
