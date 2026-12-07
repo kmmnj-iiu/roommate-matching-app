@@ -54,21 +54,6 @@ class _TeacherLoginPageState extends State<TeacherLoginPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'AI로 남은 학생을 매칭해요',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                '룸메이트가 없는 학생을 AI로 배정해요.',
-                style: TextStyle(fontSize: 14, color: AppColors.muted),
-              ),
-              const SizedBox(height: 20),
               if (_error != null) ...[
                 WarningBanner(_error!),
                 const SizedBox(height: 14),
