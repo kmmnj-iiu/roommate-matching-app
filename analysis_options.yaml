@@ -4,17 +4,26 @@
 # The issues identified by the analyzer are surfaced in the UI of Dart-enabled
 # IDEs (https://dart.dev/tools#ides-and-editors). The analyzer can also be
 # invoked from the command line by running `flutter analyze`.
+#
+# (한국어) 코드 검사기(flutter analyze) 설정 파일이다.
 
 # The following line activates a set of recommended lints for Flutter apps,
 # packages, and plugins designed to encourage good coding practices.
+# (한국어) Flutter 권장 검사 규칙 묶음을 그대로 쓴다
 include: package:flutter_lints/flutter.yaml
 
+# 검사기 설정
 analyzer:
+  # 검사하지 않을 폴더
   exclude:
+    # 빌드 결과물
     - build/**
+    # 안드로이드 플랫폼 폴더 (자동 생성 파일)
     - android/**
+    # iOS 플랫폼 폴더 (자동 생성 파일)
     - ios/**
 
+# 개별 검사 규칙 설정
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`
@@ -26,6 +35,7 @@ linter:
   # or a specific dart file by using the `// ignore: name_of_lint` and
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
+  # (한국어) 아래에 따로 켜거나 끈 규칙은 없다
   rules:
     # avoid_print: false  # Uncomment to disable the `avoid_print` rule
     # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule

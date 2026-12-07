@@ -1,7 +1,10 @@
+# 패키지 이름 (import 'package:dorm_mate/...'에 쓰임)
 name: dorm_mate
+# 앱 설명
 description: "Dorm Mate: AI 기숙사 룸메이트 매칭 앱 (기말 팀 프로젝트)"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
+# pub.dev에 올리지 않는다
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 # The following defines the version and build number for your application.
@@ -16,9 +19,12 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
+# 앱 버전 1.0.0, 빌드 번호 1
 version: 1.0.0+1
 
+# 필요한 Dart SDK 버전
 environment:
+  # Dart 3.13.7 이상 (4.0 미만)
   sdk: ^3.13.7
 
 # Dependencies specify other packages that your package needs in order to work.
@@ -27,16 +33,24 @@ environment:
 # dependencies can be manually updated by changing the version numbers below to
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
+# 앱이 쓰는 패키지
 dependencies:
+  # Flutter 본체
   flutter:
     sdk: flutter
 
+  # Gemini REST 요청 (SDK 없이 직접 호출)
   http: ^1.2.2
+  # Firebase 초기화
   firebase_core: ^5.2.0
+  # 학번 로그인, 관리자 익명 로그인
   firebase_auth: ^7.1.0
+  # Firestore 데이터베이스
   cloud_firestore: ^7.2.0
 
+# 개발·테스트용 패키지
 dev_dependencies:
+  # 위젯 테스트
   flutter_test:
     sdk: flutter
 
@@ -51,7 +65,9 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
+# Flutter 설정
 flutter:
+  # 앱에 함께 넣는 파일
   assets:
     # 지난 학기 101동 60명 GPS 지오펜싱 가상 데이터 (진입/이탈 로그)
     - assets/virtual/dorm_geofence_101_60students_2026_1sem.csv
@@ -59,6 +75,7 @@ flutter:
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
+  # Material 아이콘 글꼴 포함
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:

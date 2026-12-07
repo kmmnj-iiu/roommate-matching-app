@@ -1,4 +1,6 @@
 # Miscellaneous
+# (아래는 git에 올리지 않을 파일 목록. 한 줄에 하나씩, *는 아무 글자)
+# 기타 임시·로그 파일
 *.class
 *.log
 *.pyc
@@ -13,6 +15,7 @@
 migrate_working_dir/
 
 # IntelliJ related
+# Android Studio/IntelliJ 설정 파일
 *.iml
 *.ipr
 *.iws
@@ -24,6 +27,7 @@ migrate_working_dir/
 #.vscode/
 
 # Flutter/Dart/Pub related
+# 빌드 결과물과 패키지 캐시
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
@@ -34,17 +38,21 @@ migrate_working_dir/
 /coverage/
 
 # Symbolication related
+# 오류 분석용 심볼 파일
 app.*.symbols
 
 # Obfuscation related
+# 난독화 매핑 파일
 app.*.map.json
 
 # Android Studio will place build artifacts here
+# 안드로이드 빌드 결과물
 /android/app/debug
 /android/app/profile
 /android/app/release
 
 # Widget Preview related
+# 위젯 미리보기 임시 폴더
 .widget_preview/
 
 # Gemini API 키 (각자 만들어 두는 파일, git에 올리지 않음)

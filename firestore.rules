@@ -1,32 +1,49 @@
+// Firestore 보안 규칙 문법 버전 2를 쓴다
 rules_version = '2';
+// Firestore 서비스에 대한 규칙 시작
 service cloud.firestore {
+  // 이 프로젝트의 기본 데이터베이스 안의 모든 문서에 대해
   match /databases/{database}/documents {
+    // 학생 프로필 문서 (문서 id = 로그인한 사람의 uid)
     match /users/{uid} {
+      // 로그인한 사람은 누구나 프로필을 읽을 수 있다 (추천 후보를 불러오기 위해)
       allow read: if request.auth != null;
+      // 쓰기는 자기 문서(uid가 같을 때)만 가능하다
       allow write: if request.auth != null && request.auth.uid == uid;
     }
+    // 룸메이트 신청 문서
     match /likes/{likeId} {
+      // 로그인한 사람은 읽기·쓰기 가능 (수락·확정 요청을 상대 문서에도 써야 해서)
       allow read, write: if request.auth != null;
     }
+    // 쪽지방 문서
     match /chats/{chatId} {
+      // 로그인한 사람은 쪽지방 읽기·쓰기 가능
       allow read, write: if request.auth != null;
+      // 쪽지방 안의 메시지들
       match /messages/{messageId} {
+        // 메시지 읽기와 새로 보내기는 로그인한 사람이면 가능
         allow read, create: if request.auth != null;
         // 시연 기록 초기화(tools/demo_accounts.py reset)에서 쪽지를 지울 수 있도록 삭제 허용.
         // 쪽지 수정은 계속 막는다 (보낸 내용이 바뀌지 않도록)
         allow delete: if request.auth != null;
       }
     }
+    // 최종 확정 문서 (문서 id = 학번)
     match /matches/{name} {
+      // 로그인한 사람은 읽기·쓰기 가능 (확정 시 상대 문서도 같이 써야 해서)
       allow read, write: if request.auth != null;
     }
     // GPS 기숙사 체류 AI 분석 결과 (학번별). 처음 분석한 기기가 저장하고 모든 기기가 같이 읽는다
     match /stay_analysis/{studentId} {
+      // 로그인한 사람은 읽기·쓰기 가능
       allow read, write: if request.auth != null;
     }
     // 신청 기간 등 운영 설정: 학생은 읽기만 가능 (마감일은 Firebase 콘솔에서 설정)
     match /settings/{doc} {
+      // 로그인한 사람은 읽기 가능
       allow read: if request.auth != null;
+      // 앱에서는 아무도 쓸 수 없다
       allow write: if false;
     }
   }
