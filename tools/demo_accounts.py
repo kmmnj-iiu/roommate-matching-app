@@ -4,6 +4,7 @@
 Firebase Auth 이메일/비밀번호 계정(학번@student.roomfit.app, 비밀번호 = 생년월일 6자리 YYMMDD)으로 만들고,
 각자 로그인한 상태로 users/{uid} 에 학교 명단 정보와 닉네임, 생활 프로필을 저장한다.
 생활 프로필(흡연·취침·기상·요일별 첫 수업·생활습관·중요도 순위)은 create 할 때마다 무작위로 새로 정한다.
+EMPTY_PROFILE_IDS 의 학생(2026100001 김민준)은 생활 프로필 없이 명단 정보와 매칭 방식만 저장한다.
 같은 프로필을 다시 만들려면 출력된 시드를 --seed 로 넘긴다.
 (별도 관리자 키 없이 lib/config/firebase_config.dart 의 웹 API 키만 쓴다. Firestore 보안 규칙도 그대로 지킨다)
 
@@ -130,6 +131,9 @@ MIX = {
 # 매칭 방식: 반은 '알아서 매칭', 반은 '추천 보고 직접 고르기' (선생님 자동 배정과 학생 추천을 둘 다 시연)
 PREFERENCE_MIX = {'auto': 30, 'choose': 30}
 NO_CLASS_RATE = 0.12  # 요일마다 수업이 없을 확률
+# 생활 프로필을 비워 두는 학생 (로그인하면 내 정보 등록 화면부터 시작하는 것을 시연).
+# 이 학생 몫으로 뽑힌 프로필은 버리고 매칭 방식만 저장하므로, 나머지 59명의 항목별 인원은 MIX와 1명까지 다를 수 있다
+EMPTY_PROFILE_IDS = {'2026100001'}
 
 
 def deck(counts, n, rng):
@@ -204,11 +208,15 @@ def create(seed=None):
     profiles = random_profiles(len(students), random.Random(seed))
     made = existed = 0
     for i, (s, profile) in enumerate(zip(students, profiles), 1):
+        empty = s['student_id'] in EMPTY_PROFILE_IDS
+        if empty:
+            profile = {'matching_preference': profile['matching_preference']}
         token, uid, is_new = sign_up_or_in(s['student_id'], s['birth'])
         request('PATCH', f'{FIRESTORE}/users/{uid}', {'fields': profile_fields(s, uid, profile)}, token)
         made += is_new
         existed += not is_new
-        print(f"[{i:2d}/{len(students)}] {s['student_id']} {s['name']} {'가입' if is_new else '이미 있음 → 프로필 갱신'}")
+        note = '가입' if is_new else '이미 있음 → 프로필 갱신'
+        print(f"[{i:2d}/{len(students)}] {s['student_id']} {s['name']} {note}{' (생활 프로필 비움)' if empty else ''}")
         time.sleep(0.2)  # 가입 요청이 너무 몰리지 않게
     print(f'완료: 새로 가입 {made}명, 기존 계정 {existed}명')
 
