@@ -4,6 +4,16 @@ library;
 /// 생활습관 6항목. 중요도 순위의 기본 순서이자 AI에게 가중치를 줄 때의 항목 순서
 const habitItems = ['잠귀 예민도', '코골이 여부', '청소 빈도', '방 안 식사', '방 안 통화', '음주 빈도'];
 
+// 저장된 습관 중요도 순서를 읽는다 (없거나 비어 있으면 기본 순서 habitItems)
+List<String> readPriorities(dynamic raw) {
+  // 목록이면 각 값을 글자로, 아니면 빈 목록
+  final list = raw is List
+      ? [for (final e in raw) e.toString()]
+      : const <String>[];
+  // 비어 있으면 기본 순서
+  return list.isEmpty ? habitItems : list;
+}
+
 /// 그 요일에 수업이 없을 때 저장하는 값
 const noClassText = '수업 없음';
 

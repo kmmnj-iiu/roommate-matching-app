@@ -152,14 +152,8 @@ abstract final class _Profiles {
         .get();
     // 없으면 null
     if (snap.docs.isEmpty) return null;
-    // 프로필로 바꿔 본다
-    try {
-      // 문서 → Roommate
-      return Roommate.fromJson(snap.docs.first.data());
-    } catch (_) {
-      // 생활 프로필이 없으면 null
-      return null; // 필드가 빠진 문서
-    }
+    // 생활 프로필이 없으면 null
+    return StudentDirectory.profileOf(snap.docs.first.data());
   }
 
   // 주어진 학번들의 프로필만 불러온다 (신청 현황처럼 몇 명만 필요할 때 전체 학생을 읽지 않도록).
@@ -183,13 +177,10 @@ abstract final class _Profiles {
     for (final snap in snaps) {
       // 문서마다
       for (final doc in snap.docs) {
-        // 프로필로 바꿔 본다
-        try {
-          // 목록에 추가
-          profiles.add(Roommate.fromJson(doc.data()));
-        } catch (_) {
-          // 필드가 빠진 문서는 건너뜀
-        }
+        // 생활 프로필이 있는 학생만
+        final profile = StudentDirectory.profileOf(doc.data());
+        // 목록에 추가
+        if (profile != null) profiles.add(profile);
       }
     }
     // 저장된 체류 분석 결과를 붙인다
@@ -202,36 +193,14 @@ abstract final class _Profiles {
   static Future<List<Roommate>> loadAllCandidates() async {
     // 로그인 확인
     _requireUid();
-
-    // users 전체 문서
-    final snap = await _users.get();
-    // 학번 → 프로필
-    final byId = <String, Roommate>{}; // 같은 학번이 여러 번 있으면 처음 것만
-    // 문서마다
-    for (final doc in snap.docs) {
-      // 이 문서의 프로필
-      final Roommate candidate;
-      // 프로필로 바꿔 본다
-      try {
-        // 문서 → Roommate
-        candidate = Roommate.fromJson(doc.data());
-      } catch (_) {
-        // 생활 프로필이 없는 문서는 건너뛴다
-        continue; // 학번 등 필드가 빠진 문서(예전 익명 사용자 포함)는 건너뜀
-      }
-      // 학번과 실명이 있는 문서만
-      if (candidate.studentId.isNotEmpty && candidate.name.isNotEmpty) {
-        // 처음 나온 학번만 넣는다
-        byId.putIfAbsent(candidate.studentId, () => candidate);
-      }
-    }
-
-    // 이미 AI가 분석해 둔 GPS 기숙사 체류 결과를 붙인다 (여기서는 AI를 새로 부르지 않음)
-    final withStay = await DormStayService.withCachedStay(byId.values.toList());
-
-    // 확정된 학생 학번들 (matches 문서 id)
-    final matchedIds = (await _matches.get()).docs.map((d) => d.id).toSet();
-    // 확정된 학생을 빼고 돌려준다
-    return withStay.where((r) => !matchedIds.contains(r.studentId)).toList();
+    // 생활 프로필을 등록한 학생 전체 (관리자 현황과 같은 규칙, 체류 결과 포함)
+    final all = await StudentDirectory.loadAll();
+    // 확정된 학생을 빼고 프로필만 돌려준다
+    return [
+      // 학생마다
+      for (final s in all.students)
+        // 확정되지 않았으면 프로필
+        if (!all.matchedIds.contains(s.profile.studentId)) s.profile,
+    ];
   }
 }
