@@ -170,8 +170,14 @@ class RegisteredUserProfile {
       lightSleeper: json['light_sleeper']?.toString() ?? 'X',
       // 코골이 (기본 X)
       snoring: json['snoring']?.toString() ?? 'X',
-      // 중요도 순서 (없거나 비어 있으면 기본 순서)
-      rank3Priorities: readPriorities(json['rank3_priorities']),
+      // 중요도 순서 (없으면 기본 순서)
+      rank3Priorities:
+          (json['rank3_priorities'] as List?)
+              // 각 값을 글자로
+              ?.map((e) => e.toString())
+              // 목록으로
+              .toList() ??
+          habitItems,
     );
   }
 

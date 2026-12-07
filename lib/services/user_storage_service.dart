@@ -14,8 +14,6 @@ import 'package:dorm_mate/models/student_models.dart';
 import 'package:dorm_mate/services/dorm_stay_service.dart';
 // Firestore 경로 모음을 가져온다
 import 'package:dorm_mate/services/firestore_refs.dart';
-// 학생 명단 읽기(공통 규칙)를 가져온다
-import 'package:dorm_mate/services/student_directory.dart';
 
 // 로그인 관련 코드
 part 'user_storage/auth.dart';

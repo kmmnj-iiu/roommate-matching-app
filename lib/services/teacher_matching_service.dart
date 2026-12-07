@@ -8,8 +8,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 // compute(별도 isolate 실행)를 위해 가져온다
 import 'package:flutter/foundation.dart';
 
-// 습관 중요도 순서 읽기(readPriorities)를 가져온다
-import 'package:dorm_mate/models/profile_constants.dart';
+// Roommate 모델을 가져온다
+import 'package:dorm_mate/models/roommate.dart';
 // 매칭 방식, 신청 기간, ChatMessage를 가져온다
 import 'package:dorm_mate/models/student_models.dart';
 // GPS 체류 분석 서비스를 가져온다
@@ -20,8 +20,6 @@ import 'package:dorm_mate/services/error_messages.dart' as messages;
 import 'package:dorm_mate/services/firestore_refs.dart';
 // Blossom 최대 가중치 매칭을 가져온다
 import 'package:dorm_mate/services/max_weight_matching.dart';
-// 학생 명단 읽기(공통 규칙)를 가져온다
-import 'package:dorm_mate/services/student_directory.dart';
 // AI 쌍 점수 요청을 가져온다
 import 'package:dorm_mate/services/teacher_pair_scoring.dart';
 // 다른 신청 닫기·쪽지 저장을 위해 가져온다
@@ -84,36 +82,63 @@ class TeacherMatchingService {
 
   // 대시보드 현황 불러오기
   static Future<TeacherOverview> loadOverview() async {
-    // 생활 프로필을 등록한 학생 전체와 확정된 학번들 (학생 추천과 같은 규칙, 체류 결과 포함)
-    final loaded = await StudentDirectory.loadAll();
+    // users 전체
+    final usersSnap = await FirestoreRefs.users.get();
+    // 확정된 학번들 (matches 문서 id)
+    final matchedIds = (await FirestoreRefs.matches.get()).docs
+        // 문서 id
+        .map((d) => d.id)
+        // 집합으로
+        .toSet();
     // 신청 기간 설정
     final settings = (await FirestoreRefs.applicationSettings.get()).data();
     // 마감일 값
     final deadline = settings?['deadline'];
 
-    // 선생님용 학생 목록
-    final all = [
-      // 학생마다
-      for (final s in loaded.students)
-        // 선생님용 학생으로
-        TeacherStudent(
-          // 프로필 (체류 결과 포함)
-          profile: s.profile,
+    // 학번 → 학생 (같은 학번은 나중 것으로)
+    final students = <String, TeacherStudent>{};
+    // 문서마다
+    for (final doc in usersSnap.docs) {
+      // 문서 내용
+      final data = doc.data();
+      // 프로필로 바꿔 본다
+      try {
+        // 문서 → Roommate
+        final profile = Roommate.fromJson(data);
+        // 학번이나 이름이 없으면 건너뛴다
+        if (profile.studentId.isEmpty || profile.name.isEmpty) continue;
+        // 선생님용 학생으로 저장
+        students[profile.studentId] = TeacherStudent(
+          // 프로필
+          profile: profile,
           // 매칭 방식
-          preference: MatchingPreference.normalize(
-            s.data['matching_preference'],
-          ),
-          // 습관 중요도 순서 (없거나 비어 있으면 기본 순서)
-          priorities: readPriorities(s.data['rank3_priorities']),
+          preference: MatchingPreference.normalize(data['matching_preference']),
+          // 습관 중요도 순서
+          priorities: _readPriorities(data['rank3_priorities']),
           // 문서 id
-          uid: s.uid,
-        ),
+          uid: doc.id,
+        );
+      } catch (_) {
+        // 학번 등 필드가 빠진 문서(예전 익명 사용자)는 건너뜀
+      }
+    }
+
+    // 학생 목록
+    final raw = students.values.toList();
+    // 이미 분석해 둔 GPS 체류 결과만 붙인다 (분석은 AI 매칭을 시작할 때 함)
+    final profiles = await DormStayService.withCachedStay([
+      // 학생마다 프로필
+      for (final s in raw) s.profile,
+    ]);
+    // 체류 결과를 붙인 학생들
+    final all = [
+      // 같은 순서로 프로필 교체
+      for (var i = 0; i < raw.length; i++) raw[i].withProfile(profiles[i]),
     ];
     // 확정되지 않은 학생 (이름순)
-    final unmatched =
-        all.where((s) => !loaded.matchedIds.contains(s.id)).toList()
-          // 이름 가나다순 정렬
-          ..sort((a, b) => a.name.compareTo(b.name));
+    final unmatched = all.where((s) => !matchedIds.contains(s.id)).toList()
+      // 이름 가나다순 정렬
+      ..sort((a, b) => a.name.compareTo(b.name));
 
     // 현황
     return TeacherOverview(
@@ -129,6 +154,16 @@ class TeacherMatchingService {
         deadline: deadline is Timestamp ? deadline.toDate() : null,
       ),
     );
+  }
+
+  // 저장된 중요도 순서를 읽는다 (없으면 기본 순서)
+  static List<String> _readPriorities(dynamic raw) {
+    // 글자 목록으로
+    final list = (raw as List?)?.map((e) => e.toString()).toList();
+    // 없거나 비었으면 기본 순서
+    return (list == null || list.isEmpty)
+        ? TeacherStudent.defaultPriorities
+        : list;
   }
 
   // ---------------------------------------------------------------------------
