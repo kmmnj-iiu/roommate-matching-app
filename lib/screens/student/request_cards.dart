@@ -57,8 +57,8 @@ class ReceivedRequestCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        isMutual ? '$sender님과 서로 신청' : '$sender님의 신청',
-                        maxLines: 2,
+                        sender,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 16,
